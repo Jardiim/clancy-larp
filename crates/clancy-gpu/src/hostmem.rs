@@ -54,6 +54,8 @@ use windows::core::{GUID, HRESULT, IUnknown, Interface};
 /// What memory is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
+// `Pool::AliasPool`: the title's alias pool, so named in the code and docs.
+#[allow(clippy::enum_variant_names)]
 pub(crate) enum Pool {
     /// The textures the title places in its memory and streams: pieces of
     /// D3D12 Memory Allocator's heaps (`crate::texheap`), the kept mip

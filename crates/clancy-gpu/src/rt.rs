@@ -721,6 +721,8 @@ static DECLARED: Mutex<Vec<(String, [u64; 3])>> = Mutex::new(Vec::new());
 /// Counts `what` for the program with this hash (as logs name it): in [`P`] if it is in the
 /// table, else (diagnostics builds) in [`DECLARED`]: a structure slot outside the table is
 /// one a replacement declares.
+// The `return` is needed when the diagnostics block below is compiled.
+#[cfg_attr(not(feature = "diagnostics"), allow(clippy::needless_return))]
 fn count(hash: &str, what: usize) {
     if let Some(k) = u64::from_str_radix(hash, 16).ok().and_then(clancy_shader::emit::sites::program) {
         P[k][what].fetch_add(1, Ordering::Relaxed);
@@ -4288,7 +4290,7 @@ fn find(bound: Option<u64>, index: u32, id: u32) -> Option<Found> {
             Some(Found {
                 top,
                 back,
-                with_id: builds.iter().filter(|b| at(*b).is_some()).count(),
+                with_id: builds.iter().filter(|b| at(b).is_some()).count(),
                 alike: builds.iter().filter_map(at).all(|other| other == d),
                 kept: builds.len(),
                 index,

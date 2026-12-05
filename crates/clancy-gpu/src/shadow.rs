@@ -2590,10 +2590,10 @@ impl Shadow {
         }
         // Final ranges there (`crate::finals`): taken once per generation,
         // never asked about; the rest as below.
-        if crate::finals::touches(from, to) {
-            if let Some(bytes) = self.update_final(&outside(from, to, busy.clone())) {
-                return bytes;
-            }
+        if crate::finals::touches(from, to)
+            && let Some(bytes) = self.update_final(&outside(from, to, busy.clone()))
+        {
+            return bytes;
         }
         if !busy.is_empty() {
             // Around ranges shaders are writing: the gaps, each as below
@@ -3208,6 +3208,8 @@ struct Kept {
     from: u64,
     until: u64,
     end: u64,
+    // A count on this thread alone (see `Found`), not the copy's shared one.
+    #[allow(clippy::redundant_allocation)]
     copy: std::rc::Rc<Arc<Shadow>>,
 }
 
@@ -3217,6 +3219,8 @@ struct Kept {
 /// one line of memory all of them write at every view made and every
 /// address looked up. [`Found::shared`] takes the copy's own count, for
 /// what outlives the ask or leaves the thread.
+// `Kept`: a count on this thread alone, not the copy's shared one (above).
+#[allow(clippy::redundant_allocation)]
 pub(crate) enum Found {
     Kept(std::rc::Rc<Arc<Shadow>>),
     Shared(Arc<Shadow>),

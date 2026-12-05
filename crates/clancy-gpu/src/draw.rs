@@ -429,6 +429,8 @@ pub(crate) struct State {
     /// its array (`crate::tablefill`): a persistent table is bound again
     /// at whatever slot with no fill, and its list stands while nothing
     /// wrote into it.
+    // Boxed: `State::stand` swaps a list with `lent` by its pointer.
+    #[allow(clippy::vec_box)]
     persistent: Vec<Box<Built>>,
     /// What stands in a list's place while [`State::stand`] has it: a list
     /// is taken out and put back by its pointer, at every bind of a table.
@@ -6986,7 +6988,7 @@ fn readable(
             if let Some(copy) = &side.copy {
                 // SAFETY: a live resource.
                 let d = unsafe { copy.texture.GetDesc() };
-                crate::skinstat::read(*resource as usize, &d);
+                crate::skinstat::read(*resource, &d);
                 if d.Flags.0 & 7 == 0 {
                     tracing::trace!(
                         resource = format_args!("{resource:#x}"),
@@ -7013,7 +7015,7 @@ fn readable(
                 drawstat::add(drawstat::TEXTURE_RESOLVED, 1);
                 // SAFETY: a live resource.
                 let d = unsafe { copy.texture.GetDesc() };
-                crate::skinstat::written(*resource as usize, &d);
+                crate::skinstat::written(*resource, &d);
             }
             if let Some(copy) = &side.copy {
                 list.uses(*resource as This, copy, UNORDERED_ACCESS);

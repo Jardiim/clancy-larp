@@ -335,6 +335,8 @@ pub(crate) fn aspect_viewport(buf: [u32; 2]) -> Option<D3D12_VIEWPORT> {
     aspect_viewport_for(buf, win)
 }
 
+// The present path's inputs, passed as they are on every frame.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn record(
     host: &crate::host::Host,
     list: &ID3D12GraphicsCommandList,

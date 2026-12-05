@@ -18,12 +18,11 @@ pub fn check() {
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .unwrap_or_else(|| "clancy.exe".to_owned());
-    if let Some(heap_mb) = crate::nvprofile::query_heap_mb(&own) {
-        if heap_mb.is_none_or(|mb| mb < 1024) {
+    if let Some(heap_mb) = crate::nvprofile::query_heap_mb(&own)
+        && heap_mb.is_none_or(|mb| mb < 1024) {
             eprintln!("{}", clancy_core::i18n::text("advisor.nv_heap_warn"));
             eprintln!("{}", clancy_core::i18n::text("advisor.nv_heap_fix"));
         }
-    }
 
     // 2. SMBIOS Type 17 RAM speed vs rated speed check (XMP/EXPO off detection)
     if let Some((configured, rated)) = check_ram_below_rated() {
@@ -49,7 +48,7 @@ fn check_ram_below_rated() -> Option<(u16, u16)> {
         ) -> u32;
     }
     let size = unsafe { GetSystemFirmwareTable(RSMB, 0, std::ptr::null_mut(), 0) };
-    if size < 16 || size > 4 * 1024 * 1024 {
+    if !(16..=4 * 1024 * 1024).contains(&size) {
         return None;
     }
     let mut buf = vec![0u8; size as usize];
@@ -76,8 +75,7 @@ fn check_ram_below_rated() -> Option<(u16, u16)> {
             let rated = u16::from_le_bytes([data[i + 0x15], data[i + 0x16]]);
             let configured = u16::from_le_bytes([data[i + 0x20], data[i + 0x21]]);
             if mem_size != 0
-                && rated >= 2400
-                && rated < 20000
+                && (2400..20000).contains(&rated)
                 && configured >= 1600
                 && configured + 200 < rated
             {

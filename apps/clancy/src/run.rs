@@ -4,6 +4,8 @@ use anyhow::{Context, Result};
 
 use crate::{Console, Unimplemented};
 
+// One parameter per command-line option the `run` command takes.
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     exe: &Path,
     unimplemented: Unimplemented,

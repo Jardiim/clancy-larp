@@ -1029,7 +1029,7 @@ fn progress_panel(made: u64, of: u64) -> crate::overlay::Panel {
     const HINT: &str = "You can continue once the pipelines are compiled.";
     let count = format!("{made} / {of}");
     let count_w = clancy_core::i18n::display_width(&count) as u16;
-    let filled = if of == 0 { u16::MAX } else { (made * u64::from(u16::MAX) / of) as u16 };
+    let filled = (made * u64::from(u16::MAX)).checked_div(of).map_or(u16::MAX, |f| f as u16);
     Panel {
         columns: COLUMNS,
         rows: vec![

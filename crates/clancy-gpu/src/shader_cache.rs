@@ -167,6 +167,8 @@ const KEYED: usize = 32 + 1 + 1 + 32;
 /// kept apart: every other translation is the same in both builds, which
 /// share them. `rules`: the digest of the rules by hash that apply to the
 /// container's program (`clancy_shader::emit::rules_for`).
+// Every input of the cache key, as the callers hold them.
+#[allow(clippy::too_many_arguments)]
 fn cached(
     cache: &Cache,
     id: &'static str,

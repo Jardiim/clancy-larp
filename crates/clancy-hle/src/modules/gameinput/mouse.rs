@@ -85,11 +85,10 @@ fn parse_vk(name: &str) -> Option<u8> {
             return Some(b);
         }
     }
-    if let Some(hex) = s.strip_prefix("0X") {
-        if let Ok(v) = u8::from_str_radix(hex, 16) {
+    if let Some(hex) = s.strip_prefix("0X")
+        && let Ok(v) = u8::from_str_radix(hex, 16) {
             return Some(v);
         }
-    }
     match s.as_str() {
         "SPACE" | "SPACEBAR" => Some(0x20),
         "SHIFT" => Some(0x10),
@@ -237,11 +236,9 @@ fn load_config() -> &'static Bindings {
             .get("sensitivity")
             .or_else(|| custom.get("mouse_sensitivity"))
             .and_then(|s| s.parse::<f32>().ok())
-        {
-            if v.is_finite() && v >= 0.01 {
+            && v.is_finite() && v >= 0.01 {
                 sens = v;
             }
-        }
         if let Some(v) = custom.get("invert_y") {
             invert_y = v == "1" || v.eq_ignore_ascii_case("true");
         }
@@ -619,7 +616,7 @@ pub fn handle_window_message(
             };
             if got != u32::MAX {
                 let raw = unsafe { raw.assume_init() };
-                if raw.header.dwType == RIM_TYPEMOUSE as u32 {
+                if raw.header.dwType == RIM_TYPEMOUSE {
                     let m = unsafe { raw.data.mouse };
                     if (m.usFlags & 1) == 0 {
                         // Relative motion
