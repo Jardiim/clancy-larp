@@ -1,0 +1,41 @@
+Clancy: origin of the code and notices
+======================================
+
+Clancy is a modified version of other people's work, distributed under the
+GNU General Public License, version 3 or (at your option) any later version.
+See LICENSE.
+
+This tree started on 05/12/2026 from a snapshot of a chain of
+GPL-3.0-or-later projects and was modified afterwards: everything was renamed,
+some files were removed or rewritten, and the work continues here. Where the
+code came from:
+
+- VIctory (https://github.com/Marvisak/VIctory), by Marvisak and its
+  contributors: the loader, the runtime services, the Direct3D 12 back end and
+  the shader recompiler. GPL-3.0-or-later.
+- larp (https://github.com/gamingwithhomie/larp), commit 1c2a608 and the
+  community fork built on it up to its v1.1.0, by gamingwithhomie and the
+  people whose pull requests it carries: host ray tracing in place of the
+  console's structure builder, the replacement shaders and much of the
+  renderer. GPL-3.0-or-later.
+- iceboerg00/larp-amd (https://github.com/iceboerg00/larp-amd), commit
+  a02f916 (2026.12.05-amd-4.1): the direct base of this tree (the fixed view
+  heap and the other AMD fixes, the mouse and keyboard port).
+- Darner (https://github.com/tyr0nsur/Darner) and its contributors,
+  GPL-3.0-or-later: DualSense input, button prompts, NVIDIA profile, HDR10,
+  exposure, AMD shader-compiler fixes, mouse and keyboard; carried by the
+  trees above.
+- The trees named in the NOTICE of the earlier Clancy (branch
+  perf/optimization of this repository), for the work brought over from it.
+
+XCL (GPL-2.0-only) was read for behaviour by earlier trees in this chain; no
+code of it is here.
+
+Third-party code with its own notices: D3D12 Memory Allocator
+(crates/clancy-gpu/d3d12ma, MIT, AMD) and NVIDIA Image Scaling
+(crates/clancy-gpu/src/nis, MIT, NVIDIA); their license files are beside them.
+
+Changes in this tree were made with Claude Code (https://claude.com/claude-code).
+
+This repository contains no game files, code or assets, and it is not
+affiliated with or endorsed by any game's developer or publisher.
