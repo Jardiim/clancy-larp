@@ -12383,7 +12383,8 @@ impl Host {
             })
             .collect();
         let own = (desc.Width as u32, desc.Height);
-        let (width, height) = over.iter().fold(own, |(w, h), plane| (w.max(plane.2), h.max(plane.3)));
+        let (width, height) = crate::dxgi::asked_display_size()
+            .unwrap_or_else(|| over.iter().fold(own, |(w, h), plane| (w.max(plane.2), h.max(plane.3))));
         // The first plane is copied where it has the picture's size and no
         // exposure adjustment is active; otherwise it is drawn through `planes`.
         let whole = own == (width, height)
@@ -12403,6 +12404,12 @@ impl Host {
         }
         let mut presenter = self.presenter.lock().unwrap_or_else(|e| e.into_inner());
         if presenter.is_none() {
+            tracing::info!(
+                first = ?own,
+                over = ?over.iter().map(|plane| (plane.2, plane.3)).collect::<Vec<_>>(),
+                frame,
+                "swap chain: the planes it is made for (it takes the largest)"
+            );
             *presenter = match self.presenter(width, height, format) {
                 Ok(p) => Some(p),
                 Err(e) => {

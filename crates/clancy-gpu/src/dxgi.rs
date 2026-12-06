@@ -219,18 +219,50 @@ struct Mode {
 }
 const _: () = assert!(size_of::<Mode>() == 32);
 
-/// The size of the display the console reports: 3840x2160 (a console
-/// reports the television it is plugged into: a Series X on a 1080p set
-/// lists a 1080p mode).
-/// shortcut: not yet the host display's own size; make it so once a title
-/// is seen to render for the mode it is given.
+/// The size of the display the console reports (a console reports the
+/// television it is plugged into: a Series X on a 1080p set lists a 1080p
+/// mode): 3840x2160, or with `CLANCY_DISPLAY_SIZE=host` the host's primary
+/// display mode, or `CLANCY_DISPLAY_SIZE=<w>x<h>` ([`asked_display_size`]:
+/// the window's back buffer is then made at it). Without it the back buffer
+/// is as large as the largest plane, and the title's interface plane is
+/// 3840x2160 whatever it is told: on a 2560x1440 display a 2560x1440
+/// picture was stretched to 4K and the system shrank it back to the screen.
 fn display_size() -> (u32, u32) {
     static SIZE: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
     *SIZE.get_or_init(|| {
-        let size = (3840, 2160);
-        tracing::info!(width = size.0, height = size.1, "display: the mode reported to the title");
+        let asked = std::env::var("CLANCY_DISPLAY_SIZE").ok();
+        let size = match asked.as_deref().map(str::trim) {
+            Some("host") => host_display_size(),
+            Some(text) => text
+                .split_once(['x', 'X'])
+                .and_then(|(w, h)| Some((w.trim().parse().ok()?, h.trim().parse().ok()?)))
+                .filter(|&(w, h): &(u32, u32)| (640..=16384).contains(&w) && (360..=16384).contains(&h)),
+            None => None,
+        }
+        .unwrap_or((3840, 2160));
+        tracing::info!(width = size.0, height = size.1, asked = ?asked, "display: the mode reported to the title");
         size
     })
+}
+
+/// The size `CLANCY_DISPLAY_SIZE` asks for, if it is set: the window's back
+/// buffer is then made at it, and every plane is drawn into it stretched
+/// (the title's interface plane is 3840x2160 whatever the display).
+pub(crate) fn asked_display_size() -> Option<(u32, u32)> {
+    std::env::var_os("CLANCY_DISPLAY_SIZE").map(|_| display_size())
+}
+
+/// The primary display's current mode in pixels (not scaled by the
+/// desktop's DPI setting), if the system says it.
+fn host_display_size() -> Option<(u32, u32)> {
+    use windows::Win32::Graphics::Gdi::{DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW};
+    let mut mode = DEVMODEW { dmSize: size_of::<DEVMODEW>() as u16, ..Default::default() };
+    // SAFETY: the primary display (no name) and a mode structure of the
+    // size it says.
+    unsafe { EnumDisplaySettingsW(windows::core::PCWSTR::null(), ENUM_CURRENT_SETTINGS, &mut mode) }
+        .as_bool()
+        .then_some((mode.dmPelsWidth, mode.dmPelsHeight))
+        .filter(|&(w, h)| w >= 640 && h >= 360)
 }
 
 /// The console's mode list: one 4K mode at 60 Hz (the title looks
