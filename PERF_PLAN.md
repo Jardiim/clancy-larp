@@ -59,6 +59,21 @@ at the render size as anti-aliasing alone, 60 fps cap.
   none of the top ten has a replacement shader).
 - Waves of 32 on this card: the graphics queue 280 ms a frame (wave64
   code as pairs of waves); 64 stays.
+- No async compute to win back: the title submits to its graphics queue
+  only (8 submissions a frame, none on a compute queue) and the card is
+  97-99% busy (diagnostics run q2, 06/12). The frame is the card's work.
+- Host registers of the heaviest compute programs (Radeon GPU Analyzer,
+  gfx1101, the translations `clancy translate --list` with CLANCY_EMIT_DUMP
+  writes; console registers from the same listing): several use 3-5x the
+  console's VGPRs and spill, e.g. 39f0e9aeb156a61c (2.5 ms a frame) 49 ->
+  256 VGPRs and 3.6 KB of scratch a lane, 689 KB of code (the console's is
+  326 KB, mostly scalar code); 5cf00dc39042edaf 87 -> 256; 6697dff15287e544
+  112 -> 256 + 2.3 KB scratch. Programs run as waves of 64 stay near the
+  console's count. Not the translator's clean-up passes (CLANCY_SHADER_OPT
+  without 64 or 16: same or worse), and not lane divergence: every lane-mask
+  branch taken by the whole wave (an experiment, not kept) made it worse
+  (5cf00dc39042edaf 25 KB of scratch). Next: an RGP capture to see where
+  those programs' time goes before changing the lowering.
 
 ## Next
 
