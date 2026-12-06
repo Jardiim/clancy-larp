@@ -261,16 +261,27 @@ pub(crate) fn probe_view_limit() {
         // heap's slots built in (the null slot 999,999 that ends the heap, the null slot 606,782
         // that ends the title's slots and the heap view at 606,783 after it, `title_end`). With
         // [`UNCAPPED_VIEWS`] on AMD those slots held other views: the lighting and the ray-traced
-        // shadows read garbage and the picture came out black (AMD RDNA3). `CLANCY_VIEW_HEAP=uncapped`
-        // keeps the larger heap where the card takes it.
-        let uncapped = std::env::var("CLANCY_VIEW_HEAP").is_ok_and(|v| v.trim().eq_ignore_ascii_case("uncapped"));
-        let views = if uncapped && fits(UNCAPPED_VIEWS) {
+        // shadows read garbage and the picture came out black (AMD RDNA3). The replacements are
+        // now also built for the larger heap (`.wide.dxil`, `shader_replace`): `CLANCY_VIEW_HEAP=auto`
+        // takes it where the card does and every replacement in use has its wide build (the
+        // title's slots past 606,782 are then views, not the null slot); `uncapped` takes it
+        // where the card does whatever the replacements; unset, the portable heap.
+        let asked = std::env::var("CLANCY_VIEW_HEAP").map(|v| v.trim().to_ascii_lowercase()).unwrap_or_default();
+        let missing_wide_variants = crate::shader_replace::missing_wide_variants();
+        let wide = match asked.as_str() {
+            "uncapped" => true,
+            "auto" => missing_wide_variants == 0,
+            _ => false,
+        };
+        let views = if wide && fits(UNCAPPED_VIEWS) {
             UNCAPPED_VIEWS
         } else {
             PORTABLE_VIEWS
         };
         tracing::info!(
             views,
+            asked = %asked,
+            missing_wide_variants,
             "host view heaps: hold {views} views, view indices are clamped to the null slot at the end from the first \
              shader on"
         );
