@@ -61,9 +61,10 @@ unsafe extern "C" {
     fn clancy_d3d12ma_blocks(heaps: *mut c_void, count: *mut u64, bytes: *mut u64);
 }
 
-/// The size of a heap of the pools' by default (the allocator's own
-/// default size for its heaps).
-const BLOCK_DEFAULT: u64 = 64 << 20;
+/// The size of a heap of the pools' by default: 32 MB, half the allocator's
+/// own default (a drive through the world: 36% of the heaps' space free
+/// with 64 MB, 24% with 32 MB; mv2, mv4).
+const BLOCK_DEFAULT: u64 = 32 << 20;
 
 /// The size of a heap of the pools': textures of up to this are cut from
 /// such heaps. `CLANCY_TEXHEAP_MB=<MB>` (16 to 256, a power of two), else

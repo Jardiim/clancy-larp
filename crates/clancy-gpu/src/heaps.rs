@@ -100,18 +100,18 @@ pub(crate) enum Kind {
     CardTiles = 4,
 }
 
-/// The kind reserved buffers' tiles are taken from (`crate::sparse`): with
-/// `CLANCY_TILE_HEAPS=1`, heaps of their own ([`Kind::CardTiles`]), else the
-/// card's heaps every other placed buffer shares. A tile chunk is of one size
+/// The kind reserved buffers' tiles are taken from (`crate::sparse`): heaps
+/// of their own ([`Kind::CardTiles`]); with `CLANCY_TILE_HEAPS=0` the card's
+/// heaps every other placed buffer shares, as before. A tile chunk is of one size
 /// and lives while the structure or geometry it backs does; the buffers cut
 /// beside it (ray tracing's scratch, decoded inputs, indirect arguments) are
 /// of every size and come and go every frame. Sharing heaps, a long-lived
 /// chunk holds a heap the short-lived pieces left empty (a drive through the
-/// world left 24-29% of the card's heaps free).
+/// world left 24-29% of the card's heaps free; apart, 20%: mv2, mv4).
 pub(crate) fn tiles_kind() -> Kind {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let on = *ON.get_or_init(|| {
-        let on = std::env::var("CLANCY_TILE_HEAPS").is_ok_and(|v| v.trim() == "1");
+        let on = std::env::var("CLANCY_TILE_HEAPS").map_or(true, |v| v.trim() != "0");
         tracing::info!(on, "placed buffers: reserved buffers' tiles in heaps of their own (CLANCY_TILE_HEAPS)");
         on
     });
