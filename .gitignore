@@ -81,3 +81,6 @@ Thumbs.db
 *.csv
 *.runlog
 *.runlog.err
+
+# The launcher's own settings (a player's game folder)
+/launcher/launcher.ini

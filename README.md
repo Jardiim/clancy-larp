@@ -23,6 +23,17 @@ Beside `target\release\clancy.exe` the program needs `D3D12\` with
 replacement shaders are compiled by the build into `target\shader-replace`;
 `CLANCY_SHADER_REPLACE` names that folder when the program runs elsewhere.
 
+## Playing (the launcher)
+
+`launcher\Clancy.cmd` opens a small window: the folder of your own copy of the
+game, the console (Series X or S), the frame-rate cap, the anti-aliasing (the
+game's own, or FSR at the render size when its DLLs are there) and whether the
+picture is made at the screen's size. Its choices are kept in
+`launcher\launcher.ini`. Run from this repository it uses
+`target\release\clancy.exe`; `tools\package.ps1 -Out <folder>` makes a folder
+ready to play from a release build (the layer, the replacement shaders, the
+launcher, and notes on the two folders of third-party DLLs to fill).
+
 ## Running
 
 ```powershell
