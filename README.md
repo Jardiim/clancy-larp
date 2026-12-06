@@ -83,8 +83,13 @@ held until it reaches 100%. Later starts read the cache and take seconds.
 
 ## The launcher
 
-`Clancy.cmd` opens a window, in English or Portuguese (the picker is at the
-top right), with six tabs. Its choices are kept in `launcher.ini` beside it.
+`Clancy.cmd` opens a dark window in English or Portuguese (the picker is at
+the top right) with six pages in a side list (`Ctrl+1` to `Ctrl+6`). Each
+option is a card with a line of help, the lists show plain names (the values
+saved are the layer's own), and the window scales sharply at 125-200 %
+Windows scaling. The Quality page has presets (*Best picture*, *Balanced*,
+*Most FPS*), the Tools page a *Default options* reset, and the launcher opens
+on the page used last. Its choices are kept in `launcher.ini` beside it.
 Those the in-game F10 menu also has (upscaler and its mode, sharpening, frame
 generation, resolution, exposure, texture detail, window, button icons, input)
 are written into the game's own settings files at each start, so F10 can still
@@ -93,8 +98,8 @@ change them while playing; the rest are passed as `CLANCY_*` variables.
 | Tab | What is in it |
 |---|---|
 | **Game** | The game folder, Series X or S, the language of the layer's menus, skipping the intro. A status panel checks the layer, the Agility SDK, FSR, the game folder and the shader cache, with a link to whatever is missing. |
-| **Display** | Borderless / fullscreen / windowed, the render resolution, the picture at the size of the screen, the frame-rate cap, HDR10, exposure. |
-| **Quality** | FSR native (anti-aliasing only), quality, balanced or performance, or the game's own TAA; FSR version; sharpening; frame generation (FSR 2x, MVFG 2x-4x); texture detail; streaming budget. |
+| **Display** | Borderless / windowed, the render resolution, the picture at the size of the screen, the frame-rate cap, the output (SDR, gamma 2.4, or HDR10, Rec.2100 PQ), exposure. |
+| **Quality** | Presets; FSR native (anti-aliasing only), quality, balanced or performance, or the game's own TAA; FSR version; sharpening; frame generation (FSR 2x, MVFG 2x-4x); texture detail; streaming budget. |
 | **Controls** | Input (auto / mouse and keyboard / pad), the 1:1 mouse camera, sensitivity, inverted Y, button prompts (Xbox / PlayStation / keys), DualSense triggers, first-person view. |
 | **Advanced** | The performance panel from the start, a metrics CSV per run, building every pipeline at the start, the pipeline wait, extra `CLANCY_*` variables. |
 | **Tools** | The logs, saves and settings folders, a zip of the logs for a bug report, clearing the shader cache (asked first), the project page. |

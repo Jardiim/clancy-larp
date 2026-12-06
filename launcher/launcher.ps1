@@ -25,110 +25,149 @@ $agilityUrl = 'https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.620.2'
 $fsrUrl = 'https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/main/Kits/FidelityFX/signedbin'
 
 # --- the launcher's own text, in English and Portuguese -------------------------------
+# v_* are the names shown for a choice's values; the values written stay the same.
 $texts = @{
     en = @{
         subtitle = 'Xbox Series compatibility layer for Windows (Direct3D 12)'
-        ready = 'Ready to play'; missing = 'Something is missing - see Game'
+        ready = 'Ready to play'; missing = 'Something is missing: see Game'; missing_tip = 'Click to see the Status list on the Game page'
         tab_game = 'Game'; tab_display = 'Display'; tab_quality = 'Quality'; tab_controls = 'Controls'; tab_advanced = 'Advanced'; tab_tools = 'Tools'
         grp_game = 'Game'; grp_status = 'Status'; grp_window = 'Window and picture'; grp_frame = 'Frames and light'
-        grp_aa = 'Anti-aliasing and upscaling'; grp_memory = 'Card memory'; grp_input = 'Input'; grp_pad = 'Gamepad'
+        grp_aa = 'Anti-aliasing and upscaling'; grp_memory = 'Card memory'; grp_input = 'Input'; grp_mouse = 'Mouse'; grp_pad = 'Gamepad'
         grp_debug = 'Diagnostics'; grp_pipelines = 'Shaders and pipelines'; grp_extra = 'More variables'
+        grp_files = 'Logs and files'; grp_launcher = 'This launcher'
         game_folder = 'Game folder'; browse = 'Browse...'; browse_desc = 'The folder with game_scarlett_master.exe (your own copy of the game)'
         console = 'Console'; console_note = 'Series S: less memory, lower settings'
-        game_language = 'Game menus language'; game_language_note = 'the layer''s menus (F10)'
-        skip_intro = 'Skip the intro movie'
+        game_language = 'Menu language'; game_language_note = 'The layer''s menus and overlay (F10)'
+        prompts = 'Button icons'; prompts_note = 'The buttons the game shows, chosen once at the start'
+        skip_intro = 'Skip the intro movie'; skip_intro_note = 'Straight to the menu'
         st_layer = 'Layer (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), optional'; st_game = 'Game folder'; st_cache = 'Shader cache'
         found = 'found'; not_found = 'not found'; agility_missing = 'missing (required)'; fsr_missing = 'not there: the game''s own AA'
         game_ok = 'game_scarlett_master.exe found'; game_wrong = 'no game_scarlett_master.exe'; game_none = 'not chosen'
-        cache_mb = '{0} MB (later starts are quick)'; cache_empty = 'empty (the first start compiles)'; get_it = 'Get it'
-        window = 'Window'; window_note = 'Alt+Enter switches while playing'
-        resolution = 'Render resolution'; resolution_note = 'default: the title''s own'
-        screen = 'Picture at the size of the screen (sharper below 4K)'
-        rate = 'Frame rate cap'; rate_note = 'the console''s own steps'
-        hdr = 'HDR10 output, Rec.2100 PQ (needs HDR on in Windows; off: SDR, gamma 2.4)'; exposure = 'Exposure (EV)'
+        cache_mb = '{0} MB (later starts are quick)'; cache_empty = 'empty (the first start compiles)'; get_it = 'Get it'; get_it_tip = 'Opens the download page in the browser'
+        window = 'Window mode'; window_note = 'Alt+Enter switches while playing'
+        resolution = 'Render resolution'; resolution_note = 'Default: the game''s own'
+        screen = 'Picture at the size of the screen'; screen_note = 'Sharper below 4K'
+        rate = 'Frame rate cap'; rate_note = 'The console''s own steps'
+        hdr = 'HDR10 output'; hdr_note = 'Rec.2100 PQ; needs HDR on in Windows. Off: SDR, gamma 2.4'
+        exposure = 'Exposure (EV)'; exposure_note = 'Brighter or darker picture; double-click: back to 0'
         live_note = 'These are written into the game''s settings: F10 in the game still changes them; F9 shows the performance panel.'
-        upscaler = 'Anti-aliasing / upscaler'; upscaler_note = 'native: FSR as anti-aliasing'
-        fsr_version = 'FSR version'; fsr_version_note = 'newest: FSR 4 where the card has it'
+        presets = 'Presets'; pre_best = 'Best picture'; pre_balanced = 'Balanced'; pre_fps = 'Most FPS'
+        pre_tip = 'Sets {0}, the newest FSR and FSR''s default sharpening. Frame generation is left as it is.'
+        upscaler = 'Anti-aliasing / upscaler'; upscaler_note = 'Native: anti-aliasing only. %: the render size per side'
+        fsr_version = 'FSR version'; fsr_version_note = 'Newest: FSR 4 where the card has it'
         sharpening = 'Sharpening'; sharpening_note = 'FSR''s own'
-        framegen = 'Frame generation'; framegen_note = 'smoother, a little more latency'
-        texture = 'Texture detail'; texture_note = 'lower: for cards of 8-10 GB'
-        budget = 'Streaming budget (MB)'; budget_note = 'lower: for small cards'
+        framegen = 'Frame generation'; framegen_note = 'Smoother, a little more latency. MVFG: the layer''s own, any card'
+        texture = 'Texture detail'; texture_note = 'Lower: for cards of 8-10 GB'
+        budget = 'Streaming budget'; budget_note = 'Lower: for small cards'
         no_fsr = 'No FSR DLLs in bin\fsr: the game''s own anti-aliasing is used (see Game).'
         upscaling_note = 'Upscaling renders below the output size: faster, a little softer.'
-        input = 'Input'; input_note = 'mnk: mouse and keyboard'
-        mouse_camera = 'Mouse camera 1:1 (F6 lets the mouse go, [ and ] sensitivity)'
-        sens = 'Mouse sensitivity'; invert = 'Invert the mouse''s vertical axis'
-        prompts = 'Button icons'; prompts_note = 'xbox: the game''s own; auto: by the pad'; triggers = 'DualSense adaptive triggers'; first_person = 'First-person view at the start (F7 switches)'
+        input = 'Input'; input_note = 'Automatic: mouse and keyboard until a pad is used'
+        first_person = 'First-person view at the start'; first_person_note = 'F7 switches while playing'
+        mouse_camera = 'Mouse camera 1:1'; mouse_camera_note = 'F6 lets the mouse go; [ and ] change the sensitivity'
+        sens = 'Mouse sensitivity'; invert = 'Invert the vertical axis'; invert_note = 'Moving the mouse up looks down'
+        triggers = 'DualSense adaptive triggers'; triggers_note = 'Only with a DualSense (PlayStation 5) pad'
         pad_note = 'Close Steam and DS4Windows so they do not take a PlayStation pad.'
-        perf = 'Show the performance panel from the start (F9 toggles it)'
-        metrics = 'Record frame times and memory to logs\metrics-<time>.csv'
-        all_pipes = 'Make every known pipeline at the start (fewer hitches; slower start, more memory)'
-        wait = 'Pipeline wait per frame (ms)'; wait_note = 'a new pipeline may show a frame late'
-        extra = 'CLANCY_NAME=value; separated by ;  (docs\environment-variables.md)'
-        t_logs = 'Open the logs folder'; t_logs_note = 'play.log is the last run''s log'
-        t_zip = 'Make a zip of the logs'; t_zip_note = 'for a bug report; your Windows user name is taken out'
-        t_saves = 'Open the saves folder'; t_saves_note = 'saves and settings.ini'
-        t_cache = 'Clear the shader cache'; t_cache_note = 'only after an update that breaks it'
-        t_page = 'Project page'; t_page_note = 'source, issues, documentation'
-        close_on_play = 'Close this window when the game starts'; play = 'PLAY'
+        perf = 'Performance panel from the start'; perf_note = 'F9 toggles it while playing'
+        metrics = 'Record frame times and memory'; metrics_note = 'Into logs\metrics-<time>.csv'
+        all_pipes = 'Make every known pipeline at the start'; all_pipes_note = 'Fewer hitches; a slower start and more memory'
+        wait = 'Pipeline wait per frame'; wait_note = 'A new pipeline may show a frame late'
+        extra_title = 'Environment variables'; extra = 'CLANCY_NAME=value; separated by ;  (docs\environment-variables.md)'
+        t_logs = 'Logs'; t_logs_note = 'play.log is the last run''s log'
+        t_zip = 'Logs for a bug report'; t_zip_note = 'A zip of the logs; your Windows user name is taken out'
+        t_saves = 'Saves and settings'; t_saves_note = 'The game''s saves and settings.ini'
+        t_cache = 'Shader cache'; t_cache_note = 'Clear it only after an update that breaks it'
+        t_page = 'Project page'; t_page_note = 'Source, issues, documentation'
+        t_reset = 'Default options'; t_reset_note = 'Every option back to its default; the game folder and the language stay'
+        b_open = 'Open'; b_zip = 'Make zip'; b_clear = 'Clear...'; b_reset = 'Reset...'
+        close_on_play = 'Close this window when the game starts'; play = 'PLAY'; play_tip = 'Start the game (Enter)'
+        lang_tip = 'Language of this window'; nav_tip = 'Ctrl+{0}  (Ctrl+PgUp / Ctrl+PgDn: the one before / after)'
+        on = 'On'; off = 'Off'
+        v_series_x = 'Xbox Series X'; v_series_s = 'Xbox Series S'; v_auto = 'Automatic'; v_lang_auto = 'Automatic (Windows'' language)'
+        v_xbox = 'Xbox (the game''s own)'; v_prompts_auto = 'Automatic (by the pad in use)'; v_playstation = 'PlayStation'; v_keys = 'Keyboard keys'
+        v_borderless = 'Borderless'; v_fullscreen = 'Fullscreen'; v_windowed = 'Windowed'; v_res_default = 'Game default'
+        v_fsr_native = 'FSR native (anti-aliasing only)'; v_fsr_quality = 'FSR Quality (67%)'; v_fsr_balanced = 'FSR Balanced (58%)'
+        v_fsr_performance = 'FSR Performance (50%)'; v_game_taa = 'The game''s own TAA'
+        v_newest = 'Newest'; v_sharp_default = 'FSR default'; v_off = 'Off'; v_off_f = 'Off'; v_max = 'strongest'
+        v_full = 'Full'; v_1down = '1 level lower'; v_2down = '2 levels lower'; v_default = 'Default'; v_sens_default = 'default'
+        v_mnk = 'Mouse and keyboard'; v_pad = 'Gamepad'
         m_no_layer = 'clancy.exe was not found.'; m_no_zip = 'No zip was made (no logs yet?).'
         m_close_game = 'Close the game first.'
         m_clear = 'Delete the shader cache ({0} MB)? The next start compiles every shader again (10 minutes or more).'
         m_folder = 'Choose the folder of your copy of the game (the one with game_scarlett_master.exe).'
         m_agility = 'bin\D3D12 has no D3D12Core.dll: no device can be made. Start anyway?'
         m_running = 'The game is already running. Start another?'; m_failed = 'Could not start: {0}'
+        m_reset = 'Put every option back to its default? The game folder and the language are kept.'
     }
     pt = @{
         subtitle = 'Camada de compatibilidade Xbox Series para Windows (Direct3D 12)'
-        ready = 'Pronto para jogar'; missing = 'Falta algo - veja Jogo'
+        ready = 'Pronto para jogar'; missing = 'Falta algo: veja Jogo'; missing_tip = 'Clique para ver a lista de Status na página Jogo'
         tab_game = 'Jogo'; tab_display = 'Tela'; tab_quality = 'Qualidade'; tab_controls = 'Controles'; tab_advanced = 'Avançado'; tab_tools = 'Ferramentas'
         grp_game = 'Jogo'; grp_status = 'Status'; grp_window = 'Janela e imagem'; grp_frame = 'Quadros e luz'
-        grp_aa = 'Antialiasing e upscaling'; grp_memory = 'Memória da placa'; grp_input = 'Entrada'; grp_pad = 'Controle'
+        grp_aa = 'Antialiasing e upscaling'; grp_memory = 'Memória da placa'; grp_input = 'Entrada'; grp_mouse = 'Mouse'; grp_pad = 'Controle'
         grp_debug = 'Diagnóstico'; grp_pipelines = 'Shaders e pipelines'; grp_extra = 'Mais variáveis'
+        grp_files = 'Logs e arquivos'; grp_launcher = 'Este launcher'
         game_folder = 'Pasta do jogo'; browse = 'Procurar...'; browse_desc = 'A pasta com o game_scarlett_master.exe (a sua cópia do jogo)'
         console = 'Console'; console_note = 'Series S: menos memória, ajustes menores'
-        game_language = 'Idioma dos menus'; game_language_note = 'menus da camada (F10)'
-        skip_intro = 'Pular o vídeo de abertura'
+        game_language = 'Idioma dos menus'; game_language_note = 'Menus e overlay da camada (F10)'
+        prompts = 'Ícones dos botões'; prompts_note = 'Os botões que o jogo mostra, escolhidos uma vez ao abrir'
+        skip_intro = 'Pular o vídeo de abertura'; skip_intro_note = 'Direto para o menu'
         st_layer = 'Camada (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), opcional'; st_game = 'Pasta do jogo'; st_cache = 'Cache de shaders'
         found = 'encontrado'; not_found = 'não encontrado'; agility_missing = 'faltando (obrigatório)'; fsr_missing = 'ausente: AA do próprio jogo'
         game_ok = 'game_scarlett_master.exe encontrado'; game_wrong = 'sem game_scarlett_master.exe'; game_none = 'não escolhida'
-        cache_mb = '{0} MB (as próximas aberturas são rápidas)'; cache_empty = 'vazio (a primeira abertura compila)'; get_it = 'Baixar'
-        window = 'Janela'; window_note = 'Alt+Enter alterna durante o jogo'
-        resolution = 'Resolução de render'; resolution_note = 'padrão: a do próprio jogo'
-        screen = 'Imagem no tamanho da tela (mais nítida abaixo de 4K)'
-        rate = 'Limite de FPS'; rate_note = 'os passos do próprio console'
-        hdr = 'Saída HDR10, Rec.2100 PQ (precisa do HDR ligado no Windows; desligado: SDR, gama 2,4)'; exposure = 'Exposição (EV)'
+        cache_mb = '{0} MB (as próximas aberturas são rápidas)'; cache_empty = 'vazio (a primeira abertura compila)'; get_it = 'Baixar'; get_it_tip = 'Abre a página de download no navegador'
+        window = 'Modo de janela'; window_note = 'Alt+Enter alterna durante o jogo'
+        resolution = 'Resolução de render'; resolution_note = 'Padrão: a do próprio jogo'
+        screen = 'Imagem no tamanho da tela'; screen_note = 'Mais nítida abaixo de 4K'
+        rate = 'Limite de FPS'; rate_note = 'Os passos do próprio console'
+        hdr = 'Saída HDR10'; hdr_note = 'Rec.2100 PQ; precisa do HDR ligado no Windows. Desligado: SDR, gama 2,4'
+        exposure = 'Exposição (EV)'; exposure_note = 'Imagem mais clara ou mais escura; clique duplo: volta a 0'
         live_note = 'Estes vão para os ajustes do jogo: no jogo, o F10 ainda os muda; o F9 mostra o painel de desempenho.'
-        upscaler = 'Antialiasing / upscaler'; upscaler_note = 'nativo: FSR só como antialiasing'
-        fsr_version = 'Versão do FSR'; fsr_version_note = 'mais nova: FSR 4 onde a placa tem'
-        sharpening = 'Nitidez'; sharpening_note = 'a do próprio FSR'
-        framegen = 'Frame generation'; framegen_note = 'mais fluido, um pouco mais de atraso'
-        texture = 'Detalhe de textura'; texture_note = 'menor: para placas de 8-10 GB'
-        budget = 'Orçamento de streaming (MB)'; budget_note = 'menor: para placas pequenas'
+        presets = 'Predefinições'; pre_best = 'Melhor imagem'; pre_balanced = 'Equilibrado'; pre_fps = 'Mais FPS'
+        pre_tip = 'Usa {0}, o FSR mais novo e a nitidez padrão do FSR. A frame generation fica como está.'
+        upscaler = 'Antialiasing / upscaler'; upscaler_note = 'Nativo: só antialiasing. %: o tamanho do render por lado'
+        fsr_version = 'Versão do FSR'; fsr_version_note = 'Mais nova: FSR 4 onde a placa tem'
+        sharpening = 'Nitidez'; sharpening_note = 'A do próprio FSR'
+        framegen = 'Frame generation'; framegen_note = 'Mais fluido, um pouco mais de atraso. MVFG: o da camada, qualquer placa'
+        texture = 'Detalhe de textura'; texture_note = 'Menor: para placas de 8-10 GB'
+        budget = 'Orçamento de streaming'; budget_note = 'Menor: para placas pequenas'
         no_fsr = 'Sem as DLLs do FSR em bin\fsr: usa o antialiasing do próprio jogo (veja Jogo).'
         upscaling_note = 'O upscaling renderiza abaixo da saída: mais rápido, um pouco mais suave.'
-        input = 'Entrada'; input_note = 'mnk: mouse e teclado'
-        mouse_camera = 'Câmera 1:1 com o mouse (F6 solta o mouse, [ e ] sensibilidade)'
-        sens = 'Sensibilidade do mouse'; invert = 'Inverter o eixo vertical do mouse'
-        prompts = 'Ícones dos botões'; prompts_note = 'xbox: os do jogo; auto: pelo controle'; triggers = 'Gatilhos adaptativos do DualSense'; first_person = 'Primeira pessoa ao abrir (F7 alterna)'
+        input = 'Entrada'; input_note = 'Automático: mouse e teclado até um controle ser usado'
+        first_person = 'Primeira pessoa ao abrir'; first_person_note = 'F7 alterna durante o jogo'
+        mouse_camera = 'Câmera 1:1 com o mouse'; mouse_camera_note = 'F6 solta o mouse; [ e ] mudam a sensibilidade'
+        sens = 'Sensibilidade do mouse'; invert = 'Inverter o eixo vertical'; invert_note = 'Mover o mouse para cima olha para baixo'
+        triggers = 'Gatilhos adaptativos do DualSense'; triggers_note = 'Só com um controle DualSense (PlayStation 5)'
         pad_note = 'Feche o Steam e o DS4Windows para não pegarem o controle de PlayStation.'
-        perf = 'Mostrar o painel de desempenho desde o início (F9 alterna)'
-        metrics = 'Gravar tempos de frame e memória em logs\metrics-<hora>.csv'
-        all_pipes = 'Criar todos os pipelines conhecidos na abertura (menos engasgos; abre mais devagar, mais memória)'
-        wait = 'Espera por pipeline por frame (ms)'; wait_note = 'um pipeline novo pode aparecer um frame depois'
-        extra = 'CLANCY_NOME=valor; separados por ;  (docs\environment-variables.md)'
-        t_logs = 'Abrir a pasta de logs'; t_logs_note = 'play.log é o log da última sessão'
-        t_zip = 'Gerar zip dos logs'; t_zip_note = 'para relatar um bug; o seu usuário do Windows é removido'
-        t_saves = 'Abrir a pasta de saves'; t_saves_note = 'saves e settings.ini'
-        t_cache = 'Limpar o cache de shaders'; t_cache_note = 'só depois de uma atualização que o quebre'
-        t_page = 'Página do projeto'; t_page_note = 'código, issues, documentação'
-        close_on_play = 'Fechar esta janela quando o jogo abrir'; play = 'JOGAR'
+        perf = 'Painel de desempenho desde o início'; perf_note = 'F9 alterna durante o jogo'
+        metrics = 'Gravar tempos de frame e memória'; metrics_note = 'Em logs\metrics-<hora>.csv'
+        all_pipes = 'Criar todos os pipelines conhecidos na abertura'; all_pipes_note = 'Menos engasgos; abre mais devagar e usa mais memória'
+        wait = 'Espera por pipeline por frame'; wait_note = 'Um pipeline novo pode aparecer um frame depois'
+        extra_title = 'Variáveis de ambiente'; extra = 'CLANCY_NOME=valor; separados por ;  (docs\environment-variables.md)'
+        t_logs = 'Logs'; t_logs_note = 'play.log é o log da última sessão'
+        t_zip = 'Logs para relatar um bug'; t_zip_note = 'Um zip dos logs; o seu usuário do Windows é removido'
+        t_saves = 'Saves e ajustes'; t_saves_note = 'Os saves do jogo e o settings.ini'
+        t_cache = 'Cache de shaders'; t_cache_note = 'Limpe só depois de uma atualização que o quebre'
+        t_page = 'Página do projeto'; t_page_note = 'Código, issues, documentação'
+        t_reset = 'Opções padrão'; t_reset_note = 'Todas as opções voltam ao padrão; a pasta do jogo e o idioma ficam'
+        b_open = 'Abrir'; b_zip = 'Gerar zip'; b_clear = 'Limpar...'; b_reset = 'Restaurar...'
+        close_on_play = 'Fechar esta janela quando o jogo abrir'; play = 'JOGAR'; play_tip = 'Abrir o jogo (Enter)'
+        lang_tip = 'Idioma desta janela'; nav_tip = 'Ctrl+{0}  (Ctrl+PgUp / Ctrl+PgDn: a anterior / a seguinte)'
+        on = 'Ligado'; off = 'Desligado'
+        v_series_x = 'Xbox Series X'; v_series_s = 'Xbox Series S'; v_auto = 'Automático'; v_lang_auto = 'Automático (idioma do Windows)'
+        v_xbox = 'Xbox (os do próprio jogo)'; v_prompts_auto = 'Automático (pelo controle em uso)'; v_playstation = 'PlayStation'; v_keys = 'Teclas do teclado'
+        v_borderless = 'Sem bordas'; v_fullscreen = 'Tela cheia'; v_windowed = 'Em janela'; v_res_default = 'Padrão do jogo'
+        v_fsr_native = 'FSR nativo (só antialiasing)'; v_fsr_quality = 'FSR Qualidade (67%)'; v_fsr_balanced = 'FSR Equilibrado (58%)'
+        v_fsr_performance = 'FSR Desempenho (50%)'; v_game_taa = 'TAA do próprio jogo'
+        v_newest = 'Mais nova'; v_sharp_default = 'Padrão do FSR'; v_off = 'Desligado'; v_off_f = 'Desligada'; v_max = 'máxima'
+        v_full = 'Completo'; v_1down = '1 nível abaixo'; v_2down = '2 níveis abaixo'; v_default = 'Padrão'; v_sens_default = 'padrão'
+        v_mnk = 'Mouse e teclado'; v_pad = 'Controle'
         m_no_layer = 'O clancy.exe não foi encontrado.'; m_no_zip = 'Nenhum zip foi gerado (ainda não há logs?).'
         m_close_game = 'Feche o jogo primeiro.'
         m_clear = 'Apagar o cache de shaders ({0} MB)? A próxima abertura compila todos os shaders de novo (10 minutos ou mais).'
         m_folder = 'Escolha a pasta da sua cópia do jogo (a que tem o game_scarlett_master.exe).'
         m_agility = 'bin\D3D12 não tem o D3D12Core.dll: nenhum dispositivo pode ser criado. Abrir mesmo assim?'
         m_running = 'O jogo já está aberto. Abrir outro?'; m_failed = 'Não foi possível abrir: {0}'
+        m_reset = 'Voltar todas as opções ao padrão? A pasta do jogo e o idioma são mantidos.'
     }
 }
 
@@ -183,6 +222,7 @@ $defaults = [ordered]@{
     pipeline_wait = 'off'
     extra = ''
     close_on_play = 'on'
+    last_tab = 'game'
 }
 function Read-Settings {
     $s = [ordered]@{}
@@ -203,7 +243,8 @@ function Write-Settings($s) {
 }
 
 function Test-GameDir([string]$dir) {
-    return $dir -and (Test-Path -LiteralPath (Join-Path $dir 'game_scarlett_master.exe'))
+    # A path Windows refuses (a typed < > | " or a control character) is not a game folder, not an error.
+    try { return [bool]($dir -and (Test-Path -LiteralPath (Join-Path $dir 'game_scarlett_master.exe'))) } catch { return $false }
 }
 function Test-Fsr($layer) {
     return $layer -and (Test-Path -LiteralPath (Join-Path $layer.Bin 'fsr\amd_fidelityfx_loader_dx12.dll'))
@@ -374,251 +415,953 @@ $T = $texts[$settings.ui_language]
 
 # --- the window -----------------------------------------------------------------------------------
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+
+# Two Windows calls, declared with Reflection.Emit (no compiler, so no start-up cost): sharp
+# text at 125-200 % scaling instead of a stretched picture, and a dark title bar.
+$native = $null
+try {
+    $nb = [AppDomain]::CurrentDomain.DefineDynamicAssembly((New-Object Reflection.AssemblyName('ClancyLauncherNative')), 'Run')
+    $nt = $nb.DefineDynamicModule('ClancyLauncherNative').DefineType('ClancyLauncherNative', 'Public, Class, Abstract, Sealed')
+    $nm = $nt.DefinePInvokeMethod('SetProcessDPIAware', 'user32.dll', 'Public, Static, PinvokeImpl', 'Standard', [bool], [Type[]]@(), 'Winapi', 'Auto')
+    $nm.SetImplementationFlags('PreserveSig')
+    $nm = $nt.DefinePInvokeMethod('DwmSetWindowAttribute', 'dwmapi.dll', 'Public, Static, PinvokeImpl', 'Standard', [int],
+        [Type[]]@([IntPtr], [int], [int].MakeByRefType(), [int]), 'Winapi', 'Auto')
+    $nm.SetImplementationFlags('PreserveSig')
+    $native = $nt.CreateType()
+    [void]$native::SetProcessDPIAware()
+} catch { $native = $null }
 [Windows.Forms.Application]::EnableVisualStyles()
 
-$accent = [Drawing.Color]::FromArgb(255, 56, 132, 255)
-$accentHover = [Drawing.Color]::FromArgb(255, 86, 154, 255)
-$dark = [Drawing.Color]::FromArgb(255, 18, 20, 28)
-$panel = [Drawing.Color]::FromArgb(255, 248, 249, 251)
-$muted = [Drawing.Color]::FromArgb(255, 120, 128, 142)
-$good = [Drawing.Color]::FromArgb(255, 38, 150, 84)
-$bad = [Drawing.Color]::FromArgb(255, 196, 64, 56)
+# Everything is laid out in pixels at 96 DPI and multiplied by the screen's scale.
+$g0 = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $uiScale = $g0.DpiX / 96.0; $g0.Dispose()
+function Px([double]$v) { return [int][math]::Round($v * $uiScale) }
 
-$form = New-Object Windows.Forms.Form
-$form.Text = 'Clancy'
-$form.FormBorderStyle = 'FixedDialog'
-$form.MaximizeBox = $false
-$form.StartPosition = 'CenterScreen'
-$form.ClientSize = New-Object Drawing.Size(680, 600)
-$form.Font = New-Object Drawing.Font('Segoe UI', 9.5)
-$form.BackColor = $panel
-if ($layer) { try { $form.Icon = [Drawing.Icon]::ExtractAssociatedIcon($layer.Exe) } catch { } }
+# Dark theme: near-black surfaces, off-white text, one deep red accent; yellow only warns.
+function Rgb([int]$r, [int]$g, [int]$b) { return [Drawing.Color]::FromArgb(255, $r, $g, $b) }
+$UI = @{
+    Base = (Rgb 14 14 14); Side = (Rgb 18 18 18); Page = (Rgb 22 22 22); Card = (Rgb 30 30 30); CardLine = (Rgb 44 44 44)
+    Field = (Rgb 40 40 40); FieldHover = (Rgb 52 52 52); FieldDown = (Rgb 34 34 34); FieldLine = (Rgb 70 70 70); FieldOff = (Rgb 33 33 33)
+    Text = (Rgb 237 237 237); Sub = (Rgb 154 154 154); Dim = (Rgb 122 122 122); White = (Rgb 255 255 255)
+    Accent = (Rgb 200 16 46); AccentHover = (Rgb 222 36 66); AccentDown = (Rgb 160 12 36); Focus = (Rgb 240 72 96)
+    Good = (Rgb 102 187 106); Warn = (Rgb 230 184 0); Bad = (Rgb 236 76 82)
+    NavHover = (Rgb 25 25 25); NavSel = (Rgb 32 32 32); Line = (Rgb 40 40 40); Off = (Rgb 58 58 58)
+}
+function Test-Family([string]$name) { $f = New-Object Drawing.Font($name, 10); $ok = $f.Name -eq $name; $f.Dispose(); return $ok }
+$famCond = 'Segoe UI Semibold'; if (Test-Family 'Bahnschrift SemiBold Condensed') { $famCond = 'Bahnschrift SemiBold Condensed' }
+$famHead = 'Segoe UI Semibold'; if (Test-Family 'Bahnschrift SemiBold') { $famHead = 'Bahnschrift SemiBold' }
+$famIcon = $null; if (Test-Family 'Segoe MDL2 Assets') { $famIcon = 'Segoe MDL2 Assets' }
+function New-UiFont([string]$family, [double]$size) { return New-Object Drawing.Font($family, [single]$size) }
+$FT = @{
+    Body = (New-UiFont 'Segoe UI' 9.75); Title = (New-UiFont 'Segoe UI' 10); Desc = (New-UiFont 'Segoe UI' 9); Small = (New-UiFont 'Segoe UI' 8.25)
+    Strong = (New-UiFont 'Segoe UI Semibold' 9); Brand = (New-UiFont $famCond 25); Section = (New-UiFont $famCond 11.5)
+    Nav = (New-UiFont $famHead 11.5); Play = (New-UiFont $famCond 17); Tile = (New-UiFont $famHead 10)
+}
+if ($famIcon) { $FT.Icon = (New-UiFont $famIcon 13); $FT.Glyph = (New-UiFont $famIcon 8.5); $FT.Mark = (New-UiFont $famIcon 11) }
 
-# Header: name, line under it, the status pill, the language.
-$header = New-Object Windows.Forms.Panel
-$header.Dock = 'Top'; $header.Height = 84; $header.BackColor = $dark
-$stripe = New-Object Windows.Forms.Panel
-$stripe.Dock = 'Bottom'; $stripe.Height = 3; $stripe.BackColor = $accent
-$title = New-Object Windows.Forms.Label
-$title.Text = 'CLANCY'; $title.ForeColor = [Drawing.Color]::White
-$title.Font = New-Object Drawing.Font('Segoe UI Semibold', 22)
-$title.Location = New-Object Drawing.Point(18, 8); $title.AutoSize = $true
-$subtitle = New-Object Windows.Forms.Label
-$subtitle.Text = $T.subtitle; $subtitle.ForeColor = [Drawing.Color]::FromArgb(255, 160, 168, 184)
-$subtitle.Location = New-Object Drawing.Point(21, 52); $subtitle.AutoSize = $true
-$pill = New-Object Windows.Forms.Label
-$pill.ForeColor = [Drawing.Color]::White; $pill.TextAlign = 'MiddleCenter'
-$pill.Font = New-Object Drawing.Font('Segoe UI Semibold', 9)
-$pill.Location = New-Object Drawing.Point(440, 48); $pill.Size = New-Object Drawing.Size(222, 24)
-$langBox = New-Object Windows.Forms.ComboBox
-$langBox.DropDownStyle = 'DropDownList'; $langBox.Location = New-Object Drawing.Point(540, 14); $langBox.Width = 122
-[void]$langBox.Items.AddRange(@('English', 'Português'))
-if ($settings.ui_language -eq 'pt') { $langBox.SelectedIndex = 1 } else { $langBox.SelectedIndex = 0 }
-$header.Controls.AddRange(@($stripe, $title, $subtitle, $pill, $langBox))
+$tfWrap = [Windows.Forms.TextFormatFlags]'WordBreak, TextBoxControl'
+$tfLine = [Windows.Forms.TextFormatFlags]'SingleLine, VerticalCenter, EndEllipsis, NoPrefix'
+$tfCenter = [Windows.Forms.TextFormatFlags]'SingleLine, VerticalCenter, HorizontalCenter, NoPrefix'
+$tfRight = [Windows.Forms.TextFormatFlags]'SingleLine, VerticalCenter, Right, NoPrefix'
+function Measure-Height([string]$text, $font, [int]$width) {
+    if (-not $text) { return 0 }
+    return [Windows.Forms.TextRenderer]::MeasureText($text, $font, (New-Object Drawing.Size($width, 100000)), $tfWrap).Height
+}
+function Measure-Width([string]$text, $font) {
+    return [Windows.Forms.TextRenderer]::MeasureText($text, $font, (New-Object Drawing.Size(100000, 1000)), [Windows.Forms.TextFormatFlags]'SingleLine, NoPrefix').Width
+}
+function Draw-Text($g, [string]$text, $font, [int]$x, [int]$y, [int]$w, [int]$h, [Drawing.Color]$color, $flags) {
+    [Windows.Forms.TextRenderer]::DrawText($g, $text, $font, (New-Object Drawing.Rectangle($x, $y, $w, $h)), $color, $flags)
+}
+function New-RoundPath([double]$x, [double]$y, [double]$w, [double]$h, [double]$r) {
+    $p = New-Object Drawing.Drawing2D.GraphicsPath
+    $d = [single][math]::Min($r * 2, [math]::Min($w, $h))
+    if ($d -le 0) { $p.AddRectangle((New-Object Drawing.RectangleF([single]$x, [single]$y, [single]$w, [single]$h))); return $p }
+    $p.AddArc([single]$x, [single]$y, $d, $d, 180, 90)
+    $p.AddArc([single]($x + $w - $d), [single]$y, $d, $d, 270, 90)
+    $p.AddArc([single]($x + $w - $d), [single]($y + $h - $d), $d, $d, 0, 90)
+    $p.AddArc([single]$x, [single]($y + $h - $d), $d, $d, 90, 90)
+    $p.CloseFigure()
+    return $p
+}
+# A rounded box: $fill and/or $line (Color.Empty: none), $lw the line's width.
+function Draw-Round($g, [Drawing.Color]$fill, [Drawing.Color]$line, [double]$x, [double]$y, [double]$w, [double]$h, [double]$r, [double]$lw = 1) {
+    $g.SmoothingMode = 'AntiAlias'
+    if (-not $fill.IsEmpty) {
+        $p = New-RoundPath $x $y $w $h $r; $br = New-Object Drawing.SolidBrush($fill); $g.FillPath($br, $p); $br.Dispose(); $p.Dispose()
+    }
+    if (-not $line.IsEmpty) {
+        $i = $lw / 2; $p = New-RoundPath ($x + $i) ($y + $i) ($w - $lw) ($h - $lw) ([math]::Max(0, $r - $i))
+        $pen = New-Object Drawing.Pen($line, [single]$lw); $g.DrawPath($pen, $p); $pen.Dispose(); $p.Dispose()
+    }
+}
+function Fill-Dot($g, [Drawing.Color]$color, [double]$x, [double]$y, [double]$d) {
+    $g.SmoothingMode = 'AntiAlias'
+    $br = New-Object Drawing.SolidBrush($color); $g.FillEllipse($br, [single]$x, [single]$y, [single]$d, [single]$d); $br.Dispose()
+}
+$noColor = [Drawing.Color]::Empty
+$dbProp = [Windows.Forms.Control].GetProperty('DoubleBuffered', [Reflection.BindingFlags]'NonPublic, Instance')
+function Set-Buffered($c) { $dbProp.SetValue($c, $true, $null) }
 
-$tabs = New-Object Windows.Forms.TabControl
-$tabs.Location = New-Object Drawing.Point(14, 98); $tabs.Size = New-Object Drawing.Size(652, 424)
-$tabs.Padding = New-Object Drawing.Point(14, 5)
+# Focus rings show once the keyboard has moved the focus (as Windows does), not after a click.
+$script:keyboardCues = $false
+$script:shown = $false
+function Note-Focus($c) {
+    if ($script:shown -and [Windows.Forms.Control]::MouseButtons -eq 'None') { $script:keyboardCues = $true }
+    $c.Invalidate()
+}
+function Show-Ring($c) { return $c.Focused -and $script:keyboardCues }
 
-function New-Tab([string]$name) {
-    $t = New-Object Windows.Forms.TabPage
-    $t.Text = $name; $t.BackColor = [Drawing.Color]::White
-    [void]$tabs.TabPages.Add($t)
-    return $t
-}
-function New-Group($page, [string]$text, [int]$y, [int]$h) {
-    $g = New-Object Windows.Forms.GroupBox
-    $g.Text = $text; $g.Location = New-Object Drawing.Point(12, $y); $g.Size = New-Object Drawing.Size(612, $h)
-    $g.Font = New-Object Drawing.Font('Segoe UI Semibold', 9.5)
-    $page.Controls.Add($g)
-    return $g
-}
-function Plain($c) { $c.Font = New-Object Drawing.Font('Segoe UI', 9.5); return $c }
-function Add-Label($parent, [string]$text, [int]$y, [int]$x = 16) {
-    $l = Plain (New-Object Windows.Forms.Label)
-    $l.Text = $text; $l.Location = New-Object Drawing.Point($x, ($y + 3)); $l.AutoSize = $true
-    $parent.Controls.Add($l)
-    return $l
-}
-function Add-Note($parent, [string]$text, [int]$y, [int]$x = 384) {
-    $l = Plain (New-Object Windows.Forms.Label)
-    $l.Text = $text; $l.Location = New-Object Drawing.Point($x, ($y + 3)); $l.AutoSize = $true; $l.ForeColor = $muted
-    $l.Font = New-Object Drawing.Font('Segoe UI', 8.5)
-    $parent.Controls.Add($l)
-    return $l
-}
-function Add-Choice($parent, [string]$label, [string[]]$items, [string]$value, [int]$y, [string]$note = '') {
-    [void](Add-Label $parent $label $y)
-    $c = Plain (New-Object Windows.Forms.ComboBox)
-    $c.DropDownStyle = 'DropDownList'; $c.Location = New-Object Drawing.Point(206, $y); $c.Width = 170
-    [void]$c.Items.AddRange($items)
-    if ($items -contains $value) { $c.SelectedItem = $value } else { $c.SelectedItem = $items[0] }
-    $parent.Controls.Add($c)
-    if ($note) { [void](Add-Note $parent $note $y) }
-    return $c
-}
-function Add-Check($parent, [string]$text, [string]$value, [int]$y, [int]$x = 206) {
-    $c = Plain (New-Object Windows.Forms.CheckBox)
-    $c.Text = $text; $c.Location = New-Object Drawing.Point($x, $y); $c.AutoSize = $true
-    $c.Checked = $value -eq 'on'
-    $parent.Controls.Add($c)
-    return $c
-}
-function Style-Flat($b, [Drawing.Color]$back, [Drawing.Color]$hover, [Drawing.Color]$fore) {
-    $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
-    $b.BackColor = $back; $b.ForeColor = $fore; $b.Cursor = [Windows.Forms.Cursors]::Hand
-    $b.FlatAppearance.MouseOverBackColor = $hover
-}
-function Add-Button($parent, [string]$text, [int]$x, [int]$y, [int]$w, [scriptblock]$onClick) {
-    $b = Plain (New-Object Windows.Forms.Button)
-    $b.Text = $text; $b.Location = New-Object Drawing.Point($x, $y); $b.Size = New-Object Drawing.Size($w, 30)
-    Style-Flat $b ([Drawing.Color]::FromArgb(255, 232, 236, 244)) ([Drawing.Color]::FromArgb(255, 214, 224, 242)) ([Drawing.Color]::FromArgb(255, 30, 36, 48))
-    $b.Add_Click($onClick)
-    $parent.Controls.Add($b)
+$tip = New-Object Windows.Forms.ToolTip
+$tip.OwnerDraw = $true; $tip.BackColor = (Rgb 44 44 44); $tip.ForeColor = $UI.Text
+$tip.InitialDelay = 450; $tip.AutoPopDelay = 20000; $tip.ReshowDelay = 100
+$tip.Add_Draw({ $_.DrawBackground(); $_.DrawBorder(); $_.DrawText() })
+
+# --- owner-drawn controls (all are plain WinForms controls underneath: focus, keys, screen readers)
+# Event handlers made once and shared by all the controls (a script block made into a handler
+# for every control would cost most of the window's start-up time).
+$onEnter = [EventHandler]{ param($s, $e) $s.Tag.Hover = $true; $s.Invalidate() }
+$onLeave = [EventHandler]{ param($s, $e) $s.Tag.Hover = $false; $s.Tag.Down = $false; $s.Invalidate() }
+$onDown = [Windows.Forms.MouseEventHandler]{ param($s, $e) if ($e.Button -eq 'Left') { $s.Tag.Down = $true; $s.Invalidate() } }
+$onUp = [Windows.Forms.MouseEventHandler]{ param($s, $e) $s.Tag.Down = $false; $s.Invalidate() }
+$onFocus = [EventHandler]{ param($s, $e) Note-Focus $s }
+$onRepaint = [EventHandler]{ param($s, $e) $s.Invalidate() }
+$onPaintOwner = [Windows.Forms.PaintEventHandler]{ param($s, $e) Paint-Owner $s $e }
+$onPaintToggle = [Windows.Forms.PaintEventHandler]{ param($s, $e) Paint-Toggle $s $e }
+$onArrowKeys = [Windows.Forms.PreviewKeyDownEventHandler]{ param($s, $e) if (@('Up', 'Down', 'Left', 'Right') -contains [string]$e.KeyCode) { $e.IsInputKey = $true } }
+function New-OwnerButton([string]$kind, [string]$text = '') {
+    $b = New-Object Windows.Forms.Button
+    $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0; $b.UseVisualStyleBackColor = $false
+    $b.Text = $text; $b.Font = $FT.Body; $b.UseMnemonic = $false; $b.Cursor = [Windows.Forms.Cursors]::Hand
+    $b.Tag = @{ Kind = $kind; Hover = $false; Down = $false; Selected = $false }
+    Set-Buffered $b
+    $b.add_MouseEnter($onEnter); $b.add_MouseLeave($onLeave); $b.add_MouseDown($onDown); $b.add_MouseUp($onUp)
+    $b.add_GotFocus($onFocus); $b.add_LostFocus($onRepaint); $b.add_EnabledChanged($onRepaint)
+    $b.add_Paint($onPaintOwner)
     return $b
 }
-function OnOff([bool]$b) { if ($b) { return 'on' } return 'off' }
+function Paint-Owner($b, $e) {
+    $g = $e.Graphics; $tg = $b.Tag; $w = $b.Width; $h = $b.Height
+    $g.Clear($b.Parent.BackColor)
+    $ring = Show-Ring $b
+    switch ($tg.Kind) {
+        'primary' {
+            $fill = $UI.Accent
+            if (-not $b.Enabled) { $fill = $UI.Off } elseif ($tg.Down) { $fill = $UI.AccentDown } elseif ($tg.Hover -or $ring) { $fill = $UI.AccentHover }
+            Draw-Round $g $fill $noColor 0 0 $w $h (Px 6)
+            if ($ring) { Draw-Round $g $noColor $UI.White (Px 3) (Px 3) ($w - (Px 6)) ($h - (Px 6)) (Px 4) ([math]::Max(1, (Px 1.5))) }
+            $fg = $UI.White; if (-not $b.Enabled) { $fg = $UI.Dim }
+            $tw = Measure-Width $b.Text $b.Font
+            $iw = Px 13; $gap = Px 12; $x = [int](($w - $iw - $gap - $tw) / 2); $cy = $h / 2.0
+            $pts = [Drawing.PointF[]]@((New-Object Drawing.PointF([single]$x, [single]($cy - $iw * 0.58))),
+                (New-Object Drawing.PointF([single]$x, [single]($cy + $iw * 0.58))), (New-Object Drawing.PointF([single]($x + $iw), [single]$cy)))
+            $br = New-Object Drawing.SolidBrush($fg); $g.FillPolygon($br, $pts); $br.Dispose()
+            Draw-Text $g $b.Text $b.Font ($x + $iw + $gap) 0 ($tw + (Px 4)) $h $fg ([Windows.Forms.TextFormatFlags]'SingleLine, VerticalCenter, Left, NoPrefix')
+        }
+        'secondary' {
+            $fill = $UI.Field; $line = $UI.FieldLine
+            if (-not $b.Enabled) { $fill = $UI.FieldOff } elseif ($tg.Down) { $fill = $UI.FieldDown } elseif ($tg.Hover) { $fill = $UI.FieldHover }
+            if ($ring) { $line = $UI.Focus }
+            Draw-Round $g $fill $line 0 0 $w $h (Px 5)
+            $fg = $UI.Text; if (-not $b.Enabled) { $fg = $UI.Dim }
+            Draw-Text $g $b.Text $b.Font 0 0 $w $h $fg $tfCenter
+        }
+        'nav' {
+            $back = $UI.Side
+            if ($tg.Selected) { $back = $UI.NavSel } elseif ($tg.Hover) { $back = $UI.NavHover }
+            $br = New-Object Drawing.SolidBrush($back); $g.FillRectangle($br, 0, 0, $w, $h); $br.Dispose()
+            if ($tg.Selected) { $br = New-Object Drawing.SolidBrush($UI.Accent); $g.FillRectangle($br, 0, (Px 8), (Px 3), $h - (Px 16)); $br.Dispose() }
+            $fg = (Rgb 186 186 186); if ($tg.Selected -or $tg.Hover) { $fg = $UI.Text }
+            $ic = $UI.Sub; if ($tg.Selected) { $ic = $UI.Text }
+            $x = Px 20
+            if ($FT.Icon) { Draw-Text $g ([string]$tg.Icon) $FT.Icon $x 0 (Px 24) $h $ic $tfCenter; $x = Px 56 }
+            $hw = Measure-Width $tg.Hint $FT.Small
+            Draw-Text $g $b.Text $FT.Nav $x 0 ($w - $x - $hw - (Px 22)) $h $fg $tfLine
+            Draw-Text $g $tg.Hint $FT.Small 0 0 ($w - (Px 14)) $h (Rgb 96 96 96) $tfRight
+            if ($ring) { Draw-Round $g $noColor $UI.Focus (Px 4) (Px 3) ($w - (Px 8)) ($h - (Px 6)) (Px 4) }
+        }
+        'picker' {
+            $fill = $UI.Field; $line = $UI.FieldLine
+            if (-not $b.Enabled) { $fill = $UI.FieldOff; $line = $UI.CardLine } elseif ($tg.Down) { $fill = $UI.FieldDown } elseif ($tg.Hover) { $fill = $UI.FieldHover }
+            if ($b.Focused -and $b.Enabled) { $line = $UI.Focus }
+            Draw-Round $g $fill $line 0 0 $w $h (Px 5)
+            $fg = $UI.Text; if (-not $b.Enabled) { $fg = $UI.Dim }
+            $x = Px 11
+            if ($tg.Icon -and $FT.Mark) { Draw-Text $g ([string]$tg.Icon) $FT.Mark $x 0 (Px 18) $h $UI.Sub $tfCenter; $x += Px 24 }
+            Draw-Text $g $b.Text $b.Font $x 0 ($w - $x - (Px 30)) $h $fg $tfLine
+            if ($FT.Glyph) { Draw-Text $g ([string][char]0xE70D) $FT.Glyph ($w - (Px 30)) 0 (Px 20) $h $UI.Sub $tfCenter }
+            else { Draw-Text $g 'v' $b.Font ($w - (Px 30)) 0 (Px 20) $h $UI.Sub $tfCenter }
+        }
+        'tile' {
+            $fill = $UI.Field; $line = $UI.FieldLine; $fg = $UI.Sub; $lw = 1
+            if (-not $b.Enabled) { $fill = $UI.FieldOff; $line = $UI.CardLine; $fg = $UI.Dim }
+            else {
+                if ($tg.Down) { $fill = $UI.FieldDown } elseif ($tg.Hover) { $fill = $UI.FieldHover; $fg = $UI.Text }
+                if ($tg.Selected) { $line = $UI.Accent; $fg = $UI.Text; $lw = [math]::Max(1, (Px 1.5)) }
+                if ($ring) { $line = $UI.Text; $lw = [math]::Max(1, (Px 1.5)) }
+            }
+            Draw-Round $g $fill $line 0 0 $w $h (Px 5) $lw
+            Draw-Text $g $b.Text $FT.Tile 0 0 $w $h $fg $tfCenter
+        }
+        'slider' {
+            $x0 = Px 10; $len = $w - 2 * $x0; $cy = [int]($h / 2)
+            $th = [math]::Max(2, (Px 4))
+            Draw-Round $g $UI.FieldLine $noColor $x0 ($cy - $th / 2) $len $th ($th / 2)
+            $zx = Get-SliderX $b 0; $vx = Get-SliderX $b $tg.Value
+            $on = $UI.Accent; $knob = $UI.Text
+            if (-not $b.Enabled) { $on = $UI.Off; $knob = $UI.Dim }
+            $br = New-Object Drawing.SolidBrush($on); $g.FillRectangle($br, [single][math]::Min($zx, $vx), [single]($cy - $th / 2), [single][math]::Abs($vx - $zx), [single]$th); $br.Dispose()
+            $pen = New-Object Drawing.Pen($UI.Sub, [single][math]::Max(1, (Px 1)))
+            $g.DrawLine($pen, [single]$zx, [single]($cy - (Px 9)), [single]$zx, [single]($cy - (Px 5))); $g.DrawLine($pen, [single]$zx, [single]($cy + (Px 5)), [single]$zx, [single]($cy + (Px 9))); $pen.Dispose()
+            $d = Px 16
+            if ($ring) { Fill-Dot $g $UI.Focus ($vx - $d / 2 - (Px 3)) ($cy - $d / 2 - (Px 3)) ($d + (Px 6)) }
+            if ($tg.Hover -or $tg.Drag) { $d = Px 18 }
+            Fill-Dot $g $knob ($vx - $d / 2) ($cy - $d / 2) $d
+        }
+        'pill' {
+            if ($tg.State -eq 'ok') { Draw-Round $g $UI.Card $UI.CardLine 0 0 $w $h ($h / 2); $dot = $UI.Good; $fg = $UI.Text }
+            else {
+                $fill = $UI.Accent; if ($tg.Hover) { $fill = $UI.AccentHover }
+                Draw-Round $g $fill $noColor 0 0 $w $h ($h / 2); $dot = $UI.White; $fg = $UI.White
+            }
+            $d = Px 8; Fill-Dot $g $dot (Px 13) (($h - $d) / 2) $d
+            Draw-Text $g $b.Text $FT.Strong (Px 28) 0 ($w - (Px 38)) $h $fg $tfLine
+        }
+    }
+}
+
+# A choice: a button showing the chosen value's name; a click (or Enter, Space, F4, Alt+Down)
+# opens the list, Up and Down step through it. $values are written, $labels are shown.
+function New-Picker([string[]]$values, [string[]]$labels, [string]$value, [int]$width = 250) {
+    $b = New-OwnerButton 'picker'
+    $b.Size = New-Object Drawing.Size((Px $width), (Px 32))
+    $b.Tag.Values = $values; $b.Tag.Labels = $labels; $b.Tag.OnChange = $null; $b.Tag.Icon = $null; $b.Tag.Index = -1; $b.Tag.Name = ''
+    $b.AccessibleRole = 'ComboBox'
+    Set-Pick $b $value
+    $b.add_Click($onPickClick); $b.add_PreviewKeyDown($onArrowKeys); $b.add_KeyDown($onPickKey)
+    return $b
+}
+$onPickClick = [EventHandler]{ param($s, $e) Open-Picker $s }
+$onPickKey = [Windows.Forms.KeyEventHandler]{
+    param($s, $e)
+    $k = [string]$e.KeyCode
+    if (($k -eq 'Down' -and $e.Alt) -or $k -eq 'F4') { $e.Handled = $true; Open-Picker $s; return }
+    $i = $s.Tag.Index; $n = $s.Tag.Values.Count
+    if ($k -eq 'Up' -or $k -eq 'Left') { $i-- }
+    elseif ($k -eq 'Down' -or $k -eq 'Right') { $i++ }
+    elseif ($k -eq 'Home') { $i = 0 }
+    elseif ($k -eq 'End') { $i = $n - 1 }
+    else { return }
+    $e.Handled = $true
+    Set-PickIndex $s ([math]::Max(0, [math]::Min($i, $n - 1))) $true
+}
+function Set-PickIndex($b, [int]$i, [bool]$fire) {
+    if ($i -lt 0 -or $i -ge $b.Tag.Values.Count) { return }
+    $changed = $b.Tag.Index -ne $i
+    $b.Tag.Index = $i; $b.Text = $b.Tag.Labels[$i]
+    if ($b.Tag.Name) { $b.AccessibleName = '{0}: {1}' -f $b.Tag.Name, $b.Text }
+    $b.Invalidate()
+    if ($fire -and $changed -and $b.Tag.OnChange) { & $b.Tag.OnChange $b }
+}
+# The value's place in the list (an unknown value: the first, as before).
+function Set-Pick($b, [string]$value) {
+    $i = 0
+    for ($k = 0; $k -lt $b.Tag.Values.Count; $k++) { if ($b.Tag.Values[$k] -eq $value) { $i = $k; break } }
+    Set-PickIndex $b $i $false
+}
+function Get-Pick($b) { return [string]$b.Tag.Values[$b.Tag.Index] }
+# Numbers shown with the launcher language's decimal mark (the values written keep the point).
+function Format-Num([string]$v) { if ($settings.ui_language -eq 'pt') { return $v.Replace('.', ',') } return $v }
+function Open-Picker($b) {
+    if (-not $b.Enabled) { return }
+    $tg = $b.Tag
+    $lb = New-Object Windows.Forms.ListBox
+    $lb.DrawMode = 'OwnerDrawFixed'; $lb.ItemHeight = Px 30; $lb.BorderStyle = 'None'; $lb.IntegralHeight = $false
+    $lb.BackColor = $UI.Field; $lb.ForeColor = $UI.Text; $lb.Font = $FT.Body
+    [void]$lb.Items.AddRange([object[]]$tg.Labels)
+    $w = $b.Width
+    foreach ($s in $tg.Labels) { $w = [math]::Max($w, (Measure-Width $s $FT.Body) + (Px 36)) }
+    $lb.Size = New-Object Drawing.Size($w, ($lb.ItemHeight * $tg.Labels.Count))
+    $lb.Tag = $b
+    $lb.SelectedIndex = $tg.Index
+    $lb.Add_DrawItem({
+        param($s, $e)
+        if ($e.Index -lt 0) { return }
+        $g = $e.Graphics; $r = $e.Bounds
+        $back = $UI.Field; if (($e.State -band [Windows.Forms.DrawItemState]::Selected) -ne 0) { $back = $UI.FieldHover }
+        $br = New-Object Drawing.SolidBrush($back); $g.FillRectangle($br, $r); $br.Dispose()
+        if ($e.Index -eq $s.Tag.Tag.Index) { $br = New-Object Drawing.SolidBrush($UI.Accent); $g.FillRectangle($br, $r.X, ($r.Y + (Px 7)), (Px 3), ($r.Height - (Px 14))); $br.Dispose() }
+        Draw-Text $g ([string]$s.Items[$e.Index]) $s.Font ($r.X + (Px 12)) $r.Y ($r.Width - (Px 16)) $r.Height $UI.Text $tfLine
+    })
+    $lb.Add_MouseMove({ $i = $this.IndexFromPoint($_.Location); if ($i -ge 0 -and $i -ne $this.SelectedIndex) { $this.SelectedIndex = $i } })
+    $lb.Add_MouseClick({ Close-Picker $this $true })
+    $lb.Add_PreviewKeyDown({ if ($_.KeyCode -eq 'Return' -or $_.KeyCode -eq 'Space') { $_.IsInputKey = $true } })
+    $lb.Add_KeyDown({ if ($_.KeyCode -eq 'Return' -or $_.KeyCode -eq 'Space') { $_.Handled = $true; Close-Picker $this $true } })
+    $item = New-Object Windows.Forms.ToolStripControlHost($lb)
+    $item.Margin = [Windows.Forms.Padding]::Empty; $item.Padding = [Windows.Forms.Padding]::Empty; $item.AutoSize = $false; $item.Size = $lb.Size
+    $dd = New-Object Windows.Forms.ToolStripDropDown
+    $dd.Padding = New-Object Windows.Forms.Padding(1); $dd.BackColor = $UI.FieldLine
+    [void]$dd.Items.Add($item)
+    if ($script:openList) { $script:openList.Dispose() }
+    $script:openList = $dd
+    $dd.Show($b, (New-Object Drawing.Point(0, ($b.Height + (Px 2)))))
+    [void]$lb.Focus()
+}
+function Close-Picker($lb, [bool]$take) {
+    if ($take -and $lb.SelectedIndex -ge 0) { Set-PickIndex $lb.Tag $lb.SelectedIndex $true }
+    if ($script:openList -and -not $script:openList.IsDisposed) { $script:openList.Close() }
+}
+
+# An on/off switch (a CheckBox drawn as a switch). With $caption the text is beside it.
+$toggleWordW = [math]::Max((Measure-Width $T.on $FT.Body), (Measure-Width $T.off $FT.Body))
+function New-Toggle([string]$value, [string]$caption = '') {
+    $c = New-Object Windows.Forms.CheckBox
+    $c.AutoSize = $false; $c.UseMnemonic = $false; $c.Font = $FT.Body; $c.Cursor = [Windows.Forms.Cursors]::Hand
+    $c.Checked = $value -eq 'on'; $c.Text = $caption
+    $c.Tag = @{ Kind = 'toggle'; Hover = $false; Caption = $caption }
+    Set-Buffered $c
+    if ($caption) { $tw = Measure-Width $caption $FT.Body } else { $tw = $toggleWordW }
+    $c.Size = New-Object Drawing.Size(((Px 44) + (Px 12) + $tw + (Px 4)), (Px 30))
+    $c.add_MouseEnter($onEnter); $c.add_MouseLeave($onLeave); $c.add_GotFocus($onFocus)
+    $c.add_LostFocus($onRepaint); $c.add_CheckedChanged($onRepaint); $c.add_EnabledChanged($onRepaint)
+    $c.add_Paint($onPaintToggle)
+    return $c
+}
+function Paint-Toggle($c, $e) {
+    $g = $e.Graphics; $g.Clear($c.Parent.BackColor)
+    $sw = Px 42; $sh = Px 22; $sy = [int](($c.Height - $sh) / 2)
+    if ($c.Tag.Caption) {
+        $sx = Px 3
+        Draw-Text $g $c.Tag.Caption $c.Font ($sx + $sw + (Px 12)) 0 ($c.Width - $sw - (Px 12)) $c.Height $UI.Text $tfLine
+    } else {
+        $sx = $c.Width - $sw - (Px 3)
+        $word = $T.off; $wc = $UI.Sub; if ($c.Checked) { $word = $T.on; $wc = $UI.Text }
+        if (-not $c.Enabled) { $wc = $UI.Dim }
+        Draw-Text $g $word $c.Font 0 0 ($sx - (Px 12)) $c.Height $wc $tfRight
+    }
+    if (-not $c.Enabled) { $track = $UI.FieldOff; $line = $UI.CardLine; $knob = $UI.Dim }
+    elseif ($c.Checked) { $track = $UI.Accent; $line = $noColor; $knob = $UI.White; if ($c.Tag.Hover) { $track = $UI.AccentHover } }
+    else { $track = $noColor; $line = $UI.Sub; $knob = $UI.Sub; if ($c.Tag.Hover) { $line = $UI.Text; $knob = $UI.Text } }
+    Draw-Round $g $track $line $sx $sy $sw $sh ($sh / 2) ([math]::Max(1, (Px 1.5)))
+    $d = $sh - (Px 10); $kx = $sx + (Px 5); if ($c.Checked) { $kx = $sx + $sw - (Px 5) - $d }
+    Fill-Dot $g $knob $kx ($sy + (Px 5)) $d
+    if (Show-Ring $c) { Draw-Round $g $noColor $UI.Focus ($sx - (Px 3)) ($sy - (Px 3)) ($sw + (Px 6)) ($sh + (Px 6)) (($sh + (Px 6)) / 2) ([math]::Max(1, (Px 1.5))) }
+}
+
+# Exposure: a slider from $min to $max (tenths of EV). Arrows step 0.1, PgUp/PgDn 0.5,
+# Home/End the ends, 0 or Delete or a double-click back to 0.
+function New-Slider([int]$min, [int]$max, [int]$value) {
+    $b = New-OwnerButton 'slider'
+    $b.Cursor = [Windows.Forms.Cursors]::Default
+    $b.Tag.Min = $min; $b.Tag.Max = $max; $b.Tag.Value = [math]::Max($min, [math]::Min($max, $value)); $b.Tag.Drag = $false; $b.Tag.OnChange = $null; $b.Tag.Last = 0
+    $b.AccessibleRole = 'Slider'
+    $b.Add_MouseDown({
+        if ($_.Button -ne 'Left') { return }
+        $now = [Environment]::TickCount
+        if (($now - $this.Tag.Last) -le [Windows.Forms.SystemInformation]::DoubleClickTime) { $this.Tag.Last = 0; Set-SliderValue $this 0; return }
+        $this.Tag.Last = $now; $this.Tag.Drag = $true; Set-SliderFromX $this $_.X
+    })
+    $b.Add_MouseMove({ if ($this.Tag.Drag) { Set-SliderFromX $this $_.X } })
+    $b.Add_MouseUp({ $this.Tag.Drag = $false; $this.Invalidate() })
+    $b.Add_PreviewKeyDown({ if (@('Up', 'Down', 'Left', 'Right') -contains [string]$_.KeyCode) { $_.IsInputKey = $true } })
+    $b.Add_KeyDown({
+        $v = $this.Tag.Value
+        switch ([string]$_.KeyCode) {
+            'Left' { $v -= 1 } 'Down' { $v -= 1 } 'Right' { $v += 1 } 'Up' { $v += 1 }
+            'PageDown' { $v -= 5 } 'Next' { $v -= 5 } 'PageUp' { $v += 5 } 'Prior' { $v += 5 }
+            'Home' { $v = $this.Tag.Min } 'End' { $v = $this.Tag.Max }
+            'D0' { $v = 0 } 'NumPad0' { $v = 0 } 'Delete' { $v = 0 }
+            default { return }
+        }
+        $_.Handled = $true
+        Set-SliderValue $this $v
+    })
+    return $b
+}
+function Get-SliderX($b, [int]$v) {
+    $x0 = Px 10; $len = $b.Width - 2 * $x0
+    return $x0 + ($v - $b.Tag.Min) * $len / ($b.Tag.Max - $b.Tag.Min)
+}
+function Set-SliderFromX($b, [int]$x) {
+    $x0 = Px 10; $len = $b.Width - 2 * $x0
+    Set-SliderValue $b ([int][math]::Round(($x - $x0) / [double]$len * ($b.Tag.Max - $b.Tag.Min) + $b.Tag.Min))
+}
+function Set-SliderValue($b, [int]$v) {
+    $v = [math]::Max($b.Tag.Min, [math]::Min($b.Tag.Max, $v))
+    $b.Tag.Value = $v; $b.Invalidate()
+    if ($b.Tag.OnChange) { & $b.Tag.OnChange $b }
+}
+
+# A text box on the dark field (Windows' own border would be light).
+function New-Field([string]$text) {
+    $h = New-Object Windows.Forms.Panel
+    $h.BackColor = $UI.Field; $h.Height = Px 32; $h.Cursor = [Windows.Forms.Cursors]::IBeam
+    Set-Buffered $h
+    $tb = New-Object Windows.Forms.TextBox
+    $tb.BorderStyle = 'None'; $tb.BackColor = $UI.Field; $tb.ForeColor = $UI.Text; $tb.Font = $FT.Body; $tb.Text = $text
+    $h.Controls.Add($tb); $h.Tag = $tb; $tb.Tag = $h
+    $h.Add_Paint({
+        param($s, $e)
+        $line = $UI.FieldLine; if ($s.Tag.Focused) { $line = $UI.Focus }
+        $e.Graphics.Clear($s.Parent.BackColor)
+        Draw-Round $e.Graphics $UI.Field $line 0 0 $s.Width $s.Height (Px 5)
+    })
+    $h.Add_Resize({ $x = $this.Tag; $x.SetBounds((Px 10), [int](($this.Height - $x.Height) / 2), ($this.Width - (Px 20)), $x.Height) })
+    $h.Add_MouseDown({ [void]$this.Tag.Focus() })
+    $tb.Add_GotFocus({ Note-Focus $this.Tag })
+    $tb.Add_LostFocus({ $this.Tag.Invalidate() })
+    return $h
+}
+
+# --- pages: a column of section heads, cards (name and a line of help on the left, the
+# control on the right; the text wraps, so long translations are never cut) and notes. --------
+$pages = New-Object Collections.Generic.List[object]
+$script:pageIndex = 0
+$script:inLayout = $false
+
+function New-Text($parent, [string]$text, $font, [Drawing.Color]$color) {
+    $l = New-Object Windows.Forms.Label
+    $l.AutoSize = $false; $l.UseMnemonic = $false; $l.UseCompatibleTextRendering = $false
+    $l.Text = $text; $l.Font = $font; $l.ForeColor = $color; $l.BackColor = $parent.BackColor
+    $parent.Controls.Add($l)
+    return $l
+}
+function New-Card($pg) {
+    $p = New-Object Windows.Forms.Panel
+    $p.BackColor = $UI.Card
+    Set-Buffered $p
+    $p.SuspendLayout()
+    $p.add_Paint($onPaintCard)
+    $pg.Panel.Controls.Add($p)
+    return $p
+}
+$onPaintCard = [Windows.Forms.PaintEventHandler]{ param($s, $e) $e.Graphics.Clear($UI.Page); Draw-Round $e.Graphics $UI.Card $UI.CardLine 0 0 $s.Width $s.Height (Px 6) }
+# A click anywhere on a switch's card flips the switch.
+$onCardClick = [EventHandler]{
+    param($s, $e)
+    $card = $s; if ($card -is [Windows.Forms.Label]) { $card = $card.Parent }
+    if ($card.Tag.Enabled) { $card.Tag.Checked = -not $card.Tag.Checked }
+}
+function Add-Head($pg, [string]$text, $right = $null) {
+    $l = New-Object Windows.Forms.Label
+    $l.AutoSize = $true; $l.UseMnemonic = $false; $l.UseCompatibleTextRendering = $false
+    $l.Text = $text.ToUpperInvariant(); $l.Font = $FT.Section; $l.ForeColor = $UI.Sub; $l.BackColor = $UI.Page
+    $pg.Panel.Controls.Add($l)
+    if ($right) { $pg.Panel.Controls.Add($right) }
+    $it = @{ K = 'head'; Label = $l; Right = $right; Hidden = $false }
+    $pg.Items.Add($it)
+    return $it
+}
+function Add-Card($pg, [string]$title, [string]$desc, $ctl) {
+    $p = New-Card $pg
+    $tl = New-Text $p $title $FT.Title $UI.Text
+    $dl = $null; if ($desc) { $dl = New-Text $p $desc $FT.Desc $UI.Sub }
+    if ($ctl) {
+        $p.Controls.Add($ctl)
+        $ctl.AccessibleName = $title
+        if ($desc) { $ctl.AccessibleDescription = $desc }
+        if ($ctl.Tag -is [hashtable] -and $ctl.Tag.Kind -eq 'picker') { $ctl.Tag.Name = $title; Set-PickIndex $ctl $ctl.Tag.Index $false }
+        if ($ctl -is [Windows.Forms.CheckBox]) {
+            $p.Tag = $ctl
+            foreach ($x in @($p, $tl, $dl)) { if ($x) { $x.Cursor = [Windows.Forms.Cursors]::Hand; $x.add_Click($onCardClick) } }
+        }
+    }
+    $it = @{ K = 'card'; Panel = $p; Title = $tl; Desc = $dl; Ctl = $ctl; Wide = $false; Arrange = $null; Hidden = $false }
+    $pg.Items.Add($it)
+    return $it
+}
+function Add-Banner($pg, [string]$text, [bool]$warn = $false) {
+    $p = New-Object Windows.Forms.Panel
+    $p.BackColor = $UI.Card
+    Set-Buffered $p
+    $l = New-Text $p $text $FT.Desc (Rgb 206 206 206)
+    $it = @{ K = 'banner'; Panel = $p; Text = $l; Warn = $warn; Hidden = $false }
+    $p.Tag = $it
+    $p.Add_Paint({
+        param($s, $e)
+        $g = $e.Graphics; $g.Clear($UI.Page)
+        $mark = $UI.Sub; $glyph = [char]0xE946
+        if ($s.Tag.Warn) { $mark = $UI.Warn; $glyph = [char]0xE7BA }
+        Draw-Round $g $UI.Card $noColor 0 0 $s.Width $s.Height (Px 6)
+        $br = New-Object Drawing.SolidBrush($mark); $g.FillRectangle($br, 0, (Px 6), (Px 3), ($s.Height - (Px 12))); $br.Dispose()
+        if ($FT.Mark) { Draw-Text $g ([string]$glyph) $FT.Mark (Px 14) 0 (Px 20) $s.Height $mark $tfCenter }
+    })
+    $pg.Panel.Controls.Add($p)
+    $pg.Items.Add($it)
+    return $it
+}
+# Up and down only: the cards always take the page's width.
+function Reset-Scroll($p) {
+    $p.AutoScroll = $false
+    $p.HorizontalScroll.Maximum = 0; $p.HorizontalScroll.Enabled = $false; $p.HorizontalScroll.Visible = $false
+    $p.AutoScroll = $true
+}
+function New-Page([string]$id, [string]$name, [int]$icon) {
+    $p = New-Object Windows.Forms.Panel
+    $p.Dock = 'Fill'; $p.BackColor = $UI.Page; $p.Visible = $false
+    Reset-Scroll $p
+    Set-Buffered $p
+    $p.SuspendLayout()
+    $content.Controls.Add($p)
+    $pg = @{ Id = $id; Name = $name; Icon = [char]$icon; Panel = $p; Items = (New-Object Collections.Generic.List[object]); Nav = $null }
+    $p.Tag = $pg
+    $p.add_Resize($onPageResize)
+    $pages.Add($pg)
+    return $pg
+}
+
+$onPageResize = [EventHandler]{ param($s, $e) if ($s.Visible) { Layout-Page $s.Tag } }
+function Layout-Card($it, [int]$w) {
+    $px = Px 16; $py = Px 10
+    if ($it.Wide) { $tw = $w - 2 * $px } else { $tw = $w - 2 * $px - $it.Ctl.Width - (Px 24) }
+    $tw = [math]::Max($tw, (Px 80))
+    $h1 = Measure-Height $it.Title.Text $it.Title.Font $tw
+    $h2 = 0; if ($it.Desc) { $h2 = Measure-Height $it.Desc.Text $it.Desc.Font $tw }
+    $th = $h1; if ($it.Desc) { $th += (Px 1) + $h2 }
+    if ($it.Wide) {
+        # The help beside the name when both fit on one line, else under it.
+        $w1 = Measure-Width $it.Title.Text $it.Title.Font
+        $w2 = 0; if ($it.Desc) { $w2 = Measure-Width $it.Desc.Text $it.Desc.Font }
+        if ($it.Desc -and $w1 + (Px 14) + $w2 -le $tw) {
+            $h1 = Measure-Height $it.Title.Text $it.Title.Font $w1
+            $it.Title.SetBounds($px, $py, $w1, $h1)
+            $it.Desc.SetBounds(($px + $w1 + (Px 14)), ($py + $h1 - $h2 - (Px 1)), ($tw - $w1 - (Px 14)), $h2)
+            $th = $h1
+        } else {
+            $it.Title.SetBounds($px, $py, $tw, $h1)
+            if ($it.Desc) { $it.Desc.SetBounds($px, ($py + $h1 + (Px 1)), $tw, $h2) }
+        }
+        $cy = $py + $th + (Px 10)
+        $ch = & $it.Arrange $px $cy $tw
+        return [int]($cy + $ch + $py + (Px 2))
+    }
+    $min = Px 50; if (-not $it.Desc) { $min = Px 44 }
+    $h = [math]::Max([math]::Max($th, $it.Ctl.Height) + 2 * $py, $min)
+    $ty = [int](($h - $th) / 2)
+    $it.Title.SetBounds($px, $ty, $tw, $h1)
+    if ($it.Desc) { $it.Desc.SetBounds($px, ($ty + $h1 + (Px 1)), $tw, $h2) }
+    $it.Ctl.Location = New-Object Drawing.Point(($w - $px - $it.Ctl.Width), [int](($h - $it.Ctl.Height) / 2))
+    return [int]$h
+}
+function Layout-Status($it, [int]$w) {
+    $px = Px 16; $rowH = Px 28; $top = Px 6
+    $nameW = 0
+    foreach ($r in $it.Rows) { $nameW = [math]::Max($nameW, (Measure-Width $r.Name.Text $FT.Body)) }
+    $nameW = [math]::Min($nameW + (Px 24), [int]($w * 0.45))
+    $y = $top
+    foreach ($r in $it.Rows) {
+        $r.Dot.SetBounds($px, ($y + [int](($rowH - (Px 10)) / 2)), (Px 10), (Px 10))
+        $r.Name.SetBounds(($px + (Px 22)), $y, $nameW, $rowH)
+        $vx = $px + (Px 22) + $nameW; $vw = $w - $px - $vx
+        if ($r.Btn) {
+            $r.Btn.Visible = $r.ShowBtn
+            $r.Btn.Location = New-Object Drawing.Point(($w - $px - $r.Btn.Width), ($y + [int](($rowH - $r.Btn.Height) / 2)))
+            if ($r.ShowBtn) { $vw -= $r.Btn.Width + (Px 12) }
+        }
+        $r.Value.SetBounds($vx, $y, [math]::Max($vw, (Px 40)), $rowH)
+        $y += $rowH
+    }
+    return [int]($y + $top)
+}
+function Layout-Page($pg) {
+    if ($script:inLayout) { return }
+    $script:inLayout = $true
+    $p = $pg.Panel
+    try {
+        for ($pass = 0; $pass -lt 2; $pass++) {
+            $cw = $p.ClientSize.Width
+            $p.SuspendLayout()
+            $x = Px 24; $w = [math]::Max((Px 360), $cw - 2 * $x)
+            $oy = $p.AutoScrollPosition.Y
+            $y = Px 12; $first = $true
+            foreach ($it in $pg.Items) {
+                if ($it.K -eq 'head') { $it.Label.Visible = -not $it.Hidden; if ($it.Right) { $it.Right.Visible = -not $it.Hidden } }
+                else { $it.Panel.Visible = -not $it.Hidden }
+                if ($it.Hidden) { continue }
+                if ($it.K -eq 'head') {
+                    if (-not $first) { $y += Px 12 }
+                    $rowH = Px 30
+                    $it.Label.Location = New-Object Drawing.Point(($x + (Px 2)), ($y + $oy + [int](($rowH - $it.Label.Height) / 2)))
+                    if ($it.Right) {
+                        if ($it.Label.Width + $it.Right.Width + (Px 24) -le $w) {
+                            $it.Right.Location = New-Object Drawing.Point(($x + $w - $it.Right.Width), ($y + $oy + [int](($rowH - $it.Right.Height) / 2)))
+                        } else {
+                            $y += $rowH
+                            $it.Right.Location = New-Object Drawing.Point($x, ($y + $oy))
+                            $rowH = $it.Right.Height + (Px 4)
+                        }
+                    }
+                    $y += $rowH + (Px 4)
+                } elseif ($it.K -eq 'card') {
+                    $h = Layout-Card $it $w
+                    $it.Panel.SetBounds($x, ($y + $oy), $w, $h); $y += $h + (Px 4)
+                } elseif ($it.K -eq 'status') {
+                    $h = Layout-Status $it $w
+                    $it.Panel.SetBounds($x, ($y + $oy), $w, $h); $y += $h + (Px 4)
+                } elseif ($it.K -eq 'banner') {
+                    $tx = Px 44; $tw = $w - $tx - (Px 16)
+                    $th = Measure-Height $it.Text.Text $it.Text.Font $tw
+                    $h = [math]::Max($th + (Px 22), (Px 40))
+                    $it.Text.SetBounds($tx, [int](($h - $th) / 2), $tw, $th)
+                    $it.Panel.SetBounds($x, ($y + $oy), $w, $h); $it.Panel.Invalidate(); $y += $h + (Px 4)
+                }
+                $first = $false
+            }
+            $p.AutoScrollMinSize = New-Object Drawing.Size(0, ($y + (Px 4)))
+            $p.ResumeLayout()
+            # A scroll bar kept from before the page was first laid out, though it all fits now.
+            if ($p.VerticalScroll.Visible -and ($y + (Px 4)) -le $p.Height) { Reset-Scroll $p }
+            if ($p.ClientSize.Width -eq $cw) { break }
+        }
+    } finally { $script:inLayout = $false }
+}
+function Select-Page([int]$i) {
+    if ($i -lt 0 -or $i -ge $pages.Count) { return }
+    $script:pageIndex = $i
+    $pages[$i].Panel.Visible = $true
+    Layout-Page $pages[$i]
+    for ($k = 0; $k -lt $pages.Count; $k++) {
+        $pg = $pages[$k]; $on = $k -eq $i
+        if (-not $on) { $pg.Panel.Visible = $false }
+        $pg.Nav.Tag.Selected = $on; $pg.Nav.TabStop = $on; $pg.Nav.Invalidate()
+    }
+}
+
+# --- the frame: header, the page list on the left, the pages, the bottom bar --------------------
+$form = New-Object Windows.Forms.Form
+$form.Text = 'Clancy'
+$form.AutoScaleMode = 'None'
+$form.StartPosition = 'CenterScreen'
+$form.FormBorderStyle = 'Sizable'
+$form.MaximizeBox = $true
+$form.KeyPreview = $true
+$form.BackColor = $UI.Base; $form.ForeColor = $UI.Text; $form.Font = $FT.Body
+$form.ClientSize = New-Object Drawing.Size((Px 940), (Px 720))
+$form.SuspendLayout()
+if ($layer) { try { $form.Icon = [Drawing.Icon]::ExtractAssociatedIcon($layer.Exe) } catch { } }
+$form.Add_HandleCreated({
+    if (-not $native) { return }
+    try {
+        $on = 1
+        if ($native::DwmSetWindowAttribute($this.Handle, 20, [ref]$on, 4) -ne 0) { [void]$native::DwmSetWindowAttribute($this.Handle, 19, [ref]$on, 4) }
+        $cap = 0x000E0E0E; [void]$native::DwmSetWindowAttribute($this.Handle, 35, [ref]$cap, 4)
+    } catch { }
+})
+# Not larger than the screen's work area (a small or highly scaled screen): the pages scroll.
+$form.Add_Load({
+    $wa = [Windows.Forms.Screen]::FromControl($this).WorkingArea
+    $frame = $this.Size - $this.ClientSize
+    $this.MinimumSize = New-Object Drawing.Size([math]::Min($wa.Width, (Px 760) + $frame.Width), [math]::Min($wa.Height, (Px 480) + $frame.Height))
+    $w = [math]::Min($this.Width, $wa.Width); $h = [math]::Min($this.Height, $wa.Height)
+    $this.Size = New-Object Drawing.Size($w, $h)
+    $this.Location = New-Object Drawing.Point(($wa.X + [int](($wa.Width - $w) / 2)), ($wa.Y + [int](($wa.Height - $h) / 2)))
+})
+
+$content = New-Object Windows.Forms.Panel
+$content.Dock = 'Fill'; $content.BackColor = $UI.Page
+$nav = New-Object Windows.Forms.Panel
+$nav.Dock = 'Left'; $nav.BackColor = $UI.Side
+# Wide enough for the longest page name and its shortcut.
+$navW = Px 200
+foreach ($n in $T.tab_game, $T.tab_display, $T.tab_quality, $T.tab_controls, $T.tab_advanced, $T.tab_tools) {
+    $navW = [math]::Max($navW, (Px 56) + (Measure-Width $n $FT.Nav) + (Px 18) + (Measure-Width 'Ctrl+6' $FT.Small) + (Px 16))
+}
+$nav.Width = $navW
+$nav.Add_Paint({ param($s, $e) $pen = New-Object Drawing.Pen($UI.Line); $e.Graphics.DrawLine($pen, ($s.Width - 1), 0, ($s.Width - 1), $s.Height); $pen.Dispose() })
+$footer = New-Object Windows.Forms.Panel
+$footer.Dock = 'Bottom'; $footer.Height = Px 66; $footer.BackColor = $UI.Base
+$footer.Add_Paint({ param($s, $e) $pen = New-Object Drawing.Pen($UI.Line); $e.Graphics.DrawLine($pen, 0, 0, $s.Width, 0); $pen.Dispose() })
+$stripe = New-Object Windows.Forms.Panel
+$stripe.Dock = 'Top'; $stripe.Height = [math]::Max(2, (Px 2)); $stripe.BackColor = $UI.Accent
+$header = New-Object Windows.Forms.Panel
+$header.Dock = 'Top'; $header.Height = Px 66; $header.BackColor = $UI.Base
+
+# Header: the name, the line under it, the status pill, the language.
+$brand = New-Object Windows.Forms.Label
+$brand.Text = 'CLANCY'; $brand.Font = $FT.Brand; $brand.ForeColor = $UI.Text; $brand.AutoSize = $true; $brand.UseCompatibleTextRendering = $false
+$subtitle = New-Object Windows.Forms.Label
+$subtitle.Text = $T.subtitle; $subtitle.Font = $FT.Desc; $subtitle.ForeColor = $UI.Sub; $subtitle.AutoSize = $true; $subtitle.UseCompatibleTextRendering = $false
+$pill = New-OwnerButton 'pill'
+$pill.TabStop = $false; $pill.Tag.State = 'ok'
+$pill.Add_Click({ if ($this.Tag.State -ne 'ok') { Select-Page 0 } })
+$langPick = New-Picker @('en', 'pt') @('English', 'Português') $settings.ui_language 150
+$langPick.Tag.Icon = [char]0xE774; $langPick.Tag.Name = $T.lang_tip; $langPick.AccessibleName = $T.lang_tip
+$tip.SetToolTip($langPick, $T.lang_tip)
+$header.Controls.AddRange(@($brand, $subtitle, $pill, $langPick))
+function Place-Header {
+    $h = $header.Height
+    $top = [int](($h - ($brand.Height + $subtitle.Height - (Px 4))) / 2)
+    $brand.Location = New-Object Drawing.Point((Px 20), $top)
+    $subtitle.Location = New-Object Drawing.Point((Px 23), ($top + $brand.Height - (Px 4)))
+    $langPick.Location = New-Object Drawing.Point(($header.Width - (Px 24) - $langPick.Width), [int](($h - $langPick.Height) / 2))
+    $pill.Location = New-Object Drawing.Point(($langPick.Left - (Px 12) - $pill.Width), [int](($h - $pill.Height) / 2))
+}
+$header.Add_Resize({ Place-Header })
 
 # --- Game ------------------------------------------------------------------------------------------
-$tGame = New-Tab $T.tab_game
-$gGame = New-Group $tGame $T.grp_game 10 188
-[void](Add-Label $gGame $T.game_folder 30)
-$gameBox = Plain (New-Object Windows.Forms.TextBox)
-$gameBox.Location = New-Object Drawing.Point(206, 30); $gameBox.Width = 290; $gameBox.Text = $settings.game_dir
-$gGame.Controls.Add($gameBox)
-[void](Add-Button $gGame $T.browse 504 28 94 {
+$pgGame = New-Page 'game' $T.tab_game 0xE7FC
+[void](Add-Head $pgGame $T.grp_game)
+$gameField = New-Field $settings.game_dir
+$gameBox = $gameField.Tag
+$browse = New-OwnerButton 'secondary' $T.browse
+$browse.Size = New-Object Drawing.Size(((Measure-Width $T.browse $FT.Body) + (Px 36)), (Px 32))
+$browse.Add_Click({
     $dlg = New-Object Windows.Forms.FolderBrowserDialog
     $dlg.Description = $T.browse_desc
     $dlg.ShowNewFolderButton = $false
+    $cur = $gameBox.Text.Trim(); if ($cur -and (Test-Path -LiteralPath $cur)) { $dlg.SelectedPath = $cur }
     if ($dlg.ShowDialog() -eq 'OK') { $gameBox.Text = $dlg.SelectedPath.TrimEnd('\') }
 })
-$cConsole = Add-Choice $gGame $T.console @('series-x', 'series-s') $settings.console 64 $T.console_note
-$cLanguage = Add-Choice $gGame $T.game_language @('auto', 'en', 'pt-BR', 'es', 'de', 'fr', 'pl', 'tr', 'zh-CN', 'zh-TW') $settings.language 96 $T.game_language_note
-$cPrompts = Add-Choice $gGame $T.prompts @('xbox', 'auto', 'playstation', 'keys') $settings.prompts 128 $T.prompts_note
-$cSkip = Add-Check $gGame $T.skip_intro $settings.skip_intro 156
+$itFolder = Add-Card $pgGame $T.game_folder $T.browse_desc $null
+$itFolder.Panel.Controls.AddRange(@($gameField, $browse))
+$gameBox.AccessibleName = $T.game_folder
+$itFolder.Wide = $true
+$itFolder.Arrange = {
+    param($x, $y, $w)
+    $gameField.SetBounds($x, $y, ($w - $browse.Width - (Px 10)), (Px 32))
+    $browse.Location = New-Object Drawing.Point(($x + $w - $browse.Width), $y)
+    return (Px 32)
+}
+$cConsole = New-Picker @('series-x', 'series-s') @($T.v_series_x, $T.v_series_s) $settings.console
+[void](Add-Card $pgGame $T.console $T.console_note $cConsole)
+$cLanguage = New-Picker @('auto', 'en', 'pt-BR', 'es', 'de', 'fr', 'pl', 'tr', 'zh-CN', 'zh-TW') `
+    @($T.v_lang_auto, 'English', 'Português (Brasil)', 'Español', 'Deutsch', 'Français', 'Polski', 'Türkçe', '中文 (简体)', '中文 (繁體)') $settings.language
+[void](Add-Card $pgGame $T.game_language $T.game_language_note $cLanguage)
+$cPrompts = New-Picker @('xbox', 'auto', 'playstation', 'keys') @($T.v_xbox, $T.v_prompts_auto, $T.v_playstation, $T.v_keys) $settings.prompts
+[void](Add-Card $pgGame $T.prompts $T.prompts_note $cPrompts)
+$cSkip = New-Toggle $settings.skip_intro
+[void](Add-Card $pgGame $T.skip_intro $T.skip_intro_note $cSkip)
 
-$gStatus = New-Group $tGame $T.grp_status 206 176
+[void](Add-Head $pgGame $T.grp_status)
+$statusCard = New-Card $pgGame
 $statusRows = @{}
-$rowY = 28
+$statusList = @()
+$onPaintDot = [Windows.Forms.PaintEventHandler]{ param($s, $e) $e.Graphics.Clear($UI.Card); Fill-Dot $e.Graphics $s.Tag 0 0 ($s.Width - 1) }
 foreach ($key in 'st_layer', 'st_agility', 'st_fsr', 'st_game', 'st_cache') {
-    $n = Add-Label $gStatus $T[$key] $rowY
-    $dot = Plain (New-Object Windows.Forms.Label)
-    $dot.Text = [char]0x25CF; $dot.Location = New-Object Drawing.Point(244, ($rowY + 2)); $dot.AutoSize = $true
-    $v = Plain (New-Object Windows.Forms.Label)
-    $v.Location = New-Object Drawing.Point(262, ($rowY + 3)); $v.Size = New-Object Drawing.Size(240, 20)
-    $gStatus.Controls.AddRange(@($dot, $v))
-    $statusRows[$key] = @($dot, $v)
-    $rowY += 29
+    $dot = New-Object Windows.Forms.Panel
+    $dot.BackColor = $UI.Card; $dot.Tag = $UI.Sub
+    $dot.add_Paint($onPaintDot)
+    $n = New-Text $statusCard $T[$key] $FT.Body $UI.Text
+    $n.TextAlign = 'MiddleLeft'; $n.AutoEllipsis = $true
+    $v = New-Text $statusCard '' $FT.Body $UI.Sub
+    $v.TextAlign = 'MiddleLeft'; $v.AutoEllipsis = $true
+    $statusCard.Controls.Add($dot)
+    $row = @{ Dot = $dot; Name = $n; Value = $v; Btn = $null; ShowBtn = $false }
+    $statusRows[$key] = $row; $statusList += $row
 }
-$getAgility = Add-Button $gStatus $T.get_it 508 54 90 { Start-Process $agilityUrl }
-$getFsr = Add-Button $gStatus $T.get_it 508 83 90 { Start-Process $fsrUrl }
+function New-GetIt([string]$url) {
+    $b = New-OwnerButton 'secondary' $T.get_it
+    $b.Size = New-Object Drawing.Size(((Measure-Width $T.get_it $FT.Body) + (Px 30)), (Px 26))
+    $b.Tag.Url = $url
+    $b.Add_Click({ Start-Process $this.Tag.Url })
+    $tip.SetToolTip($b, ('{0}{1}{2}' -f $T.get_it_tip, [Environment]::NewLine, $url))
+    $statusCard.Controls.Add($b)
+    return $b
+}
+$getAgility = New-GetIt $agilityUrl; $statusRows.st_agility.Btn = $getAgility; $getAgility.AccessibleName = '{0}: {1}' -f $T.get_it, $T.st_agility
+$getFsr = New-GetIt $fsrUrl; $statusRows.st_fsr.Btn = $getFsr; $getFsr.AccessibleName = '{0}: {1}' -f $T.get_it, $T.st_fsr
+$pgGame.Items.Add(@{ K = 'status'; Panel = $statusCard; Rows = $statusList; Hidden = $false })
 
-function Set-Row([string]$key, [bool]$ok, [string]$text) {
-    $color = $bad; if ($ok) { $color = $good }
-    $statusRows[$key][0].ForeColor = $color
-    $statusRows[$key][1].Text = $text
+function Set-Row([string]$key, [string]$state, [string]$text, [string]$detail = '') {
+    $r = $statusRows[$key]
+    $color = $UI.Good
+    if ($state -eq 'bad') { $color = $UI.Bad } elseif ($state -eq 'warn') { $color = $UI.Warn }
+    $r.Dot.Tag = $color; $r.Dot.Invalidate()
+    $r.Value.Text = $text
+    $r.Name.AccessibleDescription = $text
+    $tip.SetToolTip($r.Value, $detail)
 }
-function Update-Status {
-    Set-Row 'st_layer' ([bool]$layer) ($(if ($layer) { $T.found } else { $T.not_found }))
-    $ag = Test-Agility $layer
-    Set-Row 'st_agility' $ag ($(if ($ag) { $T.found } else { $T.agility_missing }))
-    $getAgility.Visible = -not $ag
-    $fs = Test-Fsr $layer
-    Set-Row 'st_fsr' $fs ($(if ($fs) { $T.found } else { $T.fsr_missing }))
-    $getFsr.Visible = -not $fs
-    $gd = Test-GameDir $gameBox.Text.Trim()
-    Set-Row 'st_game' $gd ($(if ($gd) { $T.game_ok } elseif ($gameBox.Text) { $T.game_wrong } else { $T.game_none }))
-    if ($layer) {
-        $mb = Get-FolderMb (Join-Path $layer.Home 'cache')
-        Set-Row 'st_cache' $true ($(if ($mb -gt 0) { $T.cache_mb -f $mb } else { $T.cache_empty }))
+function Set-Pill([bool]$ok) {
+    if ($ok) {
+        $pill.Text = $T.ready; $pill.Tag.State = 'ok'; $pill.Cursor = [Windows.Forms.Cursors]::Default; $tip.SetToolTip($pill, '')
     } else {
-        Set-Row 'st_cache' $false '-'
+        $pill.Text = $T.missing; $pill.Tag.State = 'bad'; $pill.Cursor = [Windows.Forms.Cursors]::Hand; $tip.SetToolTip($pill, $T.missing_tip)
     }
-    if ($layer -and $ag -and $gd) { $pill.Text = $T.ready; $pill.BackColor = $good }
-    else { $pill.Text = $T.missing; $pill.BackColor = $bad }
+    $pill.AccessibleName = $pill.Text
+    $pill.Size = New-Object Drawing.Size(((Measure-Width $pill.Text $FT.Strong) + (Px 44)), (Px 28))
+    $pill.Invalidate()
+    Place-Header
+}
+$script:cacheMb = $null
+function Update-Status([switch]$Cache) {
+    $lx = ''; if ($layer) { $lx = $layer.Exe }
+    if ($layer) { Set-Row 'st_layer' 'ok' $T.found $lx } else { Set-Row 'st_layer' 'bad' $T.not_found }
+    $ag = Test-Agility $layer
+    $ad = ''; if ($layer) { $ad = Join-Path $layer.Bin 'D3D12\D3D12Core.dll' }
+    if ($ag) { Set-Row 'st_agility' 'ok' $T.found $ad } else { Set-Row 'st_agility' 'bad' $T.agility_missing $ad }
+    $statusRows.st_agility.ShowBtn = -not $ag
+    $fs = Test-Fsr $layer
+    $fd = ''; if ($layer) { $fd = Join-Path $layer.Bin 'fsr' }
+    if ($fs) { Set-Row 'st_fsr' 'ok' $T.found $fd } else { Set-Row 'st_fsr' 'warn' $T.fsr_missing $fd }
+    $statusRows.st_fsr.ShowBtn = -not $fs
+    $dir = $gameBox.Text.Trim()
+    $gd = Test-GameDir $dir
+    if ($gd) { Set-Row 'st_game' 'ok' $T.game_ok $dir } elseif ($gameBox.Text) { Set-Row 'st_game' 'bad' $T.game_wrong $dir } else { Set-Row 'st_game' 'bad' $T.game_none }
+    if ($layer) {
+        # The cache's size: counted once, and again after Clear (not at every key typed).
+        if ($Cache -or $null -eq $script:cacheMb) { $script:cacheMb = Get-FolderMb (Join-Path $layer.Home 'cache') }
+        if ($script:cacheMb -gt 0) { $ct = $T.cache_mb -f $script:cacheMb } else { $ct = $T.cache_empty }
+        Set-Row 'st_cache' 'ok' $ct (Join-Path $layer.Home 'cache')
+    } else {
+        Set-Row 'st_cache' 'bad' '-'
+    }
+    Set-Pill ([bool]($layer -and $ag -and $gd))
+    if ($pgGame.Panel.Visible) { Layout-Page $pgGame }
 }
 $gameBox.Add_TextChanged({ Update-Status })
 
 # --- Display -----------------------------------------------------------------------------------------
-$tDisplay = New-Tab $T.tab_display
-$gWin = New-Group $tDisplay $T.grp_window 10 140
-$cWindow = Add-Choice $gWin $T.window @('borderless', 'fullscreen', 'windowed') $settings.window_mode 30 $T.window_note
-$cRes = Add-Choice $gWin $T.resolution @('default', '3840x2160', '2560x1440', '1920x1080', '1664x936', '1280x720') $settings.resolution 64 $T.resolution_note
-$cScreen = Add-Check $gWin $T.screen $settings.screen_size 100
-$gFrame = New-Group $tDisplay $T.grp_frame 160 160
-$cRate = Add-Choice $gFrame $T.rate @('30', '40', '60') $settings.frame_rate 30 $T.rate_note
-$cHdr = Add-Check $gFrame $T.hdr $settings.hdr 66
-[void](Add-Label $gFrame $T.exposure 104)
-$expBar = New-Object Windows.Forms.TrackBar
-$expBar.Location = New-Object Drawing.Point(200, 98); $expBar.Width = 260
-$expBar.Minimum = -20; $expBar.Maximum = 20; $expBar.TickFrequency = 5; $expBar.SmallChange = 1; $expBar.LargeChange = 5
-$expBar.Value = [int]([double]::Parse($settings.exposure, [Globalization.CultureInfo]::InvariantCulture) * 10)
-$gFrame.Controls.Add($expBar)
-$expNote = Add-Note $gFrame '' 104 470
-$expBar.Add_ValueChanged({ $expNote.Text = ('{0:+0.0;-0.0;0.0}' -f ($expBar.Value / 10.0)) })
-$expNote.Text = ('{0:+0.0;-0.0;0.0}' -f ($expBar.Value / 10.0))
-[void](Add-Note $tDisplay $T.live_note 334 16)
+$pgDisplay = New-Page 'display' $T.tab_display 0xE7F4
+[void](Add-Head $pgDisplay $T.grp_window)
+$cWindow = New-Picker @('borderless', 'fullscreen', 'windowed') @($T.v_borderless, $T.v_fullscreen, $T.v_windowed) $settings.window_mode
+[void](Add-Card $pgDisplay $T.window $T.window_note $cWindow)
+$cRes = New-Picker @('default', '3840x2160', '2560x1440', '1920x1080', '1664x936', '1280x720') `
+    @($T.v_res_default, '3840 × 2160 (4K)', '2560 × 1440', '1920 × 1080', '1664 × 936', '1280 × 720') $settings.resolution
+[void](Add-Card $pgDisplay $T.resolution $T.resolution_note $cRes)
+$cScreen = New-Toggle $settings.screen_size
+[void](Add-Card $pgDisplay $T.screen $T.screen_note $cScreen)
+[void](Add-Head $pgDisplay $T.grp_frame)
+$cRate = New-Picker @('30', '40', '60') @('30 FPS', '40 FPS', '60 FPS') $settings.frame_rate
+[void](Add-Card $pgDisplay $T.rate $T.rate_note $cRate)
+$cHdr = New-Toggle $settings.hdr
+[void](Add-Card $pgDisplay $T.hdr $T.hdr_note $cHdr)
+$expBox = New-Object Windows.Forms.Panel
+$expBox.BackColor = $UI.Card; $expBox.Size = New-Object Drawing.Size((Px 250), (Px 32))
+$expSlider = New-Slider -20 20 0
+$expSlider.SetBounds(0, 0, (Px 194), (Px 32))
+$expValue = New-Text $expBox '' $FT.Body $UI.Text
+$expValue.TextAlign = 'MiddleRight'; $expValue.SetBounds((Px 196), 0, (Px 54), (Px 32))
+$expBox.Controls.Add($expSlider)
+$expSlider.Tag.OnChange = {
+    param($b)
+    $expValue.Text = Format-Num ([string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0:+0.0;-0.0;0.0}', ($b.Tag.Value / 10.0)))
+    $b.AccessibleDescription = $expValue.Text
+}
+$itExp = Add-Card $pgDisplay $T.exposure $T.exposure_note $expBox
+$expSlider.AccessibleName = $T.exposure
+[void](Add-Banner $pgDisplay $T.live_note)
 
 # --- Quality ------------------------------------------------------------------------------------------
-$tQuality = New-Tab $T.tab_quality
-$gAa = New-Group $tQuality $T.grp_aa 10 196
-$cUp = Add-Choice $gAa $T.upscaler @('fsr native', 'fsr quality', 'fsr balanced', 'fsr performance', 'game taa') $settings.upscaler 30 $T.upscaler_note
-$cFsrV = Add-Choice $gAa $T.fsr_version @('newest', '3.1') $settings.fsr_version 64 $T.fsr_version_note
-$cSharp = Add-Choice $gAa $T.sharpening @('default', 'off', '0.2', '0.4', '0.6', '0.8', '1') $settings.sharpening 98 $T.sharpening_note
-$cFg = Add-Choice $gAa $T.framegen @('off', 'fsr 2x', 'mvfg 2x', 'mvfg 3x', 'mvfg 4x') $settings.frame_generation 132 $T.framegen_note
-$fsrHint = Add-Note $gAa '' 166 16
-$gMem = New-Group $tQuality $T.grp_memory 216 108
-$cTex = Add-Choice $gMem $T.texture @('full', '1 level down', '2 levels down') $settings.texture_detail 30 $T.texture_note
-$cBudget = Add-Choice $gMem $T.budget @('default', '3000', '2500', '2000', '1500') $settings.stream_budget 64 $T.budget_note
+$pgQuality = New-Page 'quality' $T.tab_quality 0xE91B
+# Presets set the anti-aliasing choices below at once; the one that matches them is marked.
+$presetBox = New-Object Windows.Forms.Panel
+$presetBox.BackColor = $UI.Page
+$presetLabel = New-Text $presetBox $T.presets $FT.Desc $UI.Sub
+$presetLabel.TextAlign = 'MiddleLeft'
+$presetTiles = @()
+$px0 = (Measure-Width $T.presets $FT.Desc) + (Px 10)
+$presetLabel.SetBounds(0, 0, $px0, (Px 30))
+foreach ($pre in @(@($T.pre_best, 'fsr native', $T.v_fsr_native), @($T.pre_balanced, 'fsr quality', $T.v_fsr_quality), @($T.pre_fps, 'fsr performance', $T.v_fsr_performance))) {
+    $b = New-OwnerButton 'tile' $pre[0]
+    $b.Tag.Up = $pre[1]
+    $b.Size = New-Object Drawing.Size(((Measure-Width $pre[0] $FT.Tile) + (Px 28)), (Px 30))
+    $b.Location = New-Object Drawing.Point($px0, 0)
+    $px0 += $b.Width + (Px 6)
+    $b.AccessibleName = '{0}: {1}' -f $T.presets, $pre[0]
+    $tip.SetToolTip($b, ($T.pre_tip -f $pre[2]))
+    $b.Add_Click({ Set-Pick $cUp $this.Tag.Up; Set-Pick $cFsrV 'newest'; Set-Pick $cSharp 'default'; Update-Quality })
+    $presetBox.Controls.Add($b)
+    $presetTiles += $b
+}
+$presetBox.Size = New-Object Drawing.Size(($px0 - (Px 6)), (Px 30))
+[void](Add-Head $pgQuality $T.grp_aa $presetBox)
+$cUp = New-Picker @('fsr native', 'fsr quality', 'fsr balanced', 'fsr performance', 'game taa') `
+    @($T.v_fsr_native, $T.v_fsr_quality, $T.v_fsr_balanced, $T.v_fsr_performance, $T.v_game_taa) $settings.upscaler
+$itUp = Add-Card $pgQuality $T.upscaler $T.upscaler_note $cUp
+$cFsrV = New-Picker @('newest', '3.1') @($T.v_newest, 'FSR 3.1') $settings.fsr_version
+$itFsrV = Add-Card $pgQuality $T.fsr_version $T.fsr_version_note $cFsrV
+$cSharp = New-Picker @('default', 'off', '0.2', '0.4', '0.6', '0.8', '1') `
+    @($T.v_sharp_default, $T.v_off_f, (Format-Num '0.2'), (Format-Num '0.4'), (Format-Num '0.6'), (Format-Num '0.8'), ('1 ({0})' -f $T.v_max)) $settings.sharpening
+$itSharp = Add-Card $pgQuality $T.sharpening $T.sharpening_note $cSharp
+$cFg = New-Picker @('off', 'fsr 2x', 'mvfg 2x', 'mvfg 3x', 'mvfg 4x') @($T.v_off_f, 'FSR 2×', 'MVFG 2×', 'MVFG 3×', 'MVFG 4×') $settings.frame_generation
+$itFg = Add-Card $pgQuality $T.framegen $T.framegen_note $cFg
+$fsrBanner = Add-Banner $pgQuality ''
+[void](Add-Head $pgQuality $T.grp_memory)
+$cTex = New-Picker @('full', '1 level down', '2 levels down') @($T.v_full, $T.v_1down, $T.v_2down) $settings.texture_detail
+[void](Add-Card $pgQuality $T.texture $T.texture_note $cTex)
+$cBudget = New-Picker @('default', '3000', '2500', '2000', '1500') @($T.v_default, '3000 MB', '2500 MB', '2000 MB', '1500 MB') $settings.stream_budget
+[void](Add-Card $pgQuality $T.budget $T.budget_note $cBudget)
+function Update-Presets {
+    $match = (Get-Pick $cFsrV) -eq 'newest' -and (Get-Pick $cSharp) -eq 'default'
+    foreach ($b in $presetTiles) { $b.Tag.Selected = $match -and ((Get-Pick $cUp) -eq $b.Tag.Up); $b.Invalidate() }
+}
 function Update-Quality {
     $fs = Test-Fsr $layer
-    $usesFsr = $fs -and ($cUp.SelectedItem -ne 'game taa')
-    $cFsrV.Enabled = $usesFsr; $cSharp.Enabled = $usesFsr; $cFg.Enabled = $usesFsr
-    if (-not $fs) { $fsrHint.Text = $T.no_fsr }
-    elseif ($cUp.SelectedItem -ne 'fsr native' -and $cUp.SelectedItem -ne 'game taa') { $fsrHint.Text = $T.upscaling_note }
-    else { $fsrHint.Text = '' }
+    $up = Get-Pick $cUp
+    $usesFsr = $fs -and ($up -ne 'game taa')
+    foreach ($it in $itFsrV, $itSharp, $itFg) {
+        $it.Ctl.Enabled = $usesFsr
+        if ($usesFsr) { $it.Title.ForeColor = $UI.Text } else { $it.Title.ForeColor = $UI.Dim }
+    }
+    $hint = ''; $warn = $false
+    if (-not $fs) { $hint = $T.no_fsr; $warn = $true }
+    elseif ($up -ne 'fsr native' -and $up -ne 'game taa') { $hint = $T.upscaling_note }
+    $fsrBanner.Text.Text = $hint; $fsrBanner.Warn = $warn; $fsrBanner.Hidden = -not $hint
+    foreach ($b in $presetTiles) { $b.Enabled = $fs }
+    Update-Presets
+    if ($pgQuality.Panel.Visible) { Layout-Page $pgQuality }
 }
-$cUp.Add_SelectedIndexChanged({ Update-Quality })
+$cUp.Tag.OnChange = { Update-Quality }
+$cFsrV.Tag.OnChange = { Update-Presets }
+$cSharp.Tag.OnChange = { Update-Presets }
 
 # --- Controls -----------------------------------------------------------------------------------------
-$tControls = New-Tab $T.tab_controls
-$gIn = New-Group $tControls $T.grp_input 10 168
-$cInput = Add-Choice $gIn $T.input @('auto', 'mnk', 'pad') $settings.input 30 $T.input_note
-$cDarner = Add-Check $gIn $T.mouse_camera $settings.darner_mouse 66
-$cSens = Add-Choice $gIn $T.sens @('0.5', '0.75', '1.0', '1.25', '1.5', '2.0') $settings.mouse_sens 98
-$cInvert = Add-Check $gIn $T.invert $settings.invert_y 132
-$gPad = New-Group $tControls $T.grp_pad 188 120
-$cTrig = Add-Check $gPad $T.triggers $settings.ds_triggers 30
-$cFirst = Add-Check $gPad $T.first_person $settings.first_person 60
-[void](Add-Note $gPad $T.pad_note 90 16)
+$pgControls = New-Page 'controls' $T.tab_controls 0xE962
+[void](Add-Head $pgControls $T.grp_input)
+$cInput = New-Picker @('auto', 'mnk', 'pad') @($T.v_auto, $T.v_mnk, $T.v_pad) $settings.input
+[void](Add-Card $pgControls $T.input $T.input_note $cInput)
+$cFirst = New-Toggle $settings.first_person
+[void](Add-Card $pgControls $T.first_person $T.first_person_note $cFirst)
+[void](Add-Head $pgControls $T.grp_mouse)
+$cDarner = New-Toggle $settings.darner_mouse
+[void](Add-Card $pgControls $T.mouse_camera $T.mouse_camera_note $cDarner)
+$cSens = New-Picker @('0.5', '0.75', '1.0', '1.25', '1.5', '2.0') `
+    @((Format-Num '0.5'), (Format-Num '0.75'), ('{0} ({1})' -f (Format-Num '1.0'), $T.v_sens_default), (Format-Num '1.25'), (Format-Num '1.5'), (Format-Num '2.0')) $settings.mouse_sens
+[void](Add-Card $pgControls $T.sens '' $cSens)
+$cInvert = New-Toggle $settings.invert_y
+[void](Add-Card $pgControls $T.invert $T.invert_note $cInvert)
+[void](Add-Head $pgControls $T.grp_pad)
+$cTrig = New-Toggle $settings.ds_triggers
+[void](Add-Card $pgControls $T.triggers $T.triggers_note $cTrig)
+[void](Add-Banner $pgControls $T.pad_note)
 
 # --- Advanced -----------------------------------------------------------------------------------------
-$tAdv = New-Tab $T.tab_advanced
-$gDbg = New-Group $tAdv $T.grp_debug 10 90
-$cPerf = Add-Check $gDbg $T.perf $settings.perf_panel 28 16
-$cMetrics = Add-Check $gDbg $T.metrics $settings.metrics 56 16
-$gPipe = New-Group $tAdv $T.grp_pipelines 110 100
-$cAll = Add-Check $gPipe $T.all_pipes $settings.pipelines_all 28 16
-$cWait = Add-Choice $gPipe $T.wait @('off', '4', '8', '16') $settings.pipeline_wait 60 $T.wait_note
-$gExtra = New-Group $tAdv $T.grp_extra 220 90
-$extraBox = Plain (New-Object Windows.Forms.TextBox)
-$extraBox.Location = New-Object Drawing.Point(16, 28); $extraBox.Width = 580; $extraBox.Text = $settings.extra
-$gExtra.Controls.Add($extraBox)
-[void](Add-Note $gExtra $T.extra 58 16)
+$pgAdvanced = New-Page 'advanced' $T.tab_advanced 0xE9E9
+[void](Add-Head $pgAdvanced $T.grp_debug)
+$cPerf = New-Toggle $settings.perf_panel
+[void](Add-Card $pgAdvanced $T.perf $T.perf_note $cPerf)
+$cMetrics = New-Toggle $settings.metrics
+[void](Add-Card $pgAdvanced $T.metrics $T.metrics_note $cMetrics)
+[void](Add-Head $pgAdvanced $T.grp_pipelines)
+$cAll = New-Toggle $settings.pipelines_all
+[void](Add-Card $pgAdvanced $T.all_pipes $T.all_pipes_note $cAll)
+$cWait = New-Picker @('off', '4', '8', '16') @($T.v_off_f, '4 ms', '8 ms', '16 ms') $settings.pipeline_wait
+[void](Add-Card $pgAdvanced $T.wait $T.wait_note $cWait)
+[void](Add-Head $pgAdvanced $T.grp_extra)
+$extraField = New-Field $settings.extra
+$extraBox = $extraField.Tag
+$extraBox.AccessibleName = $T.extra_title
+$itExtra = Add-Card $pgAdvanced $T.extra_title $T.extra $null
+$itExtra.Panel.Controls.Add($extraField)
+$itExtra.Wide = $true
+$itExtra.Arrange = { param($x, $y, $w) $extraField.SetBounds($x, $y, $w, (Px 32)); return (Px 32) }
 
 # --- Tools --------------------------------------------------------------------------------------------
-$tTools = New-Tab $T.tab_tools
+$pgTools = New-Page 'tools' $T.tab_tools 0xE90F
 function Need-Layer { if (-not $layer) { [void][Windows.Forms.MessageBox]::Show($T.m_no_layer, 'Clancy', 'OK', 'Warning'); return $false } return $true }
-$toolY = 20
-function Add-Tool([string]$text, [string]$note, [scriptblock]$onClick) {
-    [void](Add-Button $tTools $text 16 $script:toolY 220 $onClick)
-    [void](Add-Note $tTools $note ($script:toolY + 4) 250)
-    $script:toolY += 46
+$toolButtons = @()
+function Add-Tool([string]$title, [string]$note, [string]$button, [scriptblock]$onClick) {
+    $b = New-OwnerButton 'secondary' $button
+    $b.Height = Px 32
+    $b.Add_Click($onClick)
+    $script:toolButtons += $b
+    [void](Add-Card $pgTools $title $note $b)
+    $b.AccessibleName = '{0}: {1}' -f $title, $button
 }
-Add-Tool $T.t_logs $T.t_logs_note {
+[void](Add-Head $pgTools $T.grp_files)
+Add-Tool $T.t_logs $T.t_logs_note $T.b_open {
     if (Need-Layer) { $d = Join-Path $layer.Home 'logs'; New-Item -ItemType Directory -Force $d | Out-Null; Start-Process explorer.exe $d }
 }
-Add-Tool $T.t_zip $T.t_zip_note {
+Add-Tool $T.t_zip $T.t_zip_note $T.b_zip {
     if (-not (Need-Layer)) { return }
     $env:CLANCY_DATA_DIR = Join-Path $layer.Home 'data'
     Start-Process -FilePath $layer.Exe -ArgumentList 'zip-logs' -WorkingDirectory $layer.Home -WindowStyle Hidden -Wait
@@ -626,10 +1369,10 @@ Add-Tool $T.t_zip $T.t_zip_note {
     if ($zip) { Start-Process explorer.exe ('/select,"{0}"' -f $zip.FullName) }
     else { [void][Windows.Forms.MessageBox]::Show($T.m_no_zip, 'Clancy', 'OK', 'Information') }
 }
-Add-Tool $T.t_saves $T.t_saves_note {
+Add-Tool $T.t_saves $T.t_saves_note $T.b_open {
     if (Need-Layer) { $d = Join-Path $layer.Home 'data'; New-Item -ItemType Directory -Force $d | Out-Null; Start-Process explorer.exe $d }
 }
-Add-Tool $T.t_cache $T.t_cache_note {
+Add-Tool $T.t_cache $T.t_cache_note $T.b_clear {
     if (-not (Need-Layer)) { return }
     if (Get-Process clancy -ErrorAction SilentlyContinue) {
         [void][Windows.Forms.MessageBox]::Show($T.m_close_game, 'Clancy', 'OK', 'Warning'); return
@@ -638,66 +1381,156 @@ Add-Tool $T.t_cache $T.t_cache_note {
     $answer = [Windows.Forms.MessageBox]::Show(($T.m_clear -f (Get-FolderMb $d)), 'Clancy', 'YesNo', 'Question')
     if ($answer -eq 'Yes') {
         Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-        Update-Status
+        Update-Status -Cache
     }
 }
-Add-Tool $T.t_page $T.t_page_note { Start-Process $repoUrl }
+[void](Add-Head $pgTools $T.grp_launcher)
+Add-Tool $T.t_reset $T.t_reset_note $T.b_reset {
+    if ([Windows.Forms.MessageBox]::Show($T.m_reset, 'Clancy', 'YesNo', 'Question') -ne 'Yes') { return }
+    $d = [ordered]@{}
+    foreach ($k in $defaults.Keys) { $d[$k] = $defaults[$k] }
+    $d.game_dir = $gameBox.Text.Trim()
+    Apply-Settings $d
+}
+Add-Tool $T.t_page $T.t_page_note $T.b_open { Start-Process $repoUrl }
+$tw = Px 120
+foreach ($b in $toolButtons) { $tw = [math]::Max($tw, (Measure-Width $b.Text $FT.Body) + (Px 36)) }
+foreach ($b in $toolButtons) { $b.Width = $tw }
+
+# --- the page list ------------------------------------------------------------------------------------
+$navY = Px 14
+for ($i = 0; $i -lt $pages.Count; $i++) {
+    $pg = $pages[$i]
+    $b = New-OwnerButton 'nav' $pg.Name
+    $b.Tag.Icon = $pg.Icon; $b.Tag.Hint = 'Ctrl+{0}' -f ($i + 1); $b.Tag.Index = $i
+    $b.SetBounds(0, $navY, ($nav.Width - 1), (Px 46)); $navY += Px 48
+    $b.AccessibleRole = 'PageTab'
+    $tip.SetToolTip($b, ($T.nav_tip -f ($i + 1)))
+    $b.Add_Click({ Select-Page $this.Tag.Index })
+    # Arrow keys move along the list (only the chosen page is a Tab stop, as with tabs).
+    $b.Add_GotFocus({ if ([Windows.Forms.Control]::MouseButtons -eq 'None' -and $script:shown) { Select-Page $this.Tag.Index } })
+    $nav.Controls.Add($b)
+    $pg.Nav = $b
+}
 
 # --- bottom bar ---------------------------------------------------------------------------------------
-$cClose = Plain (New-Object Windows.Forms.CheckBox)
-$cClose.Text = $T.close_on_play; $cClose.AutoSize = $true
-$cClose.Location = New-Object Drawing.Point(18, 548); $cClose.Checked = $settings.close_on_play -eq 'on'
-$form.Controls.Add($cClose)
-
-$play = New-Object Windows.Forms.Button
-$play.Text = $T.play; $play.Font = New-Object Drawing.Font('Segoe UI Semibold', 12)
-$play.Location = New-Object Drawing.Point(506, 534); $play.Size = New-Object Drawing.Size(160, 48)
-Style-Flat $play $accent $accentHover ([Drawing.Color]::White)
+$cClose = New-Toggle $settings.close_on_play $T.close_on_play
+$cClose.AccessibleName = $T.close_on_play
+$play = New-OwnerButton 'primary' $T.play
+$play.Font = $FT.Play
+$play.Size = New-Object Drawing.Size([math]::Max((Px 210), (Measure-Width $T.play $FT.Play) + (Px 90)), (Px 48))
 $play.Enabled = [bool]$layer
+$play.AccessibleName = $T.play; $play.AccessibleDescription = $T.play_tip
+$tip.SetToolTip($play, $T.play_tip)
 $form.AcceptButton = $play
+$keycap = New-Object Windows.Forms.Panel
+$keycap.BackColor = $UI.Base
+$keycap.Size = New-Object Drawing.Size(((Measure-Width 'Enter' $FT.Small) + (Px 16)), (Px 22))
+$keycap.Add_Paint({ param($s, $e) $e.Graphics.Clear($UI.Base); Draw-Round $e.Graphics $noColor (Rgb 80 80 80) 0 0 $s.Width $s.Height (Px 4); Draw-Text $e.Graphics 'Enter' $FT.Small 0 0 $s.Width $s.Height $UI.Sub $tfCenter })
+$tip.SetToolTip($keycap, $T.play_tip)
+$footer.Controls.AddRange(@($cClose, $keycap, $play))
+$footer.Add_Resize({
+    $h = $this.Height
+    $play.Location = New-Object Drawing.Point(($this.Width - (Px 24) - $play.Width), [int](($h - $play.Height) / 2))
+    $keycap.Location = New-Object Drawing.Point(($play.Left - (Px 12) - $keycap.Width), [int](($h - $keycap.Height) / 2))
+    # In line with the pages' cards; in a narrow window further left, without the Enter key cap.
+    $x = $nav.Width + (Px 24)
+    if ($x + $cClose.Width + (Px 16) -gt $keycap.Left) { $x = Px 20 }
+    $keycap.Visible = $x + $cClose.Width + (Px 16) -le $keycap.Left
+    $cClose.Location = New-Object Drawing.Point($x, [int](($h - $cClose.Height) / 2))
+})
 
+# Docking: the last added is placed first (header, its stripe, the bottom bar, the list, the pages).
+$form.Controls.Add($content)
+$form.Controls.Add($nav)
+$form.Controls.Add($footer)
+$form.Controls.Add($stripe)
+$form.Controls.Add($header)
+$nav.TabIndex = 0; $content.TabIndex = 1; $footer.TabIndex = 2; $header.TabIndex = 3
+
+# Ctrl+1..6 open a page, Ctrl+PgUp / Ctrl+PgDn the one before / after.
+$form.Add_KeyDown({
+    if (-not $_.Control -or $_.Alt) { return }
+    $k = [int]$_.KeyCode
+    $n = $pages.Count; $to = -1
+    if ($k -ge 49 -and $k -lt 49 + $n) { $to = $k - 49 }
+    elseif ($k -ge 97 -and $k -lt 97 + $n) { $to = $k - 97 }
+    elseif ($_.KeyCode -eq 'Next') { $to = ($script:pageIndex + 1) % $n }
+    elseif ($_.KeyCode -eq 'Prior') { $to = ($script:pageIndex + $n - 1) % $n }
+    if ($to -ge 0) { Select-Page $to; $_.Handled = $true; $_.SuppressKeyPress = $true }
+})
+
+function OnOff([bool]$b) { if ($b) { return 'on' } return 'off' }
 function Collect-Settings {
-    if ($langBox.SelectedIndex -eq 1) { $settings.ui_language = 'pt' } else { $settings.ui_language = 'en' }
+    $settings.ui_language = Get-Pick $langPick
     $settings.game_dir = $gameBox.Text.Trim()
-    $settings.console = $cConsole.SelectedItem
-    $settings.language = $cLanguage.SelectedItem
+    $settings.console = Get-Pick $cConsole
+    $settings.language = Get-Pick $cLanguage
     $settings.skip_intro = OnOff $cSkip.Checked
-    $settings.window_mode = $cWindow.SelectedItem
-    $settings.resolution = $cRes.SelectedItem
+    $settings.window_mode = Get-Pick $cWindow
+    $settings.resolution = Get-Pick $cRes
     $settings.screen_size = OnOff $cScreen.Checked
-    $settings.frame_rate = $cRate.SelectedItem
+    $settings.frame_rate = Get-Pick $cRate
     $settings.hdr = OnOff $cHdr.Checked
-    $settings.exposure = ($expBar.Value / 10.0).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
+    $settings.exposure = ($expSlider.Tag.Value / 10.0).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
     if ($settings.exposure -eq '0.0') { $settings.exposure = '0' }
-    $settings.upscaler = $cUp.SelectedItem
-    $settings.fsr_version = $cFsrV.SelectedItem
-    $settings.sharpening = $cSharp.SelectedItem
-    $settings.frame_generation = $cFg.SelectedItem
-    $settings.texture_detail = $cTex.SelectedItem
-    $settings.stream_budget = $cBudget.SelectedItem
-    $settings.input = $cInput.SelectedItem
+    $settings.upscaler = Get-Pick $cUp
+    $settings.fsr_version = Get-Pick $cFsrV
+    $settings.sharpening = Get-Pick $cSharp
+    $settings.frame_generation = Get-Pick $cFg
+    $settings.texture_detail = Get-Pick $cTex
+    $settings.stream_budget = Get-Pick $cBudget
+    $settings.input = Get-Pick $cInput
     $settings.darner_mouse = OnOff $cDarner.Checked
-    $settings.mouse_sens = $cSens.SelectedItem
+    $settings.mouse_sens = Get-Pick $cSens
     $settings.invert_y = OnOff $cInvert.Checked
-    $settings.prompts = $cPrompts.SelectedItem
+    $settings.prompts = Get-Pick $cPrompts
     $settings.ds_triggers = OnOff $cTrig.Checked
     $settings.first_person = OnOff $cFirst.Checked
     $settings.perf_panel = OnOff $cPerf.Checked
     $settings.metrics = OnOff $cMetrics.Checked
     $settings.pipelines_all = OnOff $cAll.Checked
-    $settings.pipeline_wait = $cWait.SelectedItem
+    $settings.pipeline_wait = Get-Pick $cWait
     $settings.extra = $extraBox.Text.Trim()
     $settings.close_on_play = OnOff $cClose.Checked
+    $settings.last_tab = $pages[$script:pageIndex].Id
+}
+# Every control from a settings table (at the start, and for Reset).
+function Apply-Settings($s) {
+    $gameBox.Text = $s.game_dir
+    Set-Pick $cConsole $s.console; Set-Pick $cLanguage $s.language; Set-Pick $cPrompts $s.prompts
+    $cSkip.Checked = $s.skip_intro -eq 'on'
+    Set-Pick $cWindow $s.window_mode; Set-Pick $cRes $s.resolution
+    $cScreen.Checked = $s.screen_size -eq 'on'
+    Set-Pick $cRate $s.frame_rate
+    $cHdr.Checked = $s.hdr -eq 'on'
+    Set-SliderValue $expSlider ([int]([double]::Parse($s.exposure, [Globalization.CultureInfo]::InvariantCulture) * 10))
+    Set-Pick $cUp $s.upscaler; Set-Pick $cFsrV $s.fsr_version; Set-Pick $cSharp $s.sharpening; Set-Pick $cFg $s.frame_generation
+    Set-Pick $cTex $s.texture_detail; Set-Pick $cBudget $s.stream_budget
+    Set-Pick $cInput $s.input
+    $cDarner.Checked = $s.darner_mouse -eq 'on'
+    Set-Pick $cSens $s.mouse_sens
+    $cInvert.Checked = $s.invert_y -eq 'on'
+    $cTrig.Checked = $s.ds_triggers -eq 'on'
+    $cFirst.Checked = $s.first_person -eq 'on'
+    $cPerf.Checked = $s.perf_panel -eq 'on'
+    $cMetrics.Checked = $s.metrics -eq 'on'
+    $cAll.Checked = $s.pipelines_all -eq 'on'
+    Set-Pick $cWait $s.pipeline_wait
+    $extraBox.Text = $s.extra
+    $cClose.Checked = $s.close_on_play -eq 'on'
+    Update-Status
+    Update-Quality
 }
 
 $play.Add_Click({
     if (-not (Test-GameDir $gameBox.Text.Trim())) {
-        $tabs.SelectedTab = $tGame
+        Select-Page 0
         [void][Windows.Forms.MessageBox]::Show($T.m_folder, 'Clancy', 'OK', 'Warning')
         return
     }
     if (-not (Test-Agility $layer)) {
-        $tabs.SelectedTab = $tGame
+        Select-Page 0
         if ([Windows.Forms.MessageBox]::Show($T.m_agility, 'Clancy', 'YesNo', 'Warning') -ne 'Yes') { return }
     }
     if (Get-Process clancy -ErrorAction SilentlyContinue) {
@@ -712,30 +1545,34 @@ $play.Add_Click({
         [void][Windows.Forms.MessageBox]::Show(($T.m_failed -f $_.Exception.Message), 'Clancy', 'OK', 'Error')
     }
 })
-$form.Controls.Add($play)
 
 # A new language: the choices are kept and the window is made again in it.
 $script:reopen = $false
-$langBox.Add_SelectedIndexChanged({
-    $want = 'en'; if ($langBox.SelectedIndex -eq 1) { $want = 'pt' }
-    if ($want -ne $settings.ui_language) { $script:reopen = $true; $form.Close() }
-})
+$langPick.Tag.OnChange = {
+    if ((Get-Pick $langPick) -ne $settings.ui_language) { $script:reopen = $true; $form.Close() }
+}
 
-$form.Controls.Add($tabs)
-$form.Controls.Add($header)
 $form.Add_FormClosing({ Collect-Settings; Write-Settings $settings })
-Update-Status
-Update-Quality
+# Controls were added with layout held (faster); let it run once now.
+foreach ($pg in $pages) { foreach ($c in $pg.Panel.Controls) { $c.ResumeLayout($false) }; $pg.Panel.ResumeLayout($false) }
+$form.ResumeLayout($true)
+Apply-Settings $settings
+# The page used last; the Game page when something is missing there.
+$start = 0
+for ($i = 0; $i -lt $pages.Count; $i++) { if ($pages[$i].Id -eq $settings.last_tab) { $start = $i } }
+if ($pill.Tag.State -ne 'ok') { $start = 0 }
+Select-Page $start
+$form.Add_Shown({ $this.ActiveControl = $play; $script:shown = $true })
 
 if ($Screenshot) {
     New-Item -ItemType Directory -Force $Screenshot | Out-Null
     $form.Show()
-    foreach ($page in $tabs.TabPages) {
-        $tabs.SelectedTab = $page
+    for ($i = 0; $i -lt $pages.Count; $i++) {
+        Select-Page $i
         [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [Windows.Forms.Application]::DoEvents()
         $bmp = New-Object Drawing.Bitmap($form.Width, $form.Height)
         $form.DrawToBitmap($bmp, (New-Object Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
-        $bmp.Save((Join-Path $Screenshot ('launcher-{0}-{1}.png' -f $settings.ui_language, ($tabs.TabPages.IndexOf($page) + 1))), [Drawing.Imaging.ImageFormat]::Png)
+        $bmp.Save((Join-Path $Screenshot ('launcher-{0}-{1}.png' -f $settings.ui_language, ($i + 1))), [Drawing.Imaging.ImageFormat]::Png)
         $bmp.Dispose()
     }
     $form.Hide()
