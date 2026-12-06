@@ -9,7 +9,7 @@
 //! is there already asks the kernel for nothing.
 //!
 //! The heaps and their pieces are D3D12 Memory Allocator's (`d3d12ma/`,
-//! built by `build.rs`), behind the functions here: heaps of [`BLOCK`]
+//! built by `build.rs`), behind the functions here: heaps of [`block`]
 //! bytes in two pools of the layer's, by what they may hold
 //! (`d3d12ma/shim.cpp` has why the pools are the layer's and their heaps of
 //! one size), and a piece taken back when the host destroys the texture
@@ -61,9 +61,25 @@ unsafe extern "C" {
     fn clancy_d3d12ma_blocks(heaps: *mut c_void, count: *mut u64, bytes: *mut u64);
 }
 
+/// The size of a heap of the pools' by default (the allocator's own
+/// default size for its heaps).
+const BLOCK_DEFAULT: u64 = 64 << 20;
+
 /// The size of a heap of the pools': textures of up to this are cut from
-/// such heaps (the allocator's own default size for its heaps).
-pub(crate) const BLOCK: u64 = 64 << 20;
+/// such heaps. `CLANCY_TEXHEAP_MB=<MB>` (16 to 256, a power of two), else
+/// [`BLOCK_DEFAULT`]. A heap goes back only once every texture in it is
+/// gone: textures streamed out leave free space in heaps that a texture
+/// still in use holds (a drive through the world: 1 GB free in them).
+pub(crate) fn block() -> u64 {
+    static SIZE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *SIZE.get_or_init(|| {
+        std::env::var("CLANCY_TEXHEAP_MB")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .filter(|mb| (16..=256).contains(mb) && mb.is_power_of_two())
+            .map_or(BLOCK_DEFAULT, |mb| mb << 20)
+    })
+}
 
 /// The allocator and its pools (the shim's `Heaps`), kept for the run.
 struct Allocator(*mut c_void);
@@ -85,7 +101,7 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
                     let adapter: IDXGIAdapter = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))?
                         .EnumAdapterByLuid(host.device.GetAdapterLuid())?;
                     let mut allocator = std::ptr::null_mut();
-                    clancy_d3d12ma_create(host.device.as_raw(), adapter.as_raw(), BLOCK, &mut allocator).ok()?;
+                    clancy_d3d12ma_create(host.device.as_raw(), adapter.as_raw(), block(), &mut allocator).ok()?;
                     Ok(Allocator(allocator))
                 })()
             };
@@ -94,7 +110,7 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
                     tracing::info!(
                         "placed textures: host textures cut from D3D12 Memory Allocator's heaps of {} MB in the \
                          layer's pools, a heap made while the card's budget allows",
-                        BLOCK >> 20
+                        block() >> 20
                     );
                     Some(allocator)
                 }
@@ -120,7 +136,7 @@ pub(crate) fn texture(
     let allocator = allocator(host)?;
     let mut texture = std::ptr::null_mut();
     let (mut bytes, mut how, mut saved) = (0u64, 0u32, 0u64);
-    let grow = crate::cardmem::may_grow(BLOCK);
+    let grow = crate::cardmem::may_grow(block());
     // SAFETY: the allocator and the device are live; `desc` is a whole
     // description the caller holds; the out pointers are ours.
     let made = unsafe {

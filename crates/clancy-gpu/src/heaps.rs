@@ -95,12 +95,33 @@ pub(crate) enum Kind {
     /// System memory the CPU maps (write-back) and shaders read and write
     /// (`Host::shared_buffer`'s).
     Shared = 3,
+    /// The card's memory, for the tiles of reserved buffers alone
+    /// ([`tiles_kind`]).
+    CardTiles = 4,
+}
+
+/// The kind reserved buffers' tiles are taken from (`crate::sparse`): with
+/// `CLANCY_TILE_HEAPS=1`, heaps of their own ([`Kind::CardTiles`]), else the
+/// card's heaps every other placed buffer shares. A tile chunk is of one size
+/// and lives while the structure or geometry it backs does; the buffers cut
+/// beside it (ray tracing's scratch, decoded inputs, indirect arguments) are
+/// of every size and come and go every frame. Sharing heaps, a long-lived
+/// chunk holds a heap the short-lived pieces left empty (a drive through the
+/// world left 24-29% of the card's heaps free).
+pub(crate) fn tiles_kind() -> Kind {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let on = *ON.get_or_init(|| {
+        let on = std::env::var("CLANCY_TILE_HEAPS").is_ok_and(|v| v.trim() == "1");
+        tracing::info!(on, "placed buffers: reserved buffers' tiles in heaps of their own (CLANCY_TILE_HEAPS)");
+        on
+    });
+    if on { Kind::CardTiles } else { Kind::Card }
 }
 
 impl Kind {
     /// Where its heaps lie, for `crate::hostmem`.
     fn place(self) -> crate::hostmem::Place {
-        if self == Kind::Card { crate::hostmem::Place::Card } else { crate::hostmem::Place::Pc }
+        if matches!(self, Kind::Card | Kind::CardTiles) { crate::hostmem::Place::Card } else { crate::hostmem::Place::Pc }
     }
 }
 
@@ -128,7 +149,8 @@ struct Pool {
 // SAFETY: D3D12 heaps are free-threaded.
 unsafe impl Send for Pool {}
 
-static POOLS: Mutex<[Pool; 4]> = Mutex::new([
+static POOLS: Mutex<[Pool; 5]> = Mutex::new([
+    Pool { heaps: Vec::new(), refused: false },
     Pool { heaps: Vec::new(), refused: false },
     Pool { heaps: Vec::new(), refused: false },
     Pool { heaps: Vec::new(), refused: false },
@@ -139,7 +161,7 @@ static POOLS: Mutex<[Pool; 4]> = Mutex::new([
 /// private data), heaps released.
 static COUNT: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 
-fn pools() -> std::sync::MutexGuard<'static, [Pool; 4]> {
+fn pools() -> std::sync::MutexGuard<'static, [Pool; 5]> {
     POOLS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -188,7 +210,7 @@ fn take(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Heap, usiz
     let desc = D3D12_HEAP_DESC {
         SizeInBytes: heap_size(),
         Properties: match kind {
-            Kind::Card => D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() },
+            Kind::Card | Kind::CardTiles => D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() },
             Kind::Upload => D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_UPLOAD, ..Default::default() },
             Kind::ReadBack => D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_READBACK, ..Default::default() },
             Kind::Shared => D3D12_HEAP_PROPERTIES {
@@ -272,7 +294,11 @@ fn put_back(kind: usize, heap: usize, mut at: u64, mut len: u64) {
     };
     // Dropped outside the lock: the host's release of the heap.
     if let Some(h) = released {
-        let place = if kind == Kind::Card as usize { crate::hostmem::Place::Card } else { crate::hostmem::Place::Pc };
+        let place = if kind == Kind::Card as usize || kind == Kind::CardTiles as usize {
+            crate::hostmem::Place::Card
+        } else {
+            crate::hostmem::Place::Pc
+        };
         crate::hostmem::heap_of_pieces_gone(place, heap_size());
         COUNT[3].fetch_add(1, Ordering::Relaxed);
         drop(h);
