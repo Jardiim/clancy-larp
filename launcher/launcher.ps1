@@ -43,6 +43,9 @@ $texts = @{
         st_layer = 'Layer (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), optional'; st_game = 'Game folder'; st_cache = 'Shader cache'
         found = 'found'; not_found = 'not found'; agility_missing = 'missing (required)'; fsr_missing = 'not there: the game''s own AA'
         game_ok = 'game_scarlett_master.exe found'; game_wrong = 'no game_scarlett_master.exe'; game_none = 'not chosen'
+        game_empty = 'game_scarlett_master.exe is {0}: an incomplete copy of the game'; game_cloud = 'game_scarlett_master.exe is in the cloud, not on this PC'
+        m_game_empty = 'game_scarlett_master.exe in this folder is {0}: the game was not copied whole (a copy or an extraction cut short). Copy the game folder again.'
+        m_game_cloud = 'game_scarlett_master.exe in this folder is a cloud file (OneDrive or similar) that is not on this PC. Right-click the game folder > Always keep on this device, or copy it to a folder outside the cloud.'
         cache_mb = '{0} MB (later starts are quick)'; cache_empty = 'empty (the first start compiles)'; get_it = 'Get it'; get_it_tip = 'Downloads it from the official source (Microsoft, AMD) and checks its signature'
         window = 'Window mode'; window_note = 'Alt+Enter switches while playing'
         resolution = 'Render resolution'; resolution_note = 'Default: the game''s own'
@@ -114,6 +117,9 @@ $texts = @{
         st_layer = 'Camada (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), opcional'; st_game = 'Pasta do jogo'; st_cache = 'Cache de shaders'
         found = 'encontrado'; not_found = 'não encontrado'; agility_missing = 'faltando (obrigatório)'; fsr_missing = 'ausente: AA do próprio jogo'
         game_ok = 'game_scarlett_master.exe encontrado'; game_wrong = 'sem game_scarlett_master.exe'; game_none = 'não escolhida'
+        game_empty = 'game_scarlett_master.exe tem {0}: cópia incompleta do jogo'; game_cloud = 'game_scarlett_master.exe está na nuvem, não neste PC'
+        m_game_empty = 'O game_scarlett_master.exe desta pasta tem {0}: o jogo não foi copiado inteiro (uma cópia ou extração interrompida). Copie a pasta do jogo de novo.'
+        m_game_cloud = 'O game_scarlett_master.exe desta pasta é um arquivo da nuvem (OneDrive ou parecido) que não está neste PC. Clique com o botão direito na pasta do jogo > Sempre manter neste dispositivo, ou copie-a para uma pasta fora da nuvem.'
         cache_mb = '{0} MB (as próximas aberturas são rápidas)'; cache_empty = 'vazio (a primeira abertura compila)'; get_it = 'Baixar'; get_it_tip = 'Baixa da fonte oficial (Microsoft, AMD) e confere a assinatura'
         window = 'Modo de janela'; window_note = 'Alt+Enter alterna durante o jogo'
         resolution = 'Resolução de render'; resolution_note = 'Padrão: a do próprio jogo'
@@ -242,9 +248,28 @@ function Write-Settings($s) {
     [IO.File]::WriteAllLines($ini, $lines, [Text.UTF8Encoding]::new($false))
 }
 
-function Test-GameDir([string]$dir) {
+# The game's executable in $dir: 'ok', 'missing', 'cloud' (a cloud placeholder not on this PC) or
+# 'empty' (under 1 MB: the real one is over 100 MB; a copy or an extraction cut short leaves 0 bytes,
+# and clancy.exe then stops at once). With the size, for the message.
+function Get-GameExe([string]$dir) {
     # A path Windows refuses (a typed < > | " or a control character) is not a game folder, not an error.
-    try { return [bool]($dir -and (Test-Path -LiteralPath (Join-Path $dir 'game_scarlett_master.exe'))) } catch { return $false }
+    try {
+        if (-not $dir) { return @{ State = 'missing'; Bytes = 0 } }
+        $exe = Join-Path $dir 'game_scarlett_master.exe'
+        if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return @{ State = 'missing'; Bytes = 0 } }
+        $f = Get-Item -LiteralPath $exe -Force
+        # FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS.
+        if (([int64]$f.Attributes -band (0x1000 -bor 0x40000 -bor 0x400000)) -ne 0) { return @{ State = 'cloud'; Bytes = $f.Length } }
+        if ($f.Length -lt 1MB) { return @{ State = 'empty'; Bytes = $f.Length } }
+        return @{ State = 'ok'; Bytes = $f.Length }
+    } catch { return @{ State = 'missing'; Bytes = 0 } }
+}
+function Format-Bytes([int64]$n) {
+    if ($n -lt 1KB) { return "$n bytes" }
+    return ('{0:N0} KB' -f ($n / 1KB))
+}
+function Test-GameDir([string]$dir) {
+    return (Get-GameExe $dir).State -eq 'ok'
 }
 function Test-Fsr($layer) {
     return $layer -and (Test-Path -LiteralPath (Join-Path $layer.Bin 'fsr\amd_fidelityfx_loader_dx12.dll'))
@@ -1206,8 +1231,13 @@ function Update-Status([switch]$Cache) {
     if ($fs) { Set-Row 'st_fsr' 'ok' $T.found $fd } else { Set-Row 'st_fsr' 'warn' $T.fsr_missing $fd }
     $statusRows.st_fsr.ShowBtn = -not $fs
     $dir = $gameBox.Text.Trim()
-    $gd = Test-GameDir $dir
-    if ($gd) { Set-Row 'st_game' 'ok' $T.game_ok $dir } elseif ($gameBox.Text) { Set-Row 'st_game' 'bad' $T.game_wrong $dir } else { Set-Row 'st_game' 'bad' $T.game_none }
+    $ge = Get-GameExe $dir
+    switch ($ge.State) {
+        'ok' { Set-Row 'st_game' 'ok' $T.game_ok $dir }
+        'empty' { Set-Row 'st_game' 'bad' ($T.game_empty -f (Format-Bytes $ge.Bytes)) $dir }
+        'cloud' { Set-Row 'st_game' 'bad' $T.game_cloud $dir }
+        default { if ($gameBox.Text) { Set-Row 'st_game' 'bad' $T.game_wrong $dir } else { Set-Row 'st_game' 'bad' $T.game_none } }
+    }
     if ($layer) {
         # The cache's size: counted once, and again after Clear (not at every key typed).
         if ($Cache -or $null -eq $script:cacheMb) { $script:cacheMb = Get-FolderMb (Join-Path $layer.Home 'cache') }
@@ -1536,9 +1566,11 @@ function Apply-Settings($s) {
 }
 
 $play.Add_Click({
-    if (-not (Test-GameDir $gameBox.Text.Trim())) {
+    $ge = Get-GameExe $gameBox.Text.Trim()
+    if ($ge.State -ne 'ok') {
         Select-Page 0
-        [void][Windows.Forms.MessageBox]::Show($T.m_folder, 'Clancy', 'OK', 'Warning')
+        $m = switch ($ge.State) { 'empty' { $T.m_game_empty -f (Format-Bytes $ge.Bytes) } 'cloud' { $T.m_game_cloud } default { $T.m_folder } }
+        [void][Windows.Forms.MessageBox]::Show($m, 'Clancy', 'OK', 'Warning')
         return
     }
     if (-not (Test-Agility $layer)) {
