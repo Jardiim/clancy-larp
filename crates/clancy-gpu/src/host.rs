@@ -12003,7 +12003,9 @@ impl Meter {
         #[cfg(feature = "diagnostics")]
         {
             self.copy_stats_frames += 1;
+            crate::metrics::presented(crate::frame::current());
         }
+        crate::ab::presented(|_, _, _| {});
         self.plots.frame();
         crate::overlay::perf::frame();
         crate::cardzones::frame();

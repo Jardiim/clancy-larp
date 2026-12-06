@@ -15,6 +15,9 @@
 //! share, [`console`] which console model the title sees. Planned:
 //! `present` (swap chain).
 
+mod ab;
+#[cfg(feature = "diagnostics")]
+mod metrics;
 mod submitzones;
 pub mod framewaits;
 #[cfg(feature = "aftermath")]
@@ -194,3 +197,10 @@ pub use watch::{
     title_memory_remapping,
     title_memory_view_again, title_memory_view_call, title_memory_view_cut, title_memory_view_short,
 };
+
+/// Whether `switch` is on now, if it is one of those `CLANCY_AB` turns on and
+/// off while the title runs (`ab`): `None` when it is not one of them, and the
+/// switch then goes by its own variable.
+pub fn switched(switch: &str) -> Option<bool> {
+    ab::pick(switch)
+}

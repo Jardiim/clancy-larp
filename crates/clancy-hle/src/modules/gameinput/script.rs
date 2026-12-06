@@ -10,6 +10,8 @@
 //! ```text
 //! <when> <what>
 //! <when>: <seconds>s since the process started | f<frame> (frames begun)
+//!         | h<seconds> since the title was given its input (the end of
+//!         the hold while its pipelines are made)
 //! <what>: press <button> [<ms>]   down, held <ms> (150), up
 //!         down <button> | up <button>
 //!         stick <l|r> <x> <y>     -1 to 1, up positive; held until the
@@ -53,6 +55,10 @@ const PRESS: Duration = Duration::from_millis(150);
 enum When {
     Seconds(Duration),
     Frame(u64),
+    /// Seconds since the title was given its input, at the end of the hold
+    /// while its pipelines are made (`clancy_gpu::pipeline::holding_input`):
+    /// the same moment of the menu whatever the hold took.
+    AfterHold(Duration),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -97,6 +103,14 @@ fn when(word: &str) -> Result<When, String> {
             .parse()
             .map(When::Frame)
             .map_err(|_| format!("bad frame `{word}`"))
+    } else if let Some(seconds) = word.strip_prefix('h') {
+        seconds
+            .parse::<f64>()
+            .ok()
+            .filter(|s| *s >= 0.0)
+            .and_then(|s| Duration::try_from_secs_f64(s).ok())
+            .map(When::AfterHold)
+            .ok_or_else(|| format!("bad time `{word}`"))
     } else if let Some(seconds) = word.strip_suffix('s') {
         seconds
             .parse::<f64>()
@@ -106,7 +120,7 @@ fn when(word: &str) -> Result<When, String> {
             .map(When::Seconds)
             .ok_or_else(|| format!("bad time `{word}`"))
     } else {
-        Err(format!("`{word}` is no time (`<seconds>s` or `f<frame>`)"))
+        Err(format!("`{word}` is no time (`<seconds>s`, `f<frame>` or `h<seconds>`)"))
     }
 }
 
@@ -178,6 +192,9 @@ struct Scripted {
     releases: Vec<(Instant, u32)>,
     sticks: [Option<(f32, f32)>; 2],
     triggers: [Option<f32>; 2],
+    /// Whether the pipeline hold was seen on, and when it ended.
+    held: bool,
+    released: Option<Instant>,
 }
 
 impl Scripted {
@@ -196,11 +213,19 @@ impl Scripted {
         if self.pending.is_empty() {
             return;
         }
+        if clancy_gpu::pipeline::holding_input() {
+            self.held = true;
+        } else if self.held && self.released.is_none() {
+            self.released = Some(now);
+            tracing::info!("input script: the title has its input, h0 now");
+        }
         let elapsed = now.saturating_duration_since(self.started);
         let frame = clancy_gpu::frame::current();
+        let since = self.released.map(|r| now.saturating_duration_since(r));
         let due = |s: &Step| match s.when {
             When::Seconds(at) => elapsed >= at,
             When::Frame(at) => frame >= at,
+            When::AfterHold(at) => since.is_some_and(|d| d >= at),
         };
         let (due, left): (Vec<Step>, Vec<Step>) =
             std::mem::take(&mut self.pending).into_iter().partition(due);
@@ -331,11 +356,27 @@ pub(super) fn wrap(host: Box<dyn Source>) -> Box<dyn Source> {
                 releases: Vec::new(),
                 sticks: [None; 2],
                 triggers: [None; 2],
+                held: false,
+                released: None,
             })
         }
         Err((line, e)) => {
             tracing::warn!(path = %path.display(), line, "input script: refused, none is played: {e}");
             host
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn times_are_read() {
+        assert_eq!(when("12.5s"), Ok(When::Seconds(Duration::from_millis(12_500))));
+        assert_eq!(when("f300"), Ok(When::Frame(300)));
+        assert_eq!(when("h4"), Ok(When::AfterHold(Duration::from_secs(4))));
+        assert!(when("h-1").is_err());
+        assert!(when("12").is_err());
     }
 }
