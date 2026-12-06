@@ -336,10 +336,12 @@ const COMMIT_SAMPLE_INTERVAL: Duration = Duration::from_secs(30);
 static DRAWN_COMMIT_LOW: AtomicBool = AtomicBool::new(false);
 static DRAWN_COMMIT_WARNED: AtomicBool = AtomicBool::new(false);
 
-/// Off unless asked for (`1`, `on`, `true`, `yes`) until measured here;
-/// upstream has it on by default.
+/// On unless asked off (`0`, `off`, `false`, `no`), as upstream has it:
+/// measured here on 06/12 (an 18-minute session against a 15-minute one
+/// without it, a 32 GB PC): frames over 100 ms 1.55 -> 1.17 a minute, the
+/// working set's peak 13.1 -> 12.6 GB.
 fn parse_keep_drawn_pipelines(value: Option<&str>) -> bool {
-    value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
+    !value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
 }
 
 fn keep_drawn_pipelines_enabled() -> bool {
@@ -2010,9 +2012,9 @@ mod tests {
     }
 
     #[test]
-    fn drawn_pipeline_residency_is_opt_in_with_commit_guard() {
-        assert!(!parse_keep_drawn_pipelines(None));
-        assert!(!parse_keep_drawn_pipelines(Some("")));
+    fn drawn_pipeline_residency_is_on_by_default_with_commit_guard() {
+        assert!(parse_keep_drawn_pipelines(None));
+        assert!(parse_keep_drawn_pipelines(Some("")));
         assert!(parse_keep_drawn_pipelines(Some("1")));
         assert!(parse_keep_drawn_pipelines(Some("on")));
         assert!(!parse_keep_drawn_pipelines(Some("0")));
