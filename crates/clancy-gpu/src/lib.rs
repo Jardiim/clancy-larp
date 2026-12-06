@@ -16,7 +16,6 @@
 //! `present` (swap chain).
 
 mod ab;
-#[cfg(feature = "diagnostics")]
 mod metrics;
 mod submitzones;
 pub mod framewaits;

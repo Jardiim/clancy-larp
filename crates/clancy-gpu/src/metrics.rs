@@ -1,5 +1,5 @@
-//! Measuring aid, diagnostics builds: `CLANCY_METRICS=<csv>` gets one line
-//! per present, for comparing runs and the phases of `CLANCY_AB` offline:
+//! Measuring aid, in every build (nothing without the variable):
+//! `CLANCY_METRICS=<csv>` gets one line per present, for comparing runs and the phases of `CLANCY_AB` offline:
 //!
 //! - `frame`, `time_ms` (since the first line), `frame_ms` (since the last);
 //! - `draws`: draws run on the host since the last present (the world is

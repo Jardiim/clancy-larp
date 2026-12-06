@@ -30,7 +30,6 @@ fn asked() -> Option<&'static Asked> {
 static BITS: AtomicU32 = AtomicU32::new(0);
 
 /// The switches that are on now, a bit each (for the metrics' lines).
-#[cfg(feature = "diagnostics")]
 pub(crate) fn bits() -> u32 {
     BITS.load(Relaxed)
 }
