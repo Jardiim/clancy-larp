@@ -36,6 +36,7 @@ Set these in `Clancy\bin\launch.ps1` (or in your shell before running `clancy.ex
 | Variable | Values | Default | Description |
 |---|---|---|---|
 | `CLANCY_DISPLAY_MODE` | `windowed`, `borderless`, `fullscreen` | `windowed` | Automatically enters Borderless or Exclusive Fullscreen at startup. |
+| `CLANCY_VIEW_HEAP` | `auto`, `portable`, `uncapped` | `auto` | Size of the host's view heap. `auto`: 2,097,152 views where the card takes them and every replacement shader in use has its wide build (the title's slots past 606,782 are its views); else 1,000,000. `portable`: always 1,000,000 (the title's slots past 606,782 read a null view). `uncapped`: the larger heap whatever the replacements. Changing it recompiles every pipeline once. |
 | `CLANCY_DISPLAY_SIZE` | `host`, `<w>x<h>` | `3840x2160` | The display size reported to the title, and the size of the window's back buffer (unset: the largest plane, and the title's interface plane is always 3840x2160). `host`: the primary display's mode, so a 2560x1440 picture on a 2560x1440 screen is shown 1:1 instead of stretched to 4K and shrunk back; the interface plane is drawn shrunk into it. |
 | `CLANCY_DISPLAY_REFRESH` | `<Hz>` (`24..500`) | desktop | Target refresh rate when `CLANCY_DISPLAY_MODE=fullscreen`. |
 | `CLANCY_DARK_TITLE` | `auto`, `1`, `0` | `auto` | Applies Windows 10/11 dark title bar (`auto` follows system theme). |

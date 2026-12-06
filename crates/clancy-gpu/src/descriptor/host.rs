@@ -262,16 +262,18 @@ pub(crate) fn probe_view_limit() {
         // that ends the title's slots and the heap view at 606,783 after it, `title_end`). With
         // [`UNCAPPED_VIEWS`] on AMD those slots held other views: the lighting and the ray-traced
         // shadows read garbage and the picture came out black (AMD RDNA3). The replacements are
-        // now also built for the larger heap (`.wide.dxil`, `shader_replace`): `CLANCY_VIEW_HEAP=auto`
-        // takes it where the card does and every replacement in use has its wide build (the
-        // title's slots past 606,782 are then views, not the null slot); `uncapped` takes it
-        // where the card does whatever the replacements; unset, the portable heap.
+        // now also built for the larger heap (`shader-replace/heap-2097152`, `shader_replace`): by
+        // default (`CLANCY_VIEW_HEAP=auto`) it is taken where the card does and every replacement
+        // in use has its wide build, so the title's slots past 606,782 (it writes some 1,245,000)
+        // are its views and not the null slot; same frame times and picture in the apartment
+        // scene (vh2 against b1). `uncapped` takes it where the card does whatever the
+        // replacements; `portable` keeps the 1,000,000-view heap.
         let asked = std::env::var("CLANCY_VIEW_HEAP").map(|v| v.trim().to_ascii_lowercase()).unwrap_or_default();
         let missing_wide_variants = crate::shader_replace::missing_wide_variants();
         let wide = match asked.as_str() {
             "uncapped" => true,
-            "auto" => missing_wide_variants == 0,
-            _ => false,
+            "portable" => false,
+            _ => missing_wide_variants == 0,
         };
         let views = if wide && fits(UNCAPPED_VIEWS) {
             UNCAPPED_VIEWS
