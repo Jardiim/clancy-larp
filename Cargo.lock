@@ -285,6 +285,7 @@ dependencies = [
  "clancy-tracy",
  "opus-pure",
  "tracing",
+ "windows",
  "windows-sys",
  "zlib-rs",
 ]
