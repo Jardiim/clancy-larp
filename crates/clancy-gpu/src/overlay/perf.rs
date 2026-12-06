@@ -543,9 +543,11 @@ mod sampler {
             }
             // AMD Anti-Lag 2: on with the frames it paced, paused while frame generation runs.
             match crate::antilag::status() {
-                Some((true, paced)) => rows.push(line("ANTI-LAG 2", format!("ON ({paced})"), Tone::Value)),
-                Some((false, _)) => rows.push(line("ANTI-LAG 2", "PAUSED (frame gen)", Tone::Dim)),
-                None => rows.push(line("ANTI-LAG 2", "OFF", Tone::Dim)),
+                Some((true, paced)) => {
+                    rows.push(line("ANTI-LAG 2", format!("{} ({paced})", clancy_core::i18n::text("menu.choice.on")), Tone::Value))
+                }
+                Some((false, _)) => rows.push(line("ANTI-LAG 2", "paused (frame gen)", Tone::Dim)),
+                None => rows.push(line("ANTI-LAG 2", clancy_core::i18n::text("menu.choice.off"), Tone::Dim)),
             }
             Panel { columns: COLUMNS, rows }
         }
