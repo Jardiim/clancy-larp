@@ -10,7 +10,13 @@
 //!   memory this process uses and the budget the system gives it, and the
 //!   PC's memory shared with the card in use (where what does not fit on
 //!   the card goes), read every [`VRAM_EVERY`] presents;
-//! - `ab`: the `CLANCY_AB` switches on (a bit each).
+//! - `ab`: the `CLANCY_AB` switches on (a bit each);
+//! - `card_<pool>_mb`, `card_free_mb`, `pc_layer_mb`: the layer's own account
+//!   (`crate::hostmem`) read with the card's memory: what each pool holds on
+//!   the card, the free space of the layer's heaps there, and all the layer
+//!   holds in the PC's memory; of the free space, the streamed textures'
+//!   heaps' (`card_streamed_free_mb`), and the count of `crate::heaps`'
+//!   heaps (`layer_heaps`, 128 MB each).
 
 use std::io::Write;
 use std::sync::{Mutex, OnceLock};
@@ -24,7 +30,31 @@ struct Out {
     last_ms: f64,
     drawn: u64,
     vram: [u64; 3],
+    pools: Vec<u64>,
     lines: u64,
+}
+
+/// The account's columns: a pool's name as in the code, lower case.
+fn pool_columns() -> String {
+    crate::hostmem::POOLS
+        .iter()
+        .map(|p| format!(",card_{}_mb", format!("{p:?}").to_ascii_lowercase()))
+        .collect::<String>()
+        + ",card_free_mb,pc_layer_mb,card_streamed_free_mb,layer_heaps"
+}
+
+/// The account's figures in MB, in [`pool_columns`]'s order.
+fn pool_figures() -> Vec<u64> {
+    use crate::hostmem::{POOLS, Place};
+    let a = crate::hostmem::now();
+    let mut v: Vec<u64> = POOLS.iter().map(|&p| a.pools[p as usize][Place::Card as usize] >> 20).collect();
+    v.push(a.free[Place::Card as usize] >> 20);
+    v.push(a.total(Place::Pc) >> 20);
+    // Of the free space: the streamed textures' heaps' (D3D12 Memory
+    // Allocator's); the rest is in the layer's heaps, held by count.
+    v.push(a.streamed_free >> 20);
+    v.push(crate::heaps::counts()[3]);
+    v
 }
 
 fn out() -> Option<&'static Mutex<Out>> {
@@ -34,7 +64,8 @@ fn out() -> Option<&'static Mutex<Out>> {
         let mut file = std::io::BufWriter::new(std::fs::File::create(&path).ok()?);
         writeln!(
             file,
-            "frame,time_ms,frame_ms,draws,ram_commit_mb,ram_working_set_mb,vram_used_mb,vram_budget_mb,shared_used_mb,ab"
+            "frame,time_ms,frame_ms,draws,ram_commit_mb,ram_working_set_mb,vram_used_mb,vram_budget_mb,shared_used_mb,ab{}",
+            pool_columns()
         )
         .ok()?;
         tracing::info!(path = %std::path::Path::new(&path).display(), "metrics: a line per present");
@@ -44,6 +75,7 @@ fn out() -> Option<&'static Mutex<Out>> {
             last_ms: 0.0,
             drawn: crate::draw::drawn(),
             vram: [0; 3],
+            pools: vec![0; crate::hostmem::POOLS.len() + 4],
             lines: 0,
         }))
     })
@@ -66,6 +98,7 @@ pub(crate) fn presented(frame: u64) {
         && let Some([budget, used, _, shared]) = crate::host::host().and_then(|h| h.video_memory())
     {
         o.vram = [used, budget, shared];
+        o.pools = pool_figures();
     }
     o.lines += 1;
     let now = o.start.elapsed().as_secs_f64() * 1000.0;
@@ -76,9 +109,10 @@ pub(crate) fn presented(frame: u64) {
     let mb = |b: u64| b >> 20;
     let [used, budget, shared] = o.vram.map(mb);
     let ab = crate::ab::bits();
+    let pools: String = o.pools.iter().map(|v| format!(",{v}")).collect();
     let _ = writeln!(
         o.file,
-        "{frame},{now:.3},{dt:.3},{draws},{},{},{used},{budget},{shared},{ab}",
+        "{frame},{now:.3},{dt:.3},{draws},{},{},{used},{budget},{shared},{ab}{pools}",
         mb(c.PagefileUsage as u64),
         mb(c.WorkingSetSize as u64),
     );
