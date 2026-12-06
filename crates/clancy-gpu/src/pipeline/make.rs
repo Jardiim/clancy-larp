@@ -151,7 +151,9 @@ impl Pending {
         // and released again, 102,687 in 43 to 47 s of the menu's hold
         // (two runs: 17 GB of blobs read). A draw asking for it
         // since makes it now; one asking later finds it released.
-        let warming = !self.computes() && self.asked.load(Ordering::Relaxed) == u64::MAX;
+        // With `CLANCY_PIPELINES_ALL=1` every listed one is made and kept at
+        // the menu ([`all_kept`]).
+        let warming = !all_kept() && !self.computes() && self.asked.load(Ordering::Relaxed) == u64::MAX;
         let (mut made, passed) = super::blobs::unless_on_disk(warming, host);
         if passed {
             let released = {
@@ -172,7 +174,7 @@ impl Pending {
             made = host();
         }
         let compute = made.is_some() && self.computes();
-        let keep = made.is_none() || compute || {
+        let keep = made.is_none() || compute || all_kept() || {
             let _queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
             let asked = self.asked.load(Ordering::Relaxed) != u64::MAX;
             if !asked {
@@ -920,6 +922,21 @@ fn listed() {
 
 /// Whether [`listed`] has queued all it had.
 static LISTED_QUEUED: AtomicBool = AtomicBool::new(false);
+
+/// Whether every graphics pipeline earlier runs listed is made and kept
+/// while the title is held at its menu (`CLANCY_PIPELINES_ALL=1`), not only
+/// the compute ones: by default a graphics pipeline whose blob is on disk is
+/// not made then and is made from its blob at its first draw, a hitch where
+/// a scene brings many at once; kept, each holds the driver's memory for its
+/// code from the start.
+fn all_kept() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("CLANCY_PIPELINES_ALL").is_ok_and(|v| v.trim() == "1");
+        tracing::info!(on, "pipelines: every listed graphics pipeline made and kept at the menu (CLANCY_PIPELINES_ALL)");
+        on
+    })
+}
 
 /// Whether the title is kept at its menu ([`holding_input`]).
 static HOLD: AtomicBool = AtomicBool::new(false);
