@@ -55,6 +55,7 @@ pub use clancy_gpu::console;
 pub use clancy_gpu::copyback;
 pub use clancy_gpu::descriptor::translate_as_host;
 pub use clancy_gpu::reflex;
+pub use clancy_gpu::antilag;
 pub use modules::xmem::alias_pool_pages;
 pub use clancy_gpu::title_wc_heap;
 pub use clancy_gpu::wcdemand;
