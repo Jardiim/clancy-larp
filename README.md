@@ -6,6 +6,8 @@ its system calls are answered by the layer, and its Direct3D 12.X command
 streams and shaders are translated to ordinary Direct3D 12 on your graphics
 card. Where the code came from is in [NOTICE](NOTICE).
 
+> 🇧🇷 **[Guia em português (instalar e jogar)](README.pt-BR.md)**
+
 > **This repository contains no game files, code or assets.** You need your
 > own copy of the game. The project is not affiliated with or endorsed by the
 > game's developer or publisher.
@@ -69,31 +71,78 @@ Without the FSR DLLs the game's own anti-aliasing is used.
 
 ## Install and play
 
-No building needed: the releases hold a ready folder.
+No programming, no building: about 10 minutes of your time, plus one longer
+wait the first time the game starts.
 
-1. **Download** `Clancy-<version>.zip` from
-   [Releases](https://github.com/ka1qux/clancy-larp/releases/latest) and
-   extract it to a folder of its own, for example `D:\Clancy` (not inside
-   `Program Files`, which Windows keeps read-only: saves, settings and the
-   shader cache are written beside the program).
-2. **Double-click `install-deps.cmd`.** It downloads the DirectX 12 Agility
-   SDK (required) from nuget.org and AMD FSR (optional, for sharper
-   anti-aliasing) from AMD's GitHub into `bin\D3D12` and `bin\fsr`, and
-   checks every file against its SHA-256 and its digital signature (Microsoft,
-   AMD). About 95 MB. The launcher's **Get it** buttons do the same.
-3. **Double-click `Clancy.cmd`.** In the launcher, *Browse...* to the folder
-   of your own copy of the game: the one with `game_scarlett_master.exe` in
-   it. The status panel turns green when everything is found.
-4. **Press PLAY.**
+**Before you start, you need:**
+- Windows 10 or 11 (64-bit) and a graphics card with DirectX 12 (8 GB or more).
+- **Your own copy of the game**: the folder that has `game_scarlett_master.exe`
+  in it. Clancy does not include the game.
+- About 3 GB free on the disk where you put Clancy (it keeps a shader cache
+  there).
 
-The **first start compiles every shader** of the game: 10 to 30 minutes, with
-a counter at the top of the window; input is held until it reaches 100%. Later
-starts read the cache and take seconds (a new Clancy version may compile again
-once).
+### Step 1 - Download Clancy
 
-Windows may say *"Windows protected your PC"* the first time
-(`clancy.exe` is not signed with a paid certificate): *More info* > *Run
-anyway*. The source of every file is this repository.
+Open [Releases](https://github.com/ka1qux/clancy-larp/releases/latest) and
+download the file **`Clancy-<version>.zip`** (under *Assets*).
+
+### Step 2 - Extract it
+
+Right-click the zip > **Extract All...** and pick a folder of its own, for
+example **`D:\Clancy`**.
+
+> Avoid `Program Files` and the *Downloads* folder's zip view: Clancy writes
+> its saves, settings and cache next to itself, so it needs a normal folder.
+
+### Step 3 - Get the DirectX and FSR files
+
+Inside the folder, double-click **`install-deps.cmd`**. A window opens and
+downloads two things straight from their makers, then checks that each file
+is the genuine one (its digital signature and its fingerprint):
+
+| What | From | Needed? |
+|---|---|---|
+| DirectX 12 Agility SDK | Microsoft (nuget.org) | **Yes** |
+| AMD FSR (sharper picture) | AMD (GitHub) | Recommended |
+
+When it says **`Done.`**, press any key to close it. (About 95 MB. You only do
+this once.)
+
+### Step 4 - Open Clancy and choose the game
+
+Double-click **`Clancy.cmd`**. The Clancy window opens.
+
+1. On the **Game** page, press **Browse...** and select the folder of your
+   copy of the game (the one with `game_scarlett_master.exe`).
+2. Look at the **Status** panel: every line should have a **green dot**. A
+   *Get it* button next to a red line installs what is missing.
+3. Pick the language at the top right if you like (English / Portugues).
+
+### Step 5 - Play
+
+Press the big **PLAY** button.
+
+**The first time takes a while** (10 to 30 minutes): Clancy prepares every
+shader of the game for your graphics card. A counter at the top of the game
+window shows the progress, and the game waits at its first screen until it
+reaches 100%. **This happens only once**: next time the game starts in
+seconds.
+
+### If Windows shows a blue warning
+
+*"Windows protected your PC"* can appear the first time, because Clancy is a
+free project without a paid code-signing certificate. Click **More info** >
+**Run anyway**. Everything in the zip is built from the code in this
+repository.
+
+### Good to know
+
+- **F10** in the game opens Clancy's menu (picture, controls, frame rate);
+  **F9** shows the performance panel.
+- Your saves stay in the Clancy folder (`data\`). To update Clancy later,
+  extract the new zip over the old folder.
+- Something wrong? On the **Tools** page, *Logs for a bug report* > **Make zip**, and attach
+  it to an [issue](https://github.com/ka1qux/clancy-larp/issues).
 
 ## What is clancy.exe?
 

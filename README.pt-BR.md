@@ -1,0 +1,107 @@
+# Clancy - guia em português
+
+**Clancy roda o jogo de Xbox Series no Windows**, usando a **sua própria cópia**
+do jogo. Ele não vem com o jogo: você precisa ter a pasta do jogo.
+
+> 🇺🇸 [Read in English](README.md)
+
+## Instalar e jogar
+
+Nada de programar nem compilar: uns 10 minutos seus, mais uma espera maior na
+primeira vez que o jogo abre.
+
+**Antes de começar, você precisa de:**
+- Windows 10 ou 11 (64 bits) e uma placa de vídeo com DirectX 12 (8 GB ou mais).
+- **A sua cópia do jogo**: a pasta que tem o `game_scarlett_master.exe` dentro.
+- Uns 3 GB livres no disco onde você colocar o Clancy (ele guarda ali o cache
+  de shaders).
+
+### Passo 1 - Baixe o Clancy
+
+Abra a página de [Releases](https://github.com/ka1qux/clancy-larp/releases/latest)
+e baixe o arquivo **`Clancy-<versão>.zip`** (em *Assets*).
+
+### Passo 2 - Extraia
+
+Clique com o botão direito no zip > **Extrair tudo...** e escolha uma pasta só
+para ele, por exemplo **`D:\Clancy`**.
+
+> Evite `Arquivos de Programas` e não abra direto de dentro do zip: o Clancy
+> grava os saves, os ajustes e o cache ao lado dele, então precisa de uma pasta
+> normal.
+
+### Passo 3 - Baixe os arquivos do DirectX e do FSR
+
+Dentro da pasta, dê dois cliques em **`install-deps.cmd`**. Abre uma janela que
+baixa duas coisas direto de quem as fez e confere se cada arquivo é o original
+(pela assinatura digital e pela impressão digital do arquivo):
+
+| O quê | De onde | Precisa? |
+|---|---|---|
+| DirectX 12 Agility SDK | Microsoft (nuget.org) | **Sim** |
+| AMD FSR (imagem mais nítida) | AMD (GitHub) | Recomendado |
+
+Quando aparecer **`Done.`**, aperte qualquer tecla para fechar. (Uns 95 MB.
+Só precisa fazer isso uma vez.)
+
+### Passo 4 - Abra o Clancy e escolha o jogo
+
+Dê dois cliques em **`Clancy.cmd`**. A janela do Clancy abre.
+
+1. Na página **Jogo**, clique em **Procurar...** e escolha a pasta da sua
+   cópia do jogo (a que tem o `game_scarlett_master.exe`).
+2. Olhe o painel **Status**: todas as linhas devem ficar com a **bolinha
+   verde**. Se alguma ficar vermelha, o botão **Baixar** ao lado instala o que
+   falta.
+3. O idioma da janela fica no canto superior direito (English / Português).
+
+### Passo 5 - Jogue
+
+Aperte o botão grande **JOGAR**.
+
+**A primeira vez demora** (de 10 a 30 minutos): o Clancy prepara todos os
+shaders do jogo para a sua placa de vídeo. Um contador no topo da janela do
+jogo mostra o progresso, e o jogo espera na primeira tela até chegar a 100%.
+**Isso só acontece uma vez**: da próxima vez o jogo abre em segundos.
+
+### Se o Windows mostrar um aviso azul
+
+Na primeira vez pode aparecer *"O Windows protegeu o computador"*, porque o
+Clancy é um projeto gratuito, sem certificado de assinatura pago. Clique em
+**Mais informações** > **Executar assim mesmo**. Tudo no zip é compilado a
+partir do código deste repositório.
+
+## O que é o clancy.exe?
+
+O `clancy.exe` (dentro de `bin\`) é o Clancy em si: o programa que carrega o
+executável do jogo e o roda, respondendo às chamadas que o jogo faz ao sistema
+do Xbox e transformando os gráficos dele em DirectX 12. **Você não precisa
+abri-lo**: o `Clancy.cmd` abre o launcher, e o botão **JOGAR** inicia o
+`clancy.exe` com as suas escolhas. Se você der dois cliques nele, ele só mostra
+a ajuda de linha de comando e fecha.
+
+## Bom saber
+
+- **F10** no jogo abre o menu do Clancy (imagem, controles, limite de FPS,
+  SDR/HDR); **F9** mostra o painel de desempenho.
+- **F6** solta e recaptura o mouse; **[** e **]** mudam a sensibilidade;
+  **F7** liga e desliga a primeira pessoa.
+- Para trocar o modo do upscaler (nativo, qualidade, desempenho...), escolha
+  no F10 e **reinicie o jogo** (trocar durante a partida pode deixar o jogo
+  lento até reiniciar; já estamos corrigindo).
+- Os seus saves ficam na pasta do Clancy (`data\`). Para atualizar o Clancy
+  depois, extraia o zip novo por cima da pasta antiga.
+
+## Deu problema?
+
+| O que acontece | O que fazer |
+|---|---|
+| Fecha na hora / "no device" | Rode o `install-deps.cmd` de novo (falta o DirectX). |
+| A primeira abertura demora muito | É a preparação dos shaders: acompanhe o contador. |
+| Imagem borrada num monitor 1440p ou 1080p | Na página **Tela**, deixe ligado *Imagem no tamanho da tela*; use o FSR nativo. |
+| Pequenos engasgos na primeira vez que vê um lugar | Normal: o Clancy guarda o que foi preparado para as próximas vezes. |
+| Controle de PlayStation não funciona | Feche o Steam e o DS4Windows, que pegam o controle. |
+| Outro problema | Na página **Ferramentas**, em *Logs para relatar um bug*, clique em **Gerar zip** e abra uma [issue](https://github.com/ka1qux/clancy-larp/issues) com ele. |
+
+O resto da documentação (opções avançadas, como funciona, compilar a partir
+do código) está no [README em inglês](README.md).
