@@ -1,12 +1,12 @@
 @echo off
 setlocal
-title GTA VI - Clancy Series S (Xbox Gamepad)
+title Clancy - Series S (Xbox Gamepad)
 set "CLANCY_ROOT=%~dp0"
 if "%CLANCY_ROOT:~-1%"=="\" set "CLANCY_ROOT=%CLANCY_ROOT:~0,-1%"
 
 if not exist "%CLANCY_ROOT%\game-dir.txt" (
     echo ERROR: game-dir.txt not found!
-    echo Please run 1-Select-Game-Folder.bat first to choose your GTA VI folder.
+    echo Please run 1-Select-Game-Folder.bat first to choose your game folder.
     pause
     exit /b 1
 )
@@ -40,7 +40,7 @@ set "CLANCY_KEYBOARD_DRIVING=0"
 set "CLANCY_DISPLAY_MODE=borderless"
 set "CLANCY_PRELOAD_THREADS=high"
 
-echo Starting GTA VI - Clancy (Series S, Xbox Gamepad)...
+echo Starting Clancy (Series S, Xbox Gamepad)...
 echo Game:     %CLANCY_GAME_DIR%
 echo Mode:     Xbox Gamepad (A/B/X/Y prompts, mouse cursor free)
 echo Data:     %CLANCY_DATA_DIR%

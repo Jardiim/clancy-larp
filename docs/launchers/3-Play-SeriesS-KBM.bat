@@ -1,12 +1,12 @@
 @echo off
 setlocal
-title GTA VI - Clancy Series S (Keyboard + Mouse)
+title Clancy - Series S (Keyboard + Mouse)
 set "CLANCY_ROOT=%~dp0"
 if "%CLANCY_ROOT:~-1%"=="\" set "CLANCY_ROOT=%CLANCY_ROOT:~0,-1%"
 
 if not exist "%CLANCY_ROOT%\game-dir.txt" (
     echo ERROR: game-dir.txt not found!
-    echo Please run 1-Select-Game-Folder.bat first to choose your GTA VI folder.
+    echo Please run 1-Select-Game-Folder.bat first to choose your game folder.
     pause
     exit /b 1
 )
@@ -43,7 +43,7 @@ set "CLANCY_VEHICLE_AUTO_CENTER=0"
 set "CLANCY_DISPLAY_MODE=borderless"
 set "CLANCY_PRELOAD_THREADS=high"
 
-echo Starting GTA VI - Clancy (Series S, Keyboard + Mouse)...
+echo Starting Clancy (Series S, Keyboard + Mouse)...
 echo Game:     %CLANCY_GAME_DIR%
 echo Mode:     Keyboard + Mouse (PC key prompts, direct 1:1 mouse, keyboard driving)
 echo Data:     %CLANCY_DATA_DIR%
