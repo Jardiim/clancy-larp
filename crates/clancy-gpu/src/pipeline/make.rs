@@ -63,6 +63,9 @@ pub(crate) struct Pending {
     /// The quad mask variant of this one's pipeline ([`Pending::quad_of`]),
     /// made with its graphics state.
     base: Option<Arc<Pending>>,
+    /// The frame a draw or dispatch last asked for it in, 0 before any
+    /// ([`use_counts`]).
+    used: AtomicU64,
 }
 
 // SAFETY: D3D12 objects are free-threaded; the graphics state (whose input
@@ -86,6 +89,7 @@ impl Pending {
             dropped: Mutex::new(None),
             dropped_once: AtomicBool::new(false),
             base: None,
+            used: AtomicU64::new(0),
         }
     }
 
@@ -105,6 +109,7 @@ impl Pending {
             dropped: Mutex::new(None),
             dropped_once: AtomicBool::new(false),
             base: Some(base.clone()),
+            used: AtomicU64::new(0),
         }
     }
 
@@ -331,6 +336,9 @@ pub(crate) fn waiting() -> u64 {
 /// queues it on first use.
 pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
     let frame = crate::frame::current();
+    if p.used.load(Ordering::Relaxed) != frame {
+        p.used.store(frame, Ordering::Relaxed);
+    }
     if p.asked.load(Ordering::Relaxed) == u64::MAX
         && p.asked.compare_exchange(u64::MAX, frame, Ordering::Relaxed, Ordering::Relaxed).is_ok()
         && let Some(base) = &p.base
@@ -835,6 +843,24 @@ fn quad_key(key: &str) -> String {
 /// gets the one queued or made already, and so does a second creation of
 /// the same.
 static SHARED: Mutex<Option<HashMap<String, Arc<Pending>>>> = Mutex::new(None);
+
+/// Graphics pipelines made and kept, and of them those a draw asked for
+/// in the last `frames` frames (for the metrics' lines: what releasing
+/// the long unused ones would give back). Walks every pipeline under the
+/// table's lock: seconds apart at most.
+pub(crate) fn use_counts(frames: u64) -> [u64; 2] {
+    let since = crate::frame::current().saturating_sub(frames);
+    let shared = SHARED.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(all) = shared.as_ref() else { return [0, 0] };
+    let mut counts = [0, 0];
+    for p in all.values() {
+        if !p.computes() && matches!(p.made.get(), Some(Some(_))) {
+            counts[0] += 1;
+            counts[1] += u64::from(p.used.load(Ordering::Relaxed) >= since.max(1));
+        }
+    }
+    counts
+}
 
 /// The one pipeline with `p`'s key.
 pub(crate) fn shared(p: Pending) -> Arc<Pending> {

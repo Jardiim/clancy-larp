@@ -40,7 +40,7 @@ fn pool_columns() -> String {
         .iter()
         .map(|p| format!(",card_{}_mb", format!("{p:?}").to_ascii_lowercase()))
         .collect::<String>()
-        + ",card_free_mb,pc_layer_mb,card_streamed_free_mb,layer_heaps"
+        + ",card_free_mb,pc_layer_mb,card_streamed_free_mb,layer_heaps,pipes_kept,pipes_used_9000f"
 }
 
 /// The account's figures in MB, in [`pool_columns`]'s order.
@@ -54,6 +54,16 @@ fn pool_figures() -> Vec<u64> {
     // Allocator's); the rest is in the layer's heaps, held by count.
     v.push(a.streamed_free >> 20);
     v.push(crate::heaps::counts()[3]);
+    // Graphics pipelines kept, and those drawn with in the last 9,000
+    // frames (some 4 to 6 minutes): counted every 40th reading only (a walk
+    // over every pipeline), the last count repeated between.
+    static PIPES: std::sync::Mutex<([u64; 2], u32)> = std::sync::Mutex::new(([0, 0], 0));
+    let mut pipes = PIPES.lock().unwrap_or_else(|e| e.into_inner());
+    if pipes.1.is_multiple_of(40) {
+        pipes.0 = crate::pipeline::use_counts(9000);
+    }
+    pipes.1 += 1;
+    v.extend(pipes.0);
     v
 }
 
@@ -75,7 +85,7 @@ fn out() -> Option<&'static Mutex<Out>> {
             last_ms: 0.0,
             drawn: crate::draw::drawn(),
             vram: [0; 3],
-            pools: vec![0; crate::hostmem::POOLS.len() + 4],
+            pools: vec![0; crate::hostmem::POOLS.len() + 6],
             lines: 0,
         }))
     })

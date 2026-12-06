@@ -593,6 +593,12 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
     make::ready(p.quad.get_or_init(|| make::shared(make::Pending::quad_of(&p.host))))
 }
 
+/// Graphics pipelines made and kept, and those used in the last `frames`
+/// frames (`make::use_counts`).
+pub(crate) fn use_counts(frames: u64) -> [u64; 2] {
+    make::use_counts(frames)
+}
+
 /// Host pipelines queued and not made yet.
 pub(crate) fn making() -> u64 {
     make::waiting()
