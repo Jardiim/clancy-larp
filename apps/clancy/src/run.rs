@@ -139,22 +139,26 @@ pub fn run(
     }
     // Native PlayStation button prompts (Cross / Circle / Square / Triangle / L1-R2 / Touchpad)
     // and PC Keyboard key-cap prompts:
-    //   CLANCY_PROMPTS=auto (default), chosen once at start:
+    //   CLANCY_PROMPTS=xbox (default): keep stock Xbox prompts
+    //   CLANCY_PROMPTS=auto, chosen once at start:
     //     CLANCY_CONTROLS=mnk                      -> keyboard key caps
     //     a DualSense/DS4 pad is connected       -> PlayStation prompts
     //     CLANCY_CONTROLS=pad, or an XInput pad    -> stock Xbox prompts
     //     no controller at all                   -> keyboard key caps
     //   CLANCY_PROMPTS=playstation|ps|dualsense: force PlayStation prompts
     //   CLANCY_PROMPTS=keys|keycaps|keyboard|kb: force PC keyboard key-cap prompts
-    //   CLANCY_PROMPTS=xbox: keep stock Xbox prompts
     {
         let prompts_env = std::env::var("CLANCY_PROMPTS").ok();
         let env_lc = prompts_env.as_deref().map(|s| s.trim().to_ascii_lowercase());
         let style = match env_lc.as_deref() {
-            Some("xbox") => None,
+            None | Some("" | "xbox") => None,
+            Some("auto") => auto_prompt_style(),
             Some("playstation" | "ps" | "dualsense") => Some(clancy_game::prompts::Style::PlayStation),
             Some("keys" | "keycaps" | "keyboard" | "kb") => Some(clancy_game::prompts::Style::KeyCaps),
-            _ => auto_prompt_style(),
+            Some(other) => {
+                println!("prompts        CLANCY_PROMPTS={other} unknown: Xbox prompts");
+                None
+            }
         };
         if let Some(style) = style {
             let label = match style {
@@ -660,6 +664,7 @@ pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Opti
     let vars: [(&str, &'static str, fn(&str) -> Option<&'static str>); 8] = [
         ("prompts", "CLANCY_PROMPTS", |v| match v {
             "xbox" => Some("xbox"),
+            "auto" => Some("auto"),
             "playstation" => Some("playstation"),
             "keys" => Some("keys"),
             _ => None,

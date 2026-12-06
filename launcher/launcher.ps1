@@ -58,7 +58,7 @@ $texts = @{
         input = 'Input'; input_note = 'mnk: mouse and keyboard'
         mouse_camera = 'Mouse camera 1:1 (F6 lets the mouse go, [ and ] sensitivity)'
         sens = 'Mouse sensitivity'; invert = 'Invert the mouse''s vertical axis'
-        prompts = 'Button prompts'; triggers = 'DualSense adaptive triggers'; first_person = 'First-person view at the start (F7 switches)'
+        prompts = 'Button icons'; prompts_note = 'xbox: the game''s own; auto: by the pad'; triggers = 'DualSense adaptive triggers'; first_person = 'First-person view at the start (F7 switches)'
         pad_note = 'Close Steam and DS4Windows so they do not take a PlayStation pad.'
         perf = 'Show the performance panel from the start (F9 toggles it)'
         metrics = 'Record frame times and memory to logs\metrics-<time>.csv'
@@ -110,7 +110,7 @@ $texts = @{
         input = 'Entrada'; input_note = 'mnk: mouse e teclado'
         mouse_camera = 'Câmera 1:1 com o mouse (F6 solta o mouse, [ e ] sensibilidade)'
         sens = 'Sensibilidade do mouse'; invert = 'Inverter o eixo vertical do mouse'
-        prompts = 'Ícones dos botões'; triggers = 'Gatilhos adaptativos do DualSense'; first_person = 'Primeira pessoa ao abrir (F7 alterna)'
+        prompts = 'Ícones dos botões'; prompts_note = 'xbox: os do jogo; auto: pelo controle'; triggers = 'Gatilhos adaptativos do DualSense'; first_person = 'Primeira pessoa ao abrir (F7 alterna)'
         pad_note = 'Feche o Steam e o DS4Windows para não pegarem o controle de PlayStation.'
         perf = 'Mostrar o painel de desempenho desde o início (F9 alterna)'
         metrics = 'Gravar tempos de frame e memória em logs\metrics-<hora>.csv'
@@ -174,7 +174,7 @@ $defaults = [ordered]@{
     darner_mouse = 'on'
     mouse_sens = '1.0'
     invert_y = 'off'
-    prompts = 'auto'
+    prompts = 'xbox'
     ds_triggers = 'off'
     first_person = 'off'
     perf_panel = 'off'
@@ -260,7 +260,7 @@ function Get-Environment($s, $layer) {
     if ($s.darner_mouse -eq 'on') { $e.CLANCY_MNK = '1' } else { $e.CLANCY_MNK = '0' }
     if ($s.mouse_sens -ne '1.0') { $e.CLANCY_MOUSE_SENS = $s.mouse_sens }
     if ($s.invert_y -eq 'on') { $e.CLANCY_MOUSE_INVERT_Y = '1' }
-    if ($s.prompts -ne 'auto') { $e.CLANCY_PROMPTS = $s.prompts }
+    $e.CLANCY_PROMPTS = $s.prompts
     if ($s.ds_triggers -eq 'on') { $e.CLANCY_DS_TRIGGERS = '1' }
     if ($s.first_person -eq 'on') { $e.CLANCY_FIRST_PERSON = '1' }
 
@@ -420,7 +420,7 @@ function OnOff([bool]$b) { if ($b) { return 'on' } return 'off' }
 
 # --- Game ------------------------------------------------------------------------------------------
 $tGame = New-Tab $T.tab_game
-$gGame = New-Group $tGame $T.grp_game 10 158
+$gGame = New-Group $tGame $T.grp_game 10 188
 [void](Add-Label $gGame $T.game_folder 30)
 $gameBox = Plain (New-Object Windows.Forms.TextBox)
 $gameBox.Location = New-Object Drawing.Point(206, 30); $gameBox.Width = 290; $gameBox.Text = $settings.game_dir
@@ -433,11 +433,12 @@ $gGame.Controls.Add($gameBox)
 })
 $cConsole = Add-Choice $gGame $T.console @('series-x', 'series-s') $settings.console 64 $T.console_note
 $cLanguage = Add-Choice $gGame $T.game_language @('auto', 'en', 'pt-BR', 'es', 'de', 'fr', 'pl', 'tr', 'zh-CN', 'zh-TW') $settings.language 96 $T.game_language_note
-$cSkip = Add-Check $gGame $T.skip_intro $settings.skip_intro 128
+$cPrompts = Add-Choice $gGame $T.prompts @('xbox', 'auto', 'playstation', 'keys') $settings.prompts 128 $T.prompts_note
+$cSkip = Add-Check $gGame $T.skip_intro $settings.skip_intro 156
 
-$gStatus = New-Group $tGame $T.grp_status 178 196
+$gStatus = New-Group $tGame $T.grp_status 206 176
 $statusRows = @{}
-$rowY = 30
+$rowY = 28
 foreach ($key in 'st_layer', 'st_agility', 'st_fsr', 'st_game', 'st_cache') {
     $n = Add-Label $gStatus $T[$key] $rowY
     $dot = Plain (New-Object Windows.Forms.Label)
@@ -446,10 +447,10 @@ foreach ($key in 'st_layer', 'st_agility', 'st_fsr', 'st_game', 'st_cache') {
     $v.Location = New-Object Drawing.Point(262, ($rowY + 3)); $v.Size = New-Object Drawing.Size(240, 20)
     $gStatus.Controls.AddRange(@($dot, $v))
     $statusRows[$key] = @($dot, $v)
-    $rowY += 32
+    $rowY += 29
 }
-$getAgility = Add-Button $gStatus $T.get_it 508 60 90 { Start-Process $agilityUrl }
-$getFsr = Add-Button $gStatus $T.get_it 508 92 90 { Start-Process $fsrUrl }
+$getAgility = Add-Button $gStatus $T.get_it 508 54 90 { Start-Process $agilityUrl }
+$getFsr = Add-Button $gStatus $T.get_it 508 83 90 { Start-Process $fsrUrl }
 
 function Set-Row([string]$key, [bool]$ok, [string]$text) {
     $color = $bad; if ($ok) { $color = $good }
@@ -525,11 +526,10 @@ $cInput = Add-Choice $gIn $T.input @('auto', 'mnk', 'pad') $settings.input 30 $T
 $cDarner = Add-Check $gIn $T.mouse_camera $settings.darner_mouse 66
 $cSens = Add-Choice $gIn $T.sens @('0.5', '0.75', '1.0', '1.25', '1.5', '2.0') $settings.mouse_sens 98
 $cInvert = Add-Check $gIn $T.invert $settings.invert_y 132
-$gPad = New-Group $tControls $T.grp_pad 188 148
-$cPrompts = Add-Choice $gPad $T.prompts @('auto', 'xbox', 'playstation', 'keys') $settings.prompts 30
-$cTrig = Add-Check $gPad $T.triggers $settings.ds_triggers 66
-$cFirst = Add-Check $gPad $T.first_person $settings.first_person 96
-[void](Add-Note $gPad $T.pad_note 120 16)
+$gPad = New-Group $tControls $T.grp_pad 188 120
+$cTrig = Add-Check $gPad $T.triggers $settings.ds_triggers 30
+$cFirst = Add-Check $gPad $T.first_person $settings.first_person 60
+[void](Add-Note $gPad $T.pad_note 90 16)
 
 # --- Advanced -----------------------------------------------------------------------------------------
 $tAdv = New-Tab $T.tab_advanced
