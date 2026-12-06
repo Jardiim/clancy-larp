@@ -50,7 +50,7 @@ card. Where the code came from is in [NOTICE](NOTICE).
 | Part | Minimum | Tested on |
 |---|---|---|
 | Windows | 10 or 11, x64 | Windows 11 |
-| CPU | x86-64 with AVX2 (the release build targets `x86-64-v3`) | Intel Core i5-13600KF |
+| CPU | 64-bit x86 (the release build targets plain x86-64) | Intel Core i5-13600KF |
 | Graphics | Direct3D 12 (feature level 12_0); DXR 1.1 for ray tracing; 8 GB of memory or more | AMD Radeon RX 7800 XT, 16 GB |
 | Memory | 32 GB recommended (the process commits 24-30 GB in a long session; with less, a large page file) | 32 GB |
 | Disk | Room for the game plus ~2 GB of shader cache | NVMe SSD, 512 GB (game and cache on the same drive) |
