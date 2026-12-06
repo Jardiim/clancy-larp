@@ -1,9 +1,11 @@
 //! Native mod DLL/ASI loader and MFG Unlocker loader for `clancy`.
 //!
-//! - `CLANCY_MFG_UNLOCKER=1` or `CLANCY_MFG_UNLOCKER_DLL=<path>`: loads MFG Unlocker (`winmm.dll`)
-//!   before the D3D12 device or Streamline initializes, unlocking DLSS Frame Generation / MFG
-//!   on RTX 30-series GPUs. The unlocker works only through Streamline, so without
-//!   `CLANCY_FG_BACKEND` the Streamline backend is picked when its files are there (`fg_choice`).
+//! - `CLANCY_MFG_UNLOCKER=1` (or `true`/`on`) or `CLANCY_MFG_UNLOCKER_DLL=<path>`: enables the
+//!   built-in native MFG unlocker (`2x`–`6x` on RTX 40 Ada / RTX 50 Blackwell) and also loads
+//!   an external MFG Unlocker DLL (`winmm.dll` or `MFGUnlocker.dll`) before the D3D12 device or
+//!   Streamline initializes when present (for RTX 30/20-series GPUs). When an external unlocker
+//!   is used and `CLANCY_FG_BACKEND` is unset, the Streamline backend is picked automatically when
+//!   its files are present (`fg_choice`).
 //! - Built-in `mods\` loader: loads every `.dll` / `.asi` in `<clancy-root>\mods`, `<exe-dir>\mods`,
 //!   and `%LOCALAPPDATA%\clancy\mods` (deduplicated by filename). Set `CLANCY_NO_MODS=1` to disable.
 //! - A `winmm.dll` proxy beside `clancy.exe`: `winmm.dll` is delay-loaded (`build.rs`), so it is
@@ -36,16 +38,22 @@ fn load_library(_path: &Path) -> Result<(), u32> {
     Err(0)
 }
 
-/// Whether MFG Unlocker is asked for: `CLANCY_MFG_UNLOCKER=1` (the
+/// Whether an external MFG Unlocker DLL was loaded.
+#[allow(dead_code, reason = "upstream keeps it; nothing here reads it yet")]
+pub fn mfg_loaded() -> bool {
+    clancy_hle::mfg::external_loaded()
+}
+
+/// Whether MFG Unlocker is asked for: `CLANCY_MFG_UNLOCKER=1`/`true`/`on` (the
 /// environment's, or the settings menu's start option) or
 /// `CLANCY_MFG_UNLOCKER_DLL`.
 fn mfg_asked() -> bool {
-    std::env::var_os("CLANCY_MFG_UNLOCKER_DLL").is_some_and(|v| !v.is_empty())
-        || std::env::var("CLANCY_MFG_UNLOCKER").is_ok_and(|v| v.trim() == "1")
+    std::env::var_os("CLANCY_MFG_UNLOCKER_DLL").is_some_and(|v| !v.is_empty()) || clancy_hle::mfg::enabled()
 }
 
-/// Where MFG Unlocker's `winmm.dll` is looked for, in order:
-/// `CLANCY_MFG_UNLOCKER_DLL` alone when set, else the `mfg` folders.
+/// Where an external MFG Unlocker DLL (`winmm.dll` or `MFGUnlocker.dll`) is
+/// looked for, in order: `CLANCY_MFG_UNLOCKER_DLL` alone when set, else the
+/// `mfg` folders.
 fn mfg_candidates() -> Vec<PathBuf> {
     if let Some(explicit) = std::env::var_os("CLANCY_MFG_UNLOCKER_DLL")
         .filter(|v| !v.is_empty())
@@ -53,19 +61,21 @@ fn mfg_candidates() -> Vec<PathBuf> {
     {
         return vec![explicit];
     }
-    let mut candidates = Vec::new();
+    let mut dirs = Vec::new();
     if let Ok(exe) = std::env::current_exe()
         && let Some(bin_dir) = exe.parent() {
-            candidates.push(bin_dir.join("mfg").join("winmm.dll"));
+            dirs.push(bin_dir.join("mfg"));
             if let Some(root) = bin_dir.parent() {
-                candidates.push(root.join("mfg").join("winmm.dll"));
+                dirs.push(root.join("mfg"));
             }
         }
     if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
-        candidates.push(local.join("clancy").join("mfg").join("winmm.dll"));
-        candidates.push(local.join("darner").join("mfg").join("winmm.dll"));
+        dirs.push(local.join("clancy").join("mfg"));
+        dirs.push(local.join("darner").join("mfg"));
     }
-    candidates
+    dirs.into_iter()
+        .flat_map(|dir| [dir.join("winmm.dll"), dir.join("MFGUnlocker.dll")])
+        .collect()
 }
 
 /// What MFG Unlocker needs that is not there.
@@ -148,15 +158,25 @@ fn fg_warning(missing: Missing, streamline: Option<&clancy_hle::slfg::MissingFil
     lines.join("\n  ")
 }
 
-/// Loads MFG Unlocker before D3D12 / Streamline initialization when
-/// requested, and picks the frame generation backend it works with
-/// ([`fg_choice`]).
+/// Loads external MFG Unlocker before D3D12 / Streamline initialization when
+/// present (and picks the Streamline backend for it via [`fg_choice`]), or
+/// logs that the built-in native MFG unlocker is active on RTX 40/50.
 pub fn load_mfg() {
     if !mfg_asked() {
         return;
     }
     let searched = mfg_candidates();
     let dll = searched.iter().find(|p| p.is_file()).cloned();
+    let explicit_dll = std::env::var_os("CLANCY_MFG_UNLOCKER_DLL").is_some_and(|v| !v.is_empty());
+    if dll.is_none()
+        && !explicit_dll
+        && matches!(clancy_hle::mfg::arch(), clancy_hle::mfg::Arch::Ada | clancy_hle::mfg::Arch::Blackwell)
+    {
+        tracing::info!(
+            "CLANCY_MFG_UNLOCKER=1: built-in native MFG unlocker active (no external mfg\\winmm.dll needed on RTX 40/50)"
+        );
+        return;
+    }
     let backend_named = std::env::var_os("CLANCY_FG_BACKEND").is_some_and(|v| !v.to_string_lossy().trim().is_empty());
     let streamline = clancy_hle::slfg::find_runtime();
     let choice = fg_choice(true, backend_named, streamline.is_ok(), dll.is_some());
@@ -175,6 +195,7 @@ pub fn load_mfg() {
     let Some(dll) = dll else { return };
     match load_library(&dll) {
         Ok(()) => {
+            clancy_hle::mfg::set_external_loaded(true);
             tracing::info!(path = %dll.display(), "MFG Unlocker loaded (Backspace opens its menu)");
             eprintln!("MFG Unlocker loaded ({}). Backspace opens its menu.", dll.display());
         }

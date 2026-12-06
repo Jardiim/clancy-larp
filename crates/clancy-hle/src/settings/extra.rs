@@ -59,6 +59,12 @@ pub(super) const STARTS: &[Start] = &[
     },
     Start { key: "ds_triggers", store: Store::Menu, values: OFF_ON, first: Some("CLANCY_DS_TRIGGERS") },
     Start { key: "mfg_unlocker", store: Store::Menu, values: OFF_ON, first: Some("CLANCY_MFG_UNLOCKER") },
+    Start {
+        key: "fg_backend",
+        store: Store::Menu,
+        values: &[("ngx", "look.fg_backend.clancy"), ("streamline", "Streamline")],
+        first: Some("CLANCY_FG_BACKEND"),
+    },
     Start { key: "perf_overlay", store: Store::Menu, values: OFF_ON, first: Some("CLANCY_PERF_OVERLAY") },
     Start { key: "advisor", store: Store::Menu, values: ON_OFF, first: Some("CLANCY_NO_ADVISOR") },
     Start {
