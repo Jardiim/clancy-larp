@@ -45,8 +45,9 @@
 //! reservation the title freed is dropped here and its heap goes with the
 //! last resource in it.
 //!
-//! Sharing is for a card that has no room for a host copy each
-//! (`crate::cardmem::share_pool`); with room, nothing here is used.
+//! Sharing is on for every card (`crate::cardmem::share_pool`;
+//! `CLANCY_ALIAS_SHARE=0` gives each member memory of its own, and nothing
+//! here is used).
 //!
 //! Lock order: [`STATE`] is taken under a texture's own lock
 //! (`crate::resource` `hosted`); a buffer's copy asks for its place with no
@@ -405,10 +406,6 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
             return Err(Why::NoHeap);
         };
         crate::hostmem::heap(crate::hostmem::Pool::AliasPool, &heap);
-        // The pool's members are the title's targets.
-        if let Some(device) = host.device10() {
-            crate::residency::raise(device, &heap);
-        }
         crate::host::name(&heap, || format!("the alias pool {:#x}+{:#x}, heap {n}", range.0, range.1 - range.0));
         held += desc.SizeInBytes;
         heaps.push(heap);
