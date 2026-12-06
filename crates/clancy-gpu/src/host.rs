@@ -13731,10 +13731,12 @@ mod meter_tests {
                     std::mem::take(&mut *lines.lock().unwrap())
                 })
             });
-        // Only the card's memory, where a device reports it, comes between.
+        // Of the frame line's own lines (indented), only the card's memory, where a
+        // device reports it, comes between. (On a machine with a card, that query
+        // makes the device first, whose own lines are not indented.)
         let after = |report: &[String]| -> Option<String> {
             let mut after = from_the_frame_line(report)[1..].iter();
-            after.find(|l| !l.starts_with("  card memory, ")).cloned()
+            after.find(|l| l.starts_with("  ") && !l.starts_with("  card memory, ")).cloned()
         };
         let said = "  Reflex: 3 sleeps before a game tick since the last line, 5.0 ms on average, the longest 9.0 ms";
         assert_eq!(after(&reports[0]).as_deref(), Some(said), "{reports:#?}");
