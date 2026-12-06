@@ -73,8 +73,18 @@ at the render size as anti-aliasing alone, 60 fps cap.
   console's count. Not the translator's clean-up passes (CLANCY_SHADER_OPT
   without 64 or 16: same or worse), and not lane divergence: every lane-mask
   branch taken by the whole wave (an experiment, not kept) made it worse
-  (5cf00dc39042edaf 25 KB of scratch). Next: an RGP capture to see where
-  those programs' time goes before changing the lowering.
+  (5cf00dc39042edaf 25 KB of scratch).
+- RGP capture (instruction tracing, 06/12): the heaviest event of the frame
+  is 39f0e9aeb156a61c (Dispatch(3600,1,1), 2.77 ms): 256 VGPRs, 104 SGPRs,
+  spilling, 5 of 16 waves a SIMD, VALU busy 3.9 %, 409 us a wave on
+  average. It starts by storing SGPRs into VGPR lanes (v_writelane) and
+  then waits 500-950 clocks on each of 9,831 scratch loads, one after the
+  other. Its DXIL is one loop over 89 % of the program (nested loops over
+  80, 42, 37 %) with at most 9 phis a loop header, few repeated loads, and
+  208 VGPRs live from the first instruction (RGA --livereg): the host
+  compiler most likely hoists loop-invariant work out of those loops and
+  keeps it live across them. Next: keep such values inside the loops
+  (exact), measured with RGA on this program first.
 
 ## Next
 
