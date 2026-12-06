@@ -484,6 +484,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR（Gamma 2.4）",
         "look.start.output.about": "SDR（Gamma 2.4）或 HDR10（Rec.2100 PQ；需開啟 Windows HDR）。下次啟動時生效。",
-        "look.start.output.label": "輸出"
+        "look.start.output.label": "輸出",
+        "setting.antilag2.about": "驅動程式盡量延遲每幀遊戲邏輯以降低控制器延遲；幀生成執行時自動關閉。僅限 AMD 顯示卡。",
+        "setting.antilag2.label": "AMD Anti-Lag 2"
     }
 }

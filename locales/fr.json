@@ -485,6 +485,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (gamma 2,4)",
         "look.start.output.about": "SDR (gamma 2,4) ou HDR10 (Rec.2100 PQ ; HDR de Windows activé). S’applique au prochain démarrage.",
-        "look.start.output.label": "Sortie"
+        "look.start.output.label": "Sortie",
+        "setting.antilag2.about": "Démarre la logique de jeu au plus tard pour réduire la latence. Désactivé pendant la génération d'images (AMD).",
+        "setting.antilag2.label": "AMD Anti-Lag 2"
     }
 }

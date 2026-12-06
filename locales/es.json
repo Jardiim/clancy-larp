@@ -483,6 +483,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (gamma 2,4)",
         "look.start.output.about": "SDR (gamma 2,4) o HDR10 (Rec.2100 PQ; requiere el HDR de Windows activado). Se aplica en el próximo inicio.",
-        "look.start.output.label": "Salida"
+        "look.start.output.label": "Salida",
+        "setting.antilag2.label": "AMD Anti-Lag 2",
+        "setting.antilag2.about": "El driver empieza el tick de cada fotograma lo más tarde que la tarjeta permite, así lo que hace el mando se ve antes. Tarjetas AMD. Se apaga solo mientras corre la generación de fotogramas."
     }
 }

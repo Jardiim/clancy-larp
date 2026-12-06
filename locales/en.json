@@ -482,6 +482,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (gamma 2.4)",
         "look.start.output.about": "SDR (gamma 2.4) or HDR10 (Rec.2100 PQ; needs HDR on in Windows). Takes effect at the next start.",
-        "look.start.output.label": "Output"
+        "look.start.output.label": "Output",
+        "setting.antilag2.about": "The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. AMD cards. Off by itself while frame generation runs.",
+        "setting.antilag2.label": "AMD Anti-Lag 2"
     }
 }

@@ -485,6 +485,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (Gamma 2,4)",
         "look.start.output.about": "SDR (Gamma 2,4) oder HDR10 (Rec.2100 PQ; Windows-HDR muss an sein). Gilt beim nächsten Start.",
-        "look.start.output.label": "Ausgabe"
+        "look.start.output.label": "Ausgabe",
+        "setting.antilag2.about": "Startet jeden Frame-Tick so spät wie möglich für geringere Eingabelatenz. Aus, solange die Frame-Erzeugung läuft (AMD).",
+        "setting.antilag2.label": "AMD Anti-Lag 2"
     }
 }

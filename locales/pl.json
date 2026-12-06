@@ -481,6 +481,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (gamma 2,4)",
         "look.start.output.about": "SDR (gamma 2,4) lub HDR10 (Rec.2100 PQ; wymaga włączonego HDR w Windows). Działa od następnego uruchomienia.",
-        "look.start.output.label": "Wyjście"
+        "look.start.output.label": "Wyjście",
+        "setting.antilag2.about": "Opóźnia logikę klatki dla mniejszego opóźnienia wejścia. Wyłączone podczas generowania klatek (AMD).",
+        "setting.antilag2.label": "AMD Anti-Lag 2"
     }
 }

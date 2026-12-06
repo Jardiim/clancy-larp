@@ -482,6 +482,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (gama 2,4)",
         "look.start.output.about": "SDR (gama 2,4) veya HDR10 (Rec.2100 PQ; Windows HDR açık olmalı). Bir sonraki başlatmada geçerli olur.",
-        "look.start.output.label": "Çıkış"
+        "look.start.output.label": "Çıkış",
+        "setting.antilag2.about": "Daha düşük giriş gecikmesi için oyun adımını en geç başlatır. Kare oluşturma çalışırken kendiliğinden kapanır (AMD).",
+        "setting.antilag2.label": "AMD Anti-Lag 2"
     }
 }

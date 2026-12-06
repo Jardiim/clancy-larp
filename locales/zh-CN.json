@@ -485,6 +485,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR（伽马 2.4）",
         "look.start.output.about": "SDR（伽马 2.4）或 HDR10（Rec.2100 PQ；需开启 Windows HDR）。下次启动时生效。",
-        "look.start.output.label": "输出"
+        "look.start.output.label": "输出",
+        "setting.antilag2.about": "驱动尽量延迟每帧游戏逻辑以降低手柄延迟；帧生成运行时自动关闭。仅限 AMD 显卡。",
+        "setting.antilag2.label": "AMD Anti-Lag 2"
     }
 }

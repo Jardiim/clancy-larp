@@ -481,6 +481,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (gama 2,4)",
         "look.start.output.about": "SDR (gama 2,4) ou HDR10 (Rec.2100 PQ; precisa do HDR ligado no Windows). Vale na próxima inicialização.",
-        "look.start.output.label": "Saída"
+        "look.start.output.label": "Saída",
+        "setting.antilag2.label": "AMD Anti-Lag 2",
+        "setting.antilag2.about": "O driver começa o tick de cada frame o mais tarde que a placa aguenta, então o que o controle faz aparece antes. Placas AMD. Desliga sozinho enquanto a geração de frames roda."
     }
 }
