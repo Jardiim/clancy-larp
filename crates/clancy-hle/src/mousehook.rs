@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 
 use clancy_loader::callhook::{self, Regs};
 
-use crate::modules::gameinput::mnk;
+use crate::modules::gameinput::{mnk, mouse};
 
 const PREFERRED: usize = 0x1_4000_0000;
 const LOOK_PULL: usize = 0x00e4_e3d0;
@@ -136,7 +136,9 @@ unsafe extern "C" fn look_returned(_rax: u64, slot: *mut u64) {
     }
     let _ = std::panic::catch_unwind(|| {
         let base = BASE.load(Ordering::Relaxed);
-        let sens = mnk::mouse_sensitivity();
+        // The mouse's own sensitivity ([ and ]), times ads_sensitivity while
+        // aiming a weapon (1 otherwise).
+        let sens = mnk::mouse_sensitivity() * mouse::ads_look_scale();
         let invert_y = mnk::mouse_invert_y();
         // SAFETY: `block` is the live `LookInputBlock` whose callee just
         // filled `+0x00..+0x38`; `base + ENGINE_TIME_MS` lies inside mapped `.data`.
