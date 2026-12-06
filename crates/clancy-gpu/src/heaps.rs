@@ -492,6 +492,16 @@ pub(crate) fn tiles(device: &ID3D12Device, kind: Kind, pool: crate::hostmem::Poo
     Some(Tiles { heap, number, at, len, kind, pool })
 }
 
+/// For the metrics: heaps held and their free bytes, of the card's two kinds
+/// ([`Kind::Card`], [`Kind::CardTiles`]), in that order.
+pub(crate) fn card_kinds() -> [(u64, u64); 2] {
+    let pools = pools();
+    [Kind::Card, Kind::CardTiles].map(|k| {
+        let heaps = pools[k as usize].heaps.iter().flatten();
+        heaps.fold((0, 0), |(n, free), h| (n + 1, free + h.free_bytes))
+    })
+}
+
 /// For the line of `crate::made`: buffers placed and given back since the
 /// start, pieces lost, heaps held, heaps released since the start.
 pub(crate) fn counts() -> [u64; 5] {
