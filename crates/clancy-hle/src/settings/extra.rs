@@ -64,6 +64,12 @@ pub(super) const STARTS: &[Start] = &[
         first: Some("CLANCY_PROMPTS"),
     },
     Start { key: "ds_triggers", store: Store::Menu, values: OFF_ON, first: Some("CLANCY_DS_TRIGGERS") },
+    Start {
+        key: "output",
+        store: Store::Menu,
+        values: &[("0", "look.output.sdr"), ("1", "look.output.hdr10")],
+        first: Some("CLANCY_HDR"),
+    },
     Start { key: "mfg_unlocker", store: Store::Menu, values: OFF_ON, first: Some("CLANCY_MFG_UNLOCKER") },
     Start {
         key: "fg_backend",

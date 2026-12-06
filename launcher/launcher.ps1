@@ -45,7 +45,7 @@ $texts = @{
         resolution = 'Render resolution'; resolution_note = 'default: the title''s own'
         screen = 'Picture at the size of the screen (sharper below 4K)'
         rate = 'Frame rate cap'; rate_note = 'the console''s own steps'
-        hdr = 'HDR10 output (needs HDR on in Windows)'; exposure = 'Exposure (EV)'
+        hdr = 'HDR10 output, Rec.2100 PQ (needs HDR on in Windows; off: SDR, gamma 2.4)'; exposure = 'Exposure (EV)'
         live_note = 'These are written into the game''s settings: F10 in the game still changes them; F9 shows the performance panel.'
         upscaler = 'Anti-aliasing / upscaler'; upscaler_note = 'native: FSR as anti-aliasing'
         fsr_version = 'FSR version'; fsr_version_note = 'newest: FSR 4 where the card has it'
@@ -97,7 +97,7 @@ $texts = @{
         resolution = 'Resolução de render'; resolution_note = 'padrão: a do próprio jogo'
         screen = 'Imagem no tamanho da tela (mais nítida abaixo de 4K)'
         rate = 'Limite de FPS'; rate_note = 'os passos do próprio console'
-        hdr = 'Saída HDR10 (precisa do HDR ligado no Windows)'; exposure = 'Exposição (EV)'
+        hdr = 'Saída HDR10, Rec.2100 PQ (precisa do HDR ligado no Windows; desligado: SDR, gama 2,4)'; exposure = 'Exposição (EV)'
         live_note = 'Estes vão para os ajustes do jogo: no jogo, o F10 ainda os muda; o F9 mostra o painel de desempenho.'
         upscaler = 'Antialiasing / upscaler'; upscaler_note = 'nativo: FSR só como antialiasing'
         fsr_version = 'Versão do FSR'; fsr_version_note = 'mais nova: FSR 4 onde a placa tem'
@@ -236,6 +236,7 @@ function Get-MenuChoices($s, $layer) {
     $menu = [ordered]@{}
     if ($s.language -eq 'auto') { $file.language = 'default' } else { $file.language = $s.language }
     $file.resolution = $s.resolution
+    $file.frame_rate = $s.frame_rate
     $modes = @{ 'fsr native' = 'native'; 'fsr quality' = 'quality'; 'fsr balanced' = 'balanced'; 'fsr performance' = 'performance' }
     if ($modes.ContainsKey($s.upscaler) -and (Test-Fsr $layer)) {
         $file.upscaler = 'fsr'
@@ -261,6 +262,7 @@ function Get-MenuChoices($s, $layer) {
     $file.first_person = $s.first_person
 
     if ($s.window_mode -ne 'fullscreen') { $menu.display_mode = $s.window_mode }
+    if ($s.hdr -eq 'on') { $menu.output = '1' } else { $menu.output = '0' }
     $menu.prompts = $s.prompts
     $menu.controls = $s.input
     if ($s.ds_triggers -eq 'on') { $menu.ds_triggers = '1' } else { $menu.ds_triggers = '0' }
@@ -291,10 +293,6 @@ function Get-Environment($s, $layer, [bool]$filesWritten) {
     if ($s.skip_intro -eq 'on') { $e.CLANCY_SKIP_INTRO = '1' }
     if ($s.window_mode -eq 'fullscreen') { $e.CLANCY_DISPLAY_MODE = 'fullscreen' }
     if ($s.screen_size -eq 'on') { $e.CLANCY_DISPLAY_SIZE = 'host' }
-    # The frame-rate cap stays a variable: without it the title's own
-    # settings can put the cap back to 30 at the start.
-    $e.CLANCY_FRAME_RATE = $s.frame_rate
-    if ($s.hdr -eq 'on') { $e.CLANCY_HDR = '1' }
     if (Test-Fsr $layer) {
         $e.CLANCY_FSR_PATH = Join-Path $layer.Bin 'fsr'
         if ($s.fsr_version -eq '3.1') { $e.CLANCY_FSR_VERSION = '3' }
@@ -302,7 +300,7 @@ function Get-Environment($s, $layer, [bool]$filesWritten) {
     if (-not $filesWritten) {
         # No title id (no MicrosoftGame.config): the menu's choices as variables.
         $c = Get-MenuChoices $s $layer
-        $names = @{ language = 'CLANCY_LANGUAGE'; resolution = 'CLANCY_RESOLUTION'; upscaler = 'CLANCY_UPSCALER'
+        $names = @{ language = 'CLANCY_LANGUAGE'; resolution = 'CLANCY_RESOLUTION'; upscaler = 'CLANCY_UPSCALER'; frame_rate = 'CLANCY_FRAME_RATE'; output = 'CLANCY_HDR'
             upscaler_sharpening = 'CLANCY_SHARPENING'; exposure = 'CLANCY_EXPOSURE'; frame_generation = 'CLANCY_FRAME_GENERATION'
             frame_generator = 'CLANCY_FRAME_GENERATOR'; texture_detail = 'CLANCY_TEXTURE_DETAIL'; first_person = 'CLANCY_FIRST_PERSON'
             display_mode = 'CLANCY_DISPLAY_MODE'; prompts = 'CLANCY_PROMPTS'; controls = 'CLANCY_CONTROLS'

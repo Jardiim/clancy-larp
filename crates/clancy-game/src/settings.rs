@@ -526,17 +526,16 @@ pub const SETTINGS: &[Setting] = &[
         key: "gamma",
         page: Page::Picture,
         label: "Gamma",
-        about: "The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6).",
+        about: "The picture's gamma: 2.40 by default, the standard for SDR (the title's step 15; each step 0.0533).",
         // graphics.gamma: frame_render_settings_init_q at the renderer's
         // start, and frame_settings_listener_gamma_q, a listener of the
         // settings manager's, at every apply that changes it.
         target: field(0x490, Kind::U32),
         choices: &[
-            c("0", 0.0), c("1", 1.0), c("2", 2.0), c("3", 3.0), c("4", 4.0), c("5", 5.0), c("6", 6.0), c("7", 7.0),
-            c("8", 8.0), c("9", 9.0), c("10", 10.0), c("11", 11.0), c("12", 12.0), c("13", 13.0), c("14", 14.0),
-            c("15", 15.0), c("16", 16.0), c("17", 17.0), c("18", 18.0), c("19", 19.0), c("20", 20.0), c("21", 21.0),
-            c("22", 22.0), c("23", 23.0), c("24", 24.0), c("25", 25.0), c("26", 26.0), c("27", 27.0), c("28", 28.0),
-            c("29", 29.0), c("30", 30.0),
+            c("1.60", 0.0), c("1.65", 1.0), c("1.71", 2.0), c("1.76", 3.0), c("1.81", 4.0), c("1.87", 5.0), c("1.92", 6.0), c("1.97", 7.0),
+            c("2.03", 8.0), c("2.08", 9.0), c("2.13", 10.0), c("2.19", 11.0), c("2.24", 12.0), c("2.29", 13.0), c("2.35", 14.0), c("2.40", 15.0),
+            c("2.45", 16.0), c("2.51", 17.0), c("2.56", 18.0), c("2.61", 19.0), c("2.67", 20.0), c("2.72", 21.0), c("2.77", 22.0), c("2.83", 23.0),
+            c("2.88", 24.0), c("2.93", 25.0), c("2.99", 26.0), c("3.04", 27.0), c("3.09", 28.0), c("3.15", 29.0), c("3.20", 30.0),
         ],
         when: When::Now,
         env: None,
