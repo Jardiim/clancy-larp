@@ -43,7 +43,7 @@ $texts = @{
         st_layer = 'Layer (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), optional'; st_game = 'Game folder'; st_cache = 'Shader cache'
         found = 'found'; not_found = 'not found'; agility_missing = 'missing (required)'; fsr_missing = 'not there: the game''s own AA'
         game_ok = 'game_scarlett_master.exe found'; game_wrong = 'no game_scarlett_master.exe'; game_none = 'not chosen'
-        cache_mb = '{0} MB (later starts are quick)'; cache_empty = 'empty (the first start compiles)'; get_it = 'Get it'; get_it_tip = 'Opens the download page in the browser'
+        cache_mb = '{0} MB (later starts are quick)'; cache_empty = 'empty (the first start compiles)'; get_it = 'Get it'; get_it_tip = 'Downloads it from the official source (Microsoft, AMD) and checks its signature'
         window = 'Window mode'; window_note = 'Alt+Enter switches while playing'
         resolution = 'Render resolution'; resolution_note = 'Default: the game''s own'
         screen = 'Picture at the size of the screen'; screen_note = 'Sharper below 4K'
@@ -114,7 +114,7 @@ $texts = @{
         st_layer = 'Camada (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), opcional'; st_game = 'Pasta do jogo'; st_cache = 'Cache de shaders'
         found = 'encontrado'; not_found = 'não encontrado'; agility_missing = 'faltando (obrigatório)'; fsr_missing = 'ausente: AA do próprio jogo'
         game_ok = 'game_scarlett_master.exe encontrado'; game_wrong = 'sem game_scarlett_master.exe'; game_none = 'não escolhida'
-        cache_mb = '{0} MB (as próximas aberturas são rápidas)'; cache_empty = 'vazio (a primeira abertura compila)'; get_it = 'Baixar'; get_it_tip = 'Abre a página de download no navegador'
+        cache_mb = '{0} MB (as próximas aberturas são rápidas)'; cache_empty = 'vazio (a primeira abertura compila)'; get_it = 'Baixar'; get_it_tip = 'Baixa da fonte oficial (Microsoft, AMD) e confere a assinatura'
         window = 'Modo de janela'; window_note = 'Alt+Enter alterna durante o jogo'
         resolution = 'Resolução de render'; resolution_note = 'Padrão: a do próprio jogo'
         screen = 'Imagem no tamanho da tela'; screen_note = 'Mais nítida abaixo de 4K'
@@ -1148,17 +1148,29 @@ foreach ($key in 'st_layer', 'st_agility', 'st_fsr', 'st_game', 'st_cache') {
     $row = @{ Dot = $dot; Name = $n; Value = $v; Btn = $null; ShowBtn = $false }
     $statusRows[$key] = $row; $statusList += $row
 }
-function New-GetIt([string]$url) {
+function New-GetIt([string]$url, [string]$only) {
     $b = New-OwnerButton 'secondary' $T.get_it
     $b.Size = New-Object Drawing.Size(((Measure-Width $T.get_it $FT.Body) + (Px 30)), (Px 26))
     $b.Tag.Url = $url
-    $b.Add_Click({ Start-Process $this.Tag.Url })
+    $b.Tag.Only = $only
+    # install-deps.ps1 beside this script: from the official source, its SHA-256 and signature
+    # checked, into the layer's bin; its console shows the progress. The page, where it is missing.
+    $b.Add_Click({
+        $script = Join-Path $root 'install-deps.ps1'
+        if (-not (Test-Path -LiteralPath $script) -or -not $layer) { Start-Process $this.Tag.Url; return }
+        $form.Cursor = [Windows.Forms.Cursors]::WaitCursor
+        try {
+            $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $script), '-Only', $this.Tag.Only, '-Bin', ('"{0}"' -f $layer.Bin))
+            Start-Process powershell.exe -ArgumentList $arguments -Wait
+        } finally { $form.Cursor = [Windows.Forms.Cursors]::Default }
+        Update-Status
+    })
     $tip.SetToolTip($b, ('{0}{1}{2}' -f $T.get_it_tip, [Environment]::NewLine, $url))
     $statusCard.Controls.Add($b)
     return $b
 }
-$getAgility = New-GetIt $agilityUrl; $statusRows.st_agility.Btn = $getAgility; $getAgility.AccessibleName = '{0}: {1}' -f $T.get_it, $T.st_agility
-$getFsr = New-GetIt $fsrUrl; $statusRows.st_fsr.Btn = $getFsr; $getFsr.AccessibleName = '{0}: {1}' -f $T.get_it, $T.st_fsr
+$getAgility = New-GetIt $agilityUrl 'agility'; $statusRows.st_agility.Btn = $getAgility; $getAgility.AccessibleName = '{0}: {1}' -f $T.get_it, $T.st_agility
+$getFsr = New-GetIt $fsrUrl 'fsr'; $statusRows.st_fsr.Btn = $getFsr; $getFsr.AccessibleName = '{0}: {1}' -f $T.get_it, $T.st_fsr
 $pgGame.Items.Add(@{ K = 'status'; Panel = $statusCard; Rows = $statusList; Hidden = $false })
 
 function Set-Row([string]$key, [string]$state, [string]$text, [string]$detail = '') {
