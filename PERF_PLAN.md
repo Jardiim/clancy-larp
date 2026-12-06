@@ -83,8 +83,15 @@ at the render size as anti-aliasing alone, 60 fps cap.
   80, 42, 37 %) with at most 9 phis a loop header, few repeated loads, and
   208 VGPRs live from the first instruction (RGA --livereg): the host
   compiler most likely hoists loop-invariant work out of those loops and
-  keeps it live across them. Next: keep such values inside the loops
-  (exact), measured with RGA on this program first.
+  keeps it live across them.
+  Its machine code then showed the rest: 46 % of its 132,294 instructions
+  are register moves (v_mov, v_dual_mov, v_swap, s_mov; 2-10 % in the other
+  heavy programs), with ~5,000 execz branches and 814 SGPR spill slots in
+  27 VGPRs. The console's "skip if no lane" branches (scalar code, EXEC
+  masks) become real divergent ifs, and each join copies the live values.
+  Paused (06/12): the fix is how the lowering represents those branches,
+  days of work with a picture risk; 39f0e9aeb156a61c is 2.8 ms, the other
+  bloated programs ~5 ms more.
 
 ## Next
 
