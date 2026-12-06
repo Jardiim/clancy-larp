@@ -66,3 +66,27 @@ at the render size as anti-aliasing alone, 60 fps cap.
   forms), the gaps between lists (~1.8 ms a frame).
 - Long frames in motion (streaming, pipelines made at first draw).
 - RAM: ~24-30 GB committed in play on a 32 GB PC.
+- `CLANCY_KEEP_DRAWN_PIPELINES` (upstream 0ef11a7, opt-in here): one
+  short session with it (5.8 min) against one without (15.5 min): P99
+  62.4 -> 54.7 ms, longest frame 935 -> 440 ms, frames over 100 ms 1.5 ->
+  1.2 a minute, working set 13.1 -> 12.2 GB. A longer session without
+  changing settings decides the default (a session with nine upscaler mode
+  changes did not count: each one remakes the renderer's targets).
+
+## Later (06/12, the user: after the main goals)
+
+Upstream pull requests still open (not merged) that DelusionFix
+(github.com/DelusionalWizard/DelusionFix, GPL-3.0, a copy of the source
+with them merged) carries. To port from the pull requests themselves, one
+at a time, each behind a switch and measured:
+
+1. gamingwithhomie/larp#615: tile-unmap queue stalls, the hitch when the
+   upscaler's mode changes (contexts kept across a reset), streaming.
+2. #687: concurrent misses of the same shader in the cache made once.
+3. #709: the title's range allocator slot-ensure race (long-session
+   freeze).
+4. #771: buffer-only copy barriers instead of a full drain (opt-in).
+5. DelusionFix's low-memory mode for cards under 10 GiB (tighter caps,
+   earlier release; no quality cut), tried by simulating 8 GB here.
+6. Maybe: #763 (audio crackle in long sessions), #716 (indirect dispatch
+   split above 1440p). Closed unmerged, see why first: #497, #669, #713.
