@@ -50,6 +50,8 @@
     "look.preset.performance.restore": "Restaurar valores anteriores",
     "look.preset.performance.restored": "Se restauraron los ajustes gráficos anteriores.",
     "look.prompts.keys": "Teclado",
+    "look.controls.mnk": "Teclado y ratón",
+    "look.controls.pad": "Mando",
     "look.reset.no": "No",
     "look.reset.text": "Se restablecerán los valores por defecto para los ajustes de esta pestaña.",
     "look.reset.title": "¿Restablecer los ajustes por defecto?",

@@ -50,6 +50,8 @@
     "look.preset.performance.restore": "Öncekileri geri yükle",
     "look.preset.performance.restored": "Önceki grafik ayarları geri yüklendi.",
     "look.prompts.keys": "Klavye",
+    "look.controls.mnk": "Klavye ve Fare",
+    "look.controls.pad": "Oyun Kolu",
     "look.reset.no": "Hayır",
     "look.reset.text": "Bu sekmedeki ayarlar varsayılan değerlerine döner.",
     "look.reset.title": "Ayarlar varsayılana döndürülsün mü?",

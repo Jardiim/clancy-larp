@@ -50,6 +50,8 @@
     "look.preset.performance.restore": "Restaurer les valeurs précédentes",
     "look.preset.performance.restored": "Les réglages graphiques précédents ont été restaurés.",
     "look.prompts.keys": "Clavier",
+    "look.controls.mnk": "Clavier et souris",
+    "look.controls.pad": "Manette",
     "look.reset.no": "Non",
     "look.reset.text": "Les paramètres de cet onglet reprendront leurs valeurs par défaut.",
     "look.reset.title": "Rétablir les paramètres par défaut ?",

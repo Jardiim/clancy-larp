@@ -50,6 +50,8 @@
     "look.preset.performance.restore": "Restore previous",
     "look.preset.performance.restored": "Previous graphics settings restored.",
     "look.prompts.keys": "Keyboard",
+    "look.controls.mnk": "Keyboard & Mouse",
+    "look.controls.pad": "Gamepad",
     "look.reset.no": "No",
     "look.reset.text": "The settings in this tab will be set back to their defaults.",
     "look.reset.title": "Reset settings to default?",

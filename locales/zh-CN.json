@@ -50,6 +50,8 @@
     "look.preset.performance.restore": "恢复之前的设置",
     "look.preset.performance.restored": "已恢复之前的图形设置。",
     "look.prompts.keys": "键盘",
+    "look.controls.mnk": "键盘和鼠标",
+    "look.controls.pad": "手柄",
     "look.reset.no": "否",
     "look.reset.text": "此标签页中的设置将恢复为默认值。",
     "look.reset.title": "将设置恢复为默认值？",

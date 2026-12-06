@@ -50,6 +50,8 @@
     "look.preset.performance.restore": "還原先前設定",
     "look.preset.performance.restored": "已還原先前的圖形設定。",
     "look.prompts.keys": "鍵盤",
+    "look.controls.mnk": "鍵盤與滑鼠",
+    "look.controls.pad": "手把",
     "look.reset.no": "否",
     "look.reset.text": "此分頁中的設定將恢復為預設值。",
     "look.reset.title": "將設定恢復為預設值？",

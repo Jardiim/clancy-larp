@@ -50,6 +50,8 @@
     "look.preset.performance.restore": "Przywróć poprzednie",
     "look.preset.performance.restored": "Przywrócono poprzednie ustawienia grafiki.",
     "look.prompts.keys": "Klawiatura",
+    "look.controls.mnk": "Klawiatura i mysz",
+    "look.controls.pad": "Pad",
     "look.reset.no": "Nie",
     "look.reset.text": "Ustawienia tej karty wrócą do wartości domyślnych.",
     "look.reset.title": "Przywrócić domyślne ustawienia?",

@@ -50,6 +50,8 @@
     "look.preset.performance.restore": "Vorherige Werte wiederherstellen",
     "look.preset.performance.restored": "Vorherige Grafikeinstellungen wiederhergestellt.",
     "look.prompts.keys": "Tastatur",
+    "look.controls.mnk": "Tastatur & Maus",
+    "look.controls.pad": "Controller",
     "look.reset.no": "Nein",
     "look.reset.text": "Die Einstellungen dieses Reiters werden auf ihre Standardwerte zurückgesetzt.",
     "look.reset.title": "Einstellungen auf Standard zurücksetzen?",
