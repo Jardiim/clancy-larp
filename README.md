@@ -1,48 +1,272 @@
 # Clancy
 
-A compatibility layer that runs an Xbox Series title natively on Windows from
-files the user supplies. Where the code came from is in [NOTICE](NOTICE).
+**A compatibility layer that runs an Xbox Series title natively on Windows,
+from files you supply.** The title's own x86-64 code runs directly on your CPU;
+its system calls are answered by the layer, and its Direct3D 12.X command
+streams and shaders are translated to ordinary Direct3D 12 on your graphics
+card. Where the code came from is in [NOTICE](NOTICE).
 
-**This repository contains no game files, code or assets.** You need your own
-copy of the game. It is not affiliated with or endorsed by the game's developer
-or publisher.
+> **This repository contains no game files, code or assets.** You need your
+> own copy of the game. The project is not affiliated with or endorsed by the
+> game's developer or publisher.
 
-## Building
+<p align="center">
+  <img src="docs/images/launcher-en-1.png" width="49%" alt="The launcher: game folder and status">
+  <img src="docs/images/launcher-en-3.png" width="49%" alt="The launcher: quality options">
+</p>
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [The launcher](#the-launcher)
+- [In the game](#in-the-game)
+- [Picture quality](#picture-quality)
+- [Memory](#memory)
+- [Measuring performance](#measuring-performance)
+- [How it works](#how-it-works)
+- [Building from source](#building-from-source)
+- [Running without the launcher](#running-without-the-launcher)
+- [Troubleshooting](#troubleshooting)
+- [Documentation](#documentation)
+
+## What it does
+
+| | |
+|---|---|
+| **Native code** | The title's executable is mapped and run in-process; there is no CPU emulation. |
+| **Graphics** | Xbox D3D12.X command streams and GFX10 shaders become host D3D12 and DXIL, with a persistent shader and pipeline cache. Hardware ray tracing included. |
+| **Any modern GPU** | Uses the capabilities the card reports at run time (wave size, tiers, heaps), not a vendor list. |
+| **Upscaling** | FSR 3.1 / FSR 4 (as anti-aliasing at native resolution, or upscaling), DLSS where available, and frame generation. |
+| **Picture at your screen's size** | The picture is made at the monitor's resolution instead of the console's 4K, so 1440p and 1080p screens get a sharp image. |
+| **Input** | Mouse and keyboard with a 1:1 mouse camera, Xbox pads, DualSense / DualShock 4 with adaptive triggers and lightbar. |
+| **HDR10**, borderless / fullscreen / windowed, 30/40/60 fps caps, Series X or Series S console profile. | |
+| **Tools** | An in-game settings menu (F10), a performance panel (F9), per-frame metrics to CSV, log bundles for bug reports. |
+
+## Requirements
+
+| | Minimum | Tested on |
+|---|---|---|
+| Windows | 10 or 11, x64 | Windows 11 |
+| CPU | x86-64 with AVX2 (the release build targets `x86-64-v3`) | Intel Core i5-13600KF |
+| Graphics | Direct3D 12 (feature level 12_0); DXR 1.1 for ray tracing; 8 GB of memory or more | AMD Radeon RX 7800 XT, 16 GB |
+| Memory | 32 GB recommended (the process commits 24-30 GB in a long session; with less, a large page file) | 32 GB |
+| Disk | Room for the game plus ~2 GB of shader cache | |
+| Game | Your own copy of the Xbox Series title (the folder with `game_scarlett_master.exe`) | |
+
+Two sets of third-party DLLs are not in this repository and are fetched by
+you:
+
+| Folder | What | Where from |
+|---|---|---|
+| `bin\D3D12\` | `D3D12Core.dll`, `d3d12SDKLayers.dll` (Agility SDK 1.620.2), **required** | [`Microsoft.Direct3D.D3D12` on nuget.org](https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.620.2), `build/native/bin/x64` |
+| `bin\fsr\` | AMD FidelityFX DLLs (`amd_fidelityfx_loader_dx12.dll` and the others), optional | [FidelityFX SDK, `signedbin`](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/main/Kits/FidelityFX/signedbin) |
+
+Without the FSR DLLs the game's own anti-aliasing is used.
+
+## Quick start
+
+1. Build (see [below](#building-from-source)) and make a folder ready to play:
+   ```powershell
+   .\tools\package.ps1 -Out D:\Clancy
+   ```
+2. Put the Agility SDK DLLs in `D:\Clancy\bin\D3D12\` and, if you want FSR,
+   the FidelityFX DLLs in `D:\Clancy\bin\fsr\` (each folder has a
+   `WHAT-GOES-HERE.txt`).
+3. Double-click `D:\Clancy\Clancy.cmd`, choose your game folder, press
+   **PLAY**.
+
+The **first start compiles every shader** of the game, which takes 10 minutes
+or more; a counter at the top of the window shows the progress and input is
+held until it reaches 100%. Later starts read the cache and take seconds.
+
+## The launcher
+
+`Clancy.cmd` opens a window, in English or Portuguese (the picker is at the
+top right), with six tabs. Its choices are kept in `launcher.ini` beside it.
+
+| Tab | What is in it |
+|---|---|
+| **Game** | The game folder, Series X or S, the language of the layer's menus, skipping the intro. A status panel checks the layer, the Agility SDK, FSR, the game folder and the shader cache, with a link to whatever is missing. |
+| **Display** | Borderless / fullscreen / windowed, the render resolution, the picture at the size of the screen, the frame-rate cap, HDR10, exposure. |
+| **Quality** | FSR native (anti-aliasing only), quality, balanced or performance, or the game's own TAA; FSR version; sharpening; frame generation (FSR 2x, MVFG 2x-4x); texture detail; streaming budget. |
+| **Controls** | Input (auto / mouse and keyboard / pad), the 1:1 mouse camera, sensitivity, inverted Y, button prompts (Xbox / PlayStation / keys), DualSense triggers, first-person view. |
+| **Advanced** | The performance panel from the start, a metrics CSV per run, building every pipeline at the start, the pipeline wait, extra `CLANCY_*` variables. |
+| **Tools** | The logs, saves and settings folders, a zip of the logs for a bug report, clearing the shader cache (asked first), the project page. |
+
+<details>
+<summary>The other tabs</summary>
+
+<p align="center">
+  <img src="docs/images/launcher-en-2.png" width="49%" alt="Display">
+  <img src="docs/images/launcher-en-4.png" width="49%" alt="Controls">
+  <img src="docs/images/launcher-en-5.png" width="49%" alt="Advanced">
+  <img src="docs/images/launcher-en-6.png" width="49%" alt="Tools">
+</p>
+<p align="center">
+  <img src="docs/images/launcher-pt-1.png" width="49%" alt="Em português">
+  <img src="docs/images/launcher-pt-3.png" width="49%" alt="Em português: qualidade">
+</p>
+</details>
+
+Run from a clone of this repository, the launcher uses
+`target\release\clancy.exe` and keeps saves, cache and logs in `target\play`.
+`launcher.ps1 -DryRun` prints the variables and the command it would start.
+
+## In the game
+
+| Key | What it does |
+|---|---|
+| `F10` | The layer's settings menu: frame-rate cap, upscaler, frame generation, HDR, HUD, controls and more, most of them live |
+| `F9` | Performance panel (frame time, memory) |
+| `F6` | Let the mouse go / take it back (mouse camera) |
+| `[` `]` | Mouse sensitivity down / up |
+| `F7` | First-person view on / off |
+| `Alt+Enter` | Borderless window / windowed |
+
+The full keyboard and mouse layout, the vehicle options, `controls.ini` and
+the PlayStation pad options are in
+[docs/controls-and-input.md](docs/controls-and-input.md).
+
+## Picture quality
+
+The rule of the project is **no loss of picture quality**: the reference is
+the game as it looks on the console. Nothing lowers render-target resolution
+or precision, skips high-resolution mips, or drops lighting, shadow,
+reflection or post-processing passes.
+
+- **At the size of the screen.** The console makes its picture at 3840x2160.
+  With *Picture at the size of the screen* on, the back buffer is your
+  monitor's size, so a 1440p screen does not get a 4K image scaled down by the
+  window system.
+- **FSR native.** With the FidelityFX DLLs, FSR runs at the output
+  resolution as the anti-aliasing (no upscaling): sharper than the title's
+  TAA in motion, at some cost in frame time. FSR 4 is used where the card
+  supports it, FSR 3.1 elsewhere.
+- **Upscaling** (FSR quality / balanced / performance) renders below the
+  output size for more frames per second.
+
+## Memory
+
+The layer keeps the title's memory in a few pools on the card. On a 16 GB
+card, idle, it looks like this:
+
+![Card memory by pool](docs/images/vram-pools.svg)
+
+Part of each heap is space reserved but not in use. Putting tiled resources
+in heaps of their own and using 32 MB texture heaps (the defaults) cut that
+by about half a gigabyte on a drive through the city:
+
+![Card memory held free in the heaps](docs/images/heap-free.svg)
+
+Use over a drive stays under the budget Windows gives the process:
+
+![Card memory during a drive](docs/images/drive-memory.svg)
+
+For cards of 8-10 GB, *Texture detail* one or two levels down and a lower
+*Streaming budget* (Quality tab) take memory off. The charts are made from
+the layer's own metrics (`CLANCY_METRICS`, below).
+
+## Measuring performance
+
+`CLANCY_METRICS=<file.csv>` (the *Record frame times and memory* box on the
+Advanced tab) writes one line per frame:
+
+| Columns | |
+|---|---|
+| `frame_ms`, `draws` | frame time and draw count |
+| `ram_commit_mb`, `ram_working_set_mb` | process memory |
+| `vram_used_mb`, `vram_budget_mb`, `shared_used_mb` | card memory and the budget the system gives |
+| `card_*_mb` | the layer's pools: textures, copies, streamed, geometry, ray tracing, bindings, free space held in the heaps |
+
+It is in every build, release included. Other switches for
+measuring: `CLANCY_PERF_OVERLAY=1` (the F9 panel from the start),
+`CLANCY_CARD_TIMES=1` (graphics-queue time per program),
+`CLANCY_FRAME_RATE` (the cap). See
+[docs/environment-variables.md](docs/environment-variables.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+    exe["Game executable<br/>(x86-64, your copy)"] --> loader["clancy-loader<br/>maps and runs the image natively"]
+    loader --> hle["clancy-hle<br/>the Xbox system API:<br/>files, memory, input, audio, display"]
+    loader --> gpu["clancy-gpu<br/>D3D12.X command streams<br/>to host D3D12"]
+    gpu --> shader["clancy-shader<br/>DXBC/DXIL + GFX10<br/>to host DXIL"]
+    shader --> cache[("Shader and<br/>pipeline cache")]
+    gpu --> d3d["Direct3D 12<br/>(Agility SDK)"]
+    d3d --> fsr["FSR / DLSS<br/>frame generation"]
+    fsr --> screen["Your screen"]
+    hle --> win["Windows"]
+```
+
+| Crate | Role |
+|---|---|
+| `apps/clancy` | Command-line front end: `run`, `inspect`, `census`, shader tools, `zip-logs` |
+| `clancy-loader` | Runs the title's original x86-64 image natively inside the process |
+| `clancy-hle` | The Xbox system API surface the title imports |
+| `clancy-gpu` | D3D12.X command streams and GPU memory, translated onto host D3D12 |
+| `clancy-shader` | Xbox shader containers (DXBC/DXIL + precompiled GFX10) to host shaders |
+| `clancy-pipeline` | Offline conversion of game data into host formats, with a content-addressed cache |
+| `clancy-formats` | Texture layouts, compressed textures, audio codecs |
+| `clancy-game` | What is specific to the title: containers, build identities, patches |
+| `clancy-pe` | Read-only analysis of PE32+ images and import libraries |
+| `clancy-core` | Paths, logging, the guard that keeps game data out of the source tree |
+| `clancy-tracy` | Tracy profiler zones (only with the `tracy` feature) |
+
+## Building from source
 
 Windows 10/11 x64, the Rust toolchain named in `rust-toolchain.toml`, Visual
 Studio 2022 C++ build tools and a Windows SDK (its `dxc.exe` compiles the
 replacement shaders).
 
 ```powershell
-cargo build --release -p clancy
+cargo build --locked --release -p clancy
 ```
 
-Beside `target\release\clancy.exe` the program needs `D3D12\` with
-`D3D12Core.dll` and `d3d12SDKLayers.dll` of the Agility SDK 1.620.2 (package
-`Microsoft.Direct3D.D3D12` on nuget.org, `build/native/bin/x64`). The
-replacement shaders are compiled by the build into `target\shader-replace`;
-`CLANCY_SHADER_REPLACE` names that folder when the program runs elsewhere.
+Beside `target\release\clancy.exe` the program needs `D3D12\` with the Agility
+SDK DLLs (see [Requirements](#requirements)). The replacement shaders are
+compiled by the build into `target\shader-replace`; `CLANCY_SHADER_REPLACE`
+names that folder when the program runs elsewhere. `tools\package.ps1 -Out
+<folder>` copies the layer, the replacement shaders and the launcher into a
+folder ready to play.
 
-## Playing (the launcher)
-
-`launcher\Clancy.cmd` opens a small window: the folder of your own copy of the
-game, the console (Series X or S), the frame-rate cap, the anti-aliasing (the
-game's own, or FSR at the render size when its DLLs are there) and whether the
-picture is made at the screen's size. Its choices are kept in
-`launcher\launcher.ini`. Run from this repository it uses
-`target\release\clancy.exe`; `tools\package.ps1 -Out <folder>` makes a folder
-ready to play from a release build (the layer, the replacement shaders, the
-launcher, and notes on the two folders of third-party DLLs to fill).
-
-## Running
+Tests and lints:
 
 ```powershell
-$env:CLANCY_DATA_DIR = '<folder for saves and settings>'
-$env:CLANCY_CACHE_DIR = '<folder for the shader cache>'
-clancy.exe run '<game folder>\game_scarlett_master.exe' --execute
+cargo test --workspace
+cargo clippy --workspace --all-targets
 ```
 
-The first start translates every shader; input is held until the pipeline
-counter at the top of the window reaches 100%. Later starts read the cache.
-`F10` opens the settings menu (frame-rate cap 30/40/60 and more). Every switch
-is in [docs/environment-variables.md](docs/environment-variables.md).
+## Running without the launcher
+
+```powershell
+$env:CLANCY_DATA_DIR  = '<folder for saves and settings>'
+$env:CLANCY_CACHE_DIR = '<folder for the shader cache>'
+$env:CLANCY_DISPLAY_SIZE = 'host'          # picture at the screen's size
+clancy.exe run '<game folder>\game_scarlett_master.exe' --execute --console series-x
+```
+
+Useful options: `--console series-s`, `--stream-budget <MB>`. Every switch is
+in [docs/environment-variables.md](docs/environment-variables.md); the batch
+files in [docs/launchers](docs/launchers) are ready-made examples.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| The first start takes long | It is compiling every shader once; watch the counter. Later starts are quick. |
+| "No device" / closes at once | `bin\D3D12\D3D12Core.dll` is missing (the launcher's Game tab shows it). |
+| Soft picture on a 1440p or 1080p screen | Turn on *Picture at the size of the screen*; use FSR native if you have the DLLs. |
+| Hitches the first time a place is seen | New pipelines are being made; they are cached for the next time. *Make every known pipeline at the start* trades a longer start and more memory for fewer hitches. |
+| A PlayStation pad does nothing | Close Steam and DS4Windows, which take the pad. |
+| Out of card memory on an 8-10 GB card | Texture detail one level down and a lower streaming budget. |
+| Something broke | Tools tab > *Make a zip of the logs* (your Windows user name is taken out) and open an issue with it. |
+
+## Documentation
+
+- [docs/environment-variables.md](docs/environment-variables.md): every `CLANCY_*` switch
+- [docs/controls-and-input.md](docs/controls-and-input.md): keyboard, mouse, pads, mods
+- [docs/controls.example.ini](docs/controls.example.ini): a commented `controls.ini`
+- [NOTICE](NOTICE): where the code came from, and the licences
