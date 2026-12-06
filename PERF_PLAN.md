@@ -1,0 +1,67 @@
+# Performance plan (larp/optimization)
+
+The base since 05/12/2026: the larp-amd tree (a02f916), renamed. Goals as
+before: frame time (median, P95, P99, the longest frame), RAM and card
+memory, no loss of picture, every host.
+
+PC: Intel i5-13600KF, 32 GB, Radeon RX 7800 XT 16 GB, screen 2560x1440.
+The picture the user plays (`C:\dev\larp-run\run_base.ps1`): 2560x1440,
+the back buffer at the screen's size (`CLANCY_DISPLAY_SIZE=host`), FSR 4
+at the render size as anti-aliasing alone, 60 fps cap.
+
+## How runs are measured
+
+- `CLANCY_METRICS=<csv>` (every build): a line a present with the frame
+  time, draws, committed memory and working set, the card's memory in use
+  and its budget, the layer's account by pool, the heaps' free space,
+  graphics pipelines kept and used lately. `tools/cmpm.py` sums it up.
+- `CLANCY_AB=<s>,<switch>`: switches that change while the title runs,
+  compared in the same scene.
+- `CLANCY_INPUT_SCRIPT` with `h<seconds>` steps (from the end of the
+  pipeline hold): the start screen pressed the same way every run.
+- `CLANCY_CARD_TIMES=1`: the card's time by program and the title's frame
+  by its threads' waits.
+- Idle runs are not one scene: the start picks the TV, the kitchen or the
+  bathroom, and after some minutes the story moves on by itself (a street,
+  a mission). Compare the same scene only, or the first two minutes, or
+  in-run A/B; per-program card times compare across scenes.
+
+## Done
+
+| Stage | Commit | Result |
+|---|---|---|
+| New base, renamed | 933fb37 | builds, tests pass |
+| Upstream fixes (stability, picture) | ce33aec..d3f6496, 6b12c58..ef292b5 | 13 commits; checked in play |
+| Clippy clean | 32b9bec | 0 warnings both ways |
+| Measuring aids | f521e9c, 1ba0952 | metrics in release builds: a diagnostics build costs ~16 ms a frame (debug logging) |
+| `CLANCY_DISPLAY_SIZE=host` | fb43fd2 | the back buffer at the screen's size: a 1440p picture was stretched to 4K and shrunk back (soft) |
+| Larger view heap by default | fb8ef90 | the title's slots past 606,782 are its views, not the null view; same frame times, +0.4 GB card memory |
+| Layer memory account in the metrics | 41d8fec | |
+| Tiles in heaps of their own, 32 MB texture heaps | 2201598 | free space held in the card's heaps: layer 24% -> 20%, textures 36% -> 24%; ~0.5 GB given back |
+| `CLANCY_PIPELINES_ALL` (off) | 3bfc41d | all ~94,000 graphics pipelines made at the menu: fewer long frames, but +1 GB card memory, +5.6 GB committed, +58 s at the start |
+| copy_runs sorted clusters | c1dfcc5 | same result (fuzz test); no change idle (copies 0 ms a frame there) |
+
+## Findings
+
+- Card memory, idle in the apartment (~11.5 GB): texture objects 3.2-3.6
+  GB, title memory copies 1.3, streamed textures 1.1-1.6, geometry 1.0,
+  ray tracing 0.4-1.1, heaps' free space 0.6-2.5 (fragmentation), and
+  ~2.4-2.6 GB outside the layer's pools. That last part jumps by ~1.8 GB
+  as the world comes and then stays flat; it is not pipelines (some 1,100
+  graphics pipelines are kept, ~25 MB) and not the upscaler: driver and
+  runtime memory, not measured from here.
+- FSR at the render size costs ~1.2-1.5 GB of card memory against the
+  title's TAA (mostly the title's own targets for that path); FSR 4 and
+  3.1 about the same; FSR 4 ~5 ms a frame more than 3.1 (played).
+- Idle at the TV the frame (42 ms) is the card's: the graphics queue is
+  busy 40.4 ms a frame, spread over ~1,400 programs (the heaviest 2.5 ms;
+  none of the top ten has a replacement shader).
+- Waves of 32 on this card: the graphics queue 280 ms a frame (wave64
+  code as pairs of waves); 64 stays.
+
+## Next
+
+- Card time: the heaviest programs (replacement shaders, or translator
+  forms), the gaps between lists (~1.8 ms a frame).
+- Long frames in motion (streaming, pipelines made at first draw).
+- RAM: ~24-30 GB committed in play on a 32 GB PC.
