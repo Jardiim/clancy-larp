@@ -33,7 +33,7 @@ card. Where the code came from is in [NOTICE](NOTICE).
 
 ## What it does
 
-| | |
+| Feature | What it means |
 |---|---|
 | **Native code** | The title's executable is mapped and run in-process; there is no CPU emulation. |
 | **Graphics** | Xbox D3D12.X command streams and GFX10 shaders become host D3D12 and DXIL, with a persistent shader and pipeline cache. Hardware ray tracing included. |
@@ -41,19 +41,19 @@ card. Where the code came from is in [NOTICE](NOTICE).
 | **Upscaling** | FSR 3.1 / FSR 4 (as anti-aliasing at native resolution, or upscaling), DLSS where available, and frame generation. |
 | **Picture at your screen's size** | The picture is made at the monitor's resolution instead of the console's 4K, so 1440p and 1080p screens get a sharp image. |
 | **Input** | Mouse and keyboard with a 1:1 mouse camera, Xbox pads, DualSense / DualShock 4 with adaptive triggers and lightbar. |
-| **HDR10**, borderless / fullscreen / windowed, 30/40/60 fps caps, Series X or Series S console profile. | |
+| **Display** | HDR10 (Rec.2100 PQ) or SDR, borderless or windowed, a 30/40/60 fps cap, the Series X or Series S console profile. |
 | **Tools** | An in-game settings menu (F10), a performance panel (F9), per-frame metrics to CSV, log bundles for bug reports. |
 
 ## Requirements
 
-| | Minimum | Tested on |
+| Part | Minimum | Tested on |
 |---|---|---|
 | Windows | 10 or 11, x64 | Windows 11 |
 | CPU | x86-64 with AVX2 (the release build targets `x86-64-v3`) | Intel Core i5-13600KF |
 | Graphics | Direct3D 12 (feature level 12_0); DXR 1.1 for ray tracing; 8 GB of memory or more | AMD Radeon RX 7800 XT, 16 GB |
 | Memory | 32 GB recommended (the process commits 24-30 GB in a long session; with less, a large page file) | 32 GB |
-| Disk | Room for the game plus ~2 GB of shader cache | |
-| Game | Your own copy of the Xbox Series title (the folder with `game_scarlett_master.exe`) | |
+| Disk | Room for the game plus ~2 GB of shader cache | NVMe SSD |
+| Game | Your own copy of the Xbox Series title (the folder with `game_scarlett_master.exe`) | The title's Xbox Series build |
 
 Two sets of third-party DLLs are not in this repository and are fetched by
 you:
@@ -182,7 +182,7 @@ the layer's own metrics (`CLANCY_METRICS`, below).
 `CLANCY_METRICS=<file.csv>` (the *Record frame times and memory* box on the
 Advanced tab) writes one line per frame:
 
-| Columns | |
+| Columns | What they hold |
 |---|---|
 | `frame_ms`, `draws` | frame time and draw count |
 | `ram_commit_mb`, `ram_working_set_mb` | process memory |
