@@ -41,6 +41,7 @@ at the render size as anti-aliasing alone, 60 fps cap.
 | `CLANCY_PIPELINES_ALL` (off) | 3bfc41d | all ~94,000 graphics pipelines made at the menu: fewer long frames, but +1 GB card memory, +5.6 GB committed, +58 s at the start |
 | copy_runs sorted clusters | c1dfcc5 | same result (fuzz test); no change idle (copies 0 ms a frame there) |
 | Upstream merged up to 7643ba7 | (this merge) | 160 upstream commits since v1.1.0 in one three-way merge (base: v1.1.0 renamed): leaks (placed views, Built, PLACED_RAW, ownerless views), CPU (buffer objects once a submission, AVX2 changed runs, lock-free RangeSet, DirectStorage scratch), hitches (RT barriers, async sweep), card memory (staged views, kept mips cap), stability. Kept ours where both changed: the Darner mouse hook, the menu's borderless option, the AMD detection, CLANCY_DISPLAY_SIZE (before the upstream output mode), CLANCY_VIEW_HEAP modes. Lost: the FSR frame generation version pin. Not played yet. |
+| `CLANCY_KEEP_DRAWN_PIPELINES` on by default | df531fe | upstream 0ef11a7; an 18-min played session against a 15-min one without: frames over 100 ms 1.55 -> 1.17 a minute, P99 62.4 -> 62.0 ms, working set 13.1 -> 12.6 GB |
 
 ## Findings
 
@@ -81,12 +82,6 @@ at the render size as anti-aliasing alone, 60 fps cap.
   forms), the gaps between lists (~1.8 ms a frame).
 - Long frames in motion (streaming, pipelines made at first draw).
 - RAM: ~24-30 GB committed in play on a 32 GB PC.
-- `CLANCY_KEEP_DRAWN_PIPELINES` (upstream 0ef11a7, opt-in here): one
-  short session with it (5.8 min) against one without (15.5 min): P99
-  62.4 -> 54.7 ms, longest frame 935 -> 440 ms, frames over 100 ms 1.5 ->
-  1.2 a minute, working set 13.1 -> 12.2 GB. A longer session without
-  changing settings decides the default (a session with nine upscaler mode
-  changes did not count: each one remakes the renderer's targets).
 
 ## Later (06/12, the user: after the main goals)
 
