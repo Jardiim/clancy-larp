@@ -85,6 +85,10 @@ held until it reaches 100%. Later starts read the cache and take seconds.
 
 `Clancy.cmd` opens a window, in English or Portuguese (the picker is at the
 top right), with six tabs. Its choices are kept in `launcher.ini` beside it.
+Those the in-game F10 menu also has (upscaler and its mode, sharpening, frame
+generation, resolution, exposure, texture detail, window, button icons, input)
+are written into the game's own settings files at each start, so F10 can still
+change them while playing; the rest are passed as `CLANCY_*` variables.
 
 | Tab | What is in it |
 |---|---|

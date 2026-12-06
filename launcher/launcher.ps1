@@ -46,7 +46,7 @@ $texts = @{
         screen = 'Picture at the size of the screen (sharper below 4K)'
         rate = 'Frame rate cap'; rate_note = 'the console''s own steps'
         hdr = 'HDR10 output (needs HDR on in Windows)'; exposure = 'Exposure (EV)'
-        live_note = 'F10 in the game changes many of these live; F9 shows the performance panel.'
+        live_note = 'These are written into the game''s settings: F10 in the game still changes them; F9 shows the performance panel.'
         upscaler = 'Anti-aliasing / upscaler'; upscaler_note = 'native: FSR as anti-aliasing'
         fsr_version = 'FSR version'; fsr_version_note = 'newest: FSR 4 where the card has it'
         sharpening = 'Sharpening'; sharpening_note = 'FSR''s own'
@@ -98,7 +98,7 @@ $texts = @{
         screen = 'Imagem no tamanho da tela (mais nítida abaixo de 4K)'
         rate = 'Limite de FPS'; rate_note = 'os passos do próprio console'
         hdr = 'Saída HDR10 (precisa do HDR ligado no Windows)'; exposure = 'Exposição (EV)'
-        live_note = 'No jogo, o F10 muda vários destes na hora; o F9 mostra o painel de desempenho.'
+        live_note = 'Estes vão para os ajustes do jogo: no jogo, o F10 ainda os muda; o F9 mostra o painel de desempenho.'
         upscaler = 'Antialiasing / upscaler'; upscaler_note = 'nativo: FSR só como antialiasing'
         fsr_version = 'Versão do FSR'; fsr_version_note = 'mais nova: FSR 4 onde a placa tem'
         sharpening = 'Nitidez'; sharpening_note = 'a do próprio FSR'
@@ -218,53 +218,106 @@ function Get-FolderMb([string]$dir) {
     return [math]::Round($sum / 1MB)
 }
 
-# --- the variables a choice sets ---------------------------------------------------------------
-function Get-Environment($s, $layer) {
+# --- what a choice sets -----------------------------------------------------------------------
+# A choice the F10 menu also offers is written into the title's own files
+# (settings.ini and menu_style.ini under data\<title id>), so the menu can
+# still change it while playing; a variable would lock it there. The rest
+# are variables.
+function Get-TitleId([string]$gameDir) {
+    $config = Join-Path $gameDir 'MicrosoftGame.config'
+    if (-not (Test-Path -LiteralPath $config)) { return $null }
+    $m = [regex]::Match((Get-Content -LiteralPath $config -Raw), '<TitleId>\s*([0-9A-Fa-f]{8})\s*</TitleId>')
+    if ($m.Success) { return $m.Groups[1].Value.ToUpperInvariant() }
+    return $null
+}
+
+function Get-MenuChoices($s, $layer) {
+    $file = [ordered]@{}
+    $menu = [ordered]@{}
+    if ($s.language -eq 'auto') { $file.language = 'default' } else { $file.language = $s.language }
+    $file.resolution = $s.resolution
+    $modes = @{ 'fsr native' = 'native'; 'fsr quality' = 'quality'; 'fsr balanced' = 'balanced'; 'fsr performance' = 'performance' }
+    if ($modes.ContainsKey($s.upscaler) -and (Test-Fsr $layer)) {
+        $file.upscaler = 'fsr'
+        $file.upscaler_mode = $modes[$s.upscaler]
+        $file.upscaler_sharpening = $s.sharpening
+        switch ($s.frame_generation) {
+            'fsr 2x' { $file.frame_generator = 'fsr'; $file.frame_generation = '2x' }
+            'mvfg 2x' { $file.frame_generator = 'mvfg'; $file.frame_generation = '2x' }
+            'mvfg 3x' { $file.frame_generator = 'mvfg'; $file.frame_generation = '3x' }
+            'mvfg 4x' { $file.frame_generator = 'mvfg'; $file.frame_generation = '4x' }
+            default { $file.frame_generation = 'off' }
+        }
+    } else {
+        $file.upscaler = 'off'
+        $file.frame_generation = 'off'
+    }
+    # The menu's exposure steps; the slider's value goes to the nearest.
+    $steps = @(-2.0, -1.5, -1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0)
+    $ev = [double]::Parse($s.exposure, [Globalization.CultureInfo]::InvariantCulture)
+    $near = $steps | Sort-Object { [math]::Abs($_ - $ev) } | Select-Object -First 1
+    if ($near -eq 0) { $file.exposure = 'default' } else { $file.exposure = $near.ToString('+0.0#;-0.0#', [Globalization.CultureInfo]::InvariantCulture) }
+    $file.texture_detail = $s.texture_detail
+    $file.first_person = $s.first_person
+
+    if ($s.window_mode -ne 'fullscreen') { $menu.display_mode = $s.window_mode }
+    $menu.prompts = $s.prompts
+    $menu.controls = $s.input
+    if ($s.ds_triggers -eq 'on') { $menu.ds_triggers = '1' } else { $menu.ds_triggers = '0' }
+    if ($s.perf_panel -eq 'on') { $menu.perf_overlay = '1' } else { $menu.perf_overlay = '0' }
+    return @{ File = $file; Menu = $menu }
+}
+
+# Sets key = value lines in an ini file, keeping every other line.
+function Set-IniValues([string]$path, $values) {
+    $lines = New-Object Collections.Generic.List[string]
+    if (Test-Path -LiteralPath $path) { foreach ($l in [IO.File]::ReadAllLines($path)) { $lines.Add($l) } }
+    foreach ($k in $values.Keys) {
+        $line = '{0} = {1}' -f $k, $values[$k]
+        $at = -1
+        for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match ('^\s*' + [regex]::Escape($k) + '\s*=')) { $at = $i } }
+        if ($at -ge 0) { $lines[$at] = $line } else { $lines.Add($line) }
+    }
+    New-Item -ItemType Directory -Force (Split-Path -Parent $path) | Out-Null
+    [IO.File]::WriteAllLines($path, $lines, [Text.UTF8Encoding]::new($false))
+}
+
+function Get-Environment($s, $layer, [bool]$filesWritten) {
     $e = [ordered]@{}
     $e.CLANCY_GAME_DIR = $s.game_dir
     $e.CLANCY_DATA_DIR = Join-Path $layer.Home 'data'
     $e.CLANCY_CACHE_DIR = Join-Path $layer.Home 'cache'
     if ($layer.Replace) { $e.CLANCY_SHADER_REPLACE = $layer.Replace }
-    if ($s.language -ne 'auto') { $e.CLANCY_LANGUAGE = $s.language }
     if ($s.skip_intro -eq 'on') { $e.CLANCY_SKIP_INTRO = '1' }
-    $e.CLANCY_DISPLAY_MODE = $s.window_mode
-    if ($s.resolution -ne 'default') { $e.CLANCY_RESOLUTION = $s.resolution }
+    if ($s.window_mode -eq 'fullscreen') { $e.CLANCY_DISPLAY_MODE = 'fullscreen' }
     if ($s.screen_size -eq 'on') { $e.CLANCY_DISPLAY_SIZE = 'host' }
+    # The frame-rate cap stays a variable: without it the title's own
+    # settings can put the cap back to 30 at the start.
     $e.CLANCY_FRAME_RATE = $s.frame_rate
     if ($s.hdr -eq 'on') { $e.CLANCY_HDR = '1' }
-    if ($s.exposure -ne '0') { $e.CLANCY_EXPOSURE = $s.exposure }
-
-    $scales = @{ 'fsr native' = '1'; 'fsr quality' = '0.667'; 'fsr balanced' = '0.58'; 'fsr performance' = '0.5' }
-    if ($scales.ContainsKey($s.upscaler) -and (Test-Fsr $layer)) {
+    if (Test-Fsr $layer) {
         $e.CLANCY_FSR_PATH = Join-Path $layer.Bin 'fsr'
-        $e.CLANCY_UPSCALER = 'fsr'
-        $e.CLANCY_UPSCALER_SCALE = $scales[$s.upscaler]
         if ($s.fsr_version -eq '3.1') { $e.CLANCY_FSR_VERSION = '3' }
-        if ($s.sharpening -ne 'default') { $e.CLANCY_SHARPENING = $s.sharpening }
-        switch ($s.frame_generation) {
-            'fsr 2x' { $e.CLANCY_FRAME_GENERATOR = 'fsr'; $e.CLANCY_FRAME_GENERATION = '2x' }
-            'mvfg 2x' { $e.CLANCY_FRAME_GENERATOR = 'mvfg'; $e.CLANCY_FRAME_GENERATION = '2x' }
-            'mvfg 3x' { $e.CLANCY_FRAME_GENERATOR = 'mvfg'; $e.CLANCY_FRAME_GENERATION = '3x' }
-            'mvfg 4x' { $e.CLANCY_FRAME_GENERATOR = 'mvfg'; $e.CLANCY_FRAME_GENERATION = '4x' }
-            default { $e.CLANCY_FRAME_GENERATION = 'off' }
-        }
-    } else {
-        $e.CLANCY_UPSCALER = 'off'
     }
-    switch ($s.texture_detail) {
-        '1 level down' { $e.CLANCY_TEXTURE_DETAIL = '1' }
-        '2 levels down' { $e.CLANCY_TEXTURE_DETAIL = '2' }
+    if (-not $filesWritten) {
+        # No title id (no MicrosoftGame.config): the menu's choices as variables.
+        $c = Get-MenuChoices $s $layer
+        $names = @{ language = 'CLANCY_LANGUAGE'; resolution = 'CLANCY_RESOLUTION'; upscaler = 'CLANCY_UPSCALER'
+            upscaler_sharpening = 'CLANCY_SHARPENING'; exposure = 'CLANCY_EXPOSURE'; frame_generation = 'CLANCY_FRAME_GENERATION'
+            frame_generator = 'CLANCY_FRAME_GENERATOR'; texture_detail = 'CLANCY_TEXTURE_DETAIL'; first_person = 'CLANCY_FIRST_PERSON'
+            display_mode = 'CLANCY_DISPLAY_MODE'; prompts = 'CLANCY_PROMPTS'; controls = 'CLANCY_CONTROLS'
+            ds_triggers = 'CLANCY_DS_TRIGGERS'; perf_overlay = 'CLANCY_PERF_OVERLAY' }
+        $scales = @{ native = '1'; quality = '0.667'; balanced = '0.58'; performance = '0.5' }
+        foreach ($pair in @($c.File.GetEnumerator()) + @($c.Menu.GetEnumerator())) {
+            if ($pair.Key -eq 'upscaler_mode') { $e.CLANCY_UPSCALER_SCALE = $scales[$pair.Value]; continue }
+            if ($pair.Value -ne 'default' -and $names.ContainsKey($pair.Key)) { $e[$names[$pair.Key]] = $pair.Value }
+        }
     }
 
-    $e.CLANCY_CONTROLS = $s.input
     if ($s.darner_mouse -eq 'on') { $e.CLANCY_MNK = '1' } else { $e.CLANCY_MNK = '0' }
     if ($s.mouse_sens -ne '1.0') { $e.CLANCY_MOUSE_SENS = $s.mouse_sens }
     if ($s.invert_y -eq 'on') { $e.CLANCY_MOUSE_INVERT_Y = '1' }
-    $e.CLANCY_PROMPTS = $s.prompts
-    if ($s.ds_triggers -eq 'on') { $e.CLANCY_DS_TRIGGERS = '1' }
-    if ($s.first_person -eq 'on') { $e.CLANCY_FIRST_PERSON = '1' }
 
-    if ($s.perf_panel -eq 'on') { $e.CLANCY_PERF_OVERLAY = '1' }
     if ($s.metrics -eq 'on') {
         $e.CLANCY_METRICS = Join-Path $layer.Home ('logs\metrics-{0}.csv' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
     }
@@ -279,7 +332,17 @@ function Get-Environment($s, $layer) {
 function Start-Layer($s, $layer) {
     foreach ($d in 'data', 'cache', 'logs') { New-Item -ItemType Directory -Force (Join-Path $layer.Home $d) | Out-Null }
     Get-ChildItem Env:CLANCY_* | ForEach-Object { Remove-Item "Env:$($_.Name)" }
-    $e = Get-Environment $s $layer
+    $id = Get-TitleId $s.game_dir
+    $c = Get-MenuChoices $s $layer
+    if ($id) {
+        $folder = Join-Path (Join-Path $layer.Home 'data') $id
+        $files = @(@((Join-Path $folder 'settings.ini'), $c.File), @((Join-Path $folder 'menu_style.ini'), $c.Menu))
+        foreach ($f in $files) {
+            if ($DryRun) { foreach ($k in $f[1].Keys) { "{0}: {1} = {2}" -f $f[0], $k, $f[1][$k] } }
+            else { Set-IniValues $f[0] $f[1] }
+        }
+    }
+    $e = Get-Environment $s $layer ([bool]$id)
     foreach ($k in $e.Keys) { Set-Item "Env:$k" $e[$k] }
     $arguments = @('run', ('"{0}"' -f (Join-Path $s.game_dir 'game_scarlett_master.exe')), '--execute', '--console', $s.console)
     if ($s.stream_budget -ne 'default') { $arguments += @('--stream-budget', $s.stream_budget) }
