@@ -52,8 +52,8 @@ card. Where the code came from is in [NOTICE](NOTICE).
 | CPU | x86-64 with AVX2 (the release build targets `x86-64-v3`) | Intel Core i5-13600KF |
 | Graphics | Direct3D 12 (feature level 12_0); DXR 1.1 for ray tracing; 8 GB of memory or more | AMD Radeon RX 7800 XT, 16 GB |
 | Memory | 32 GB recommended (the process commits 24-30 GB in a long session; with less, a large page file) | 32 GB |
-| Disk | Room for the game plus ~2 GB of shader cache | NVMe SSD |
-| Game | Your own copy of the Xbox Series title (the folder with `game_scarlett_master.exe`) | The title's Xbox Series build |
+| Disk | Room for the game plus ~2 GB of shader cache | As the minimum |
+| Game | Your own copy of the Xbox Series title (the folder with `game_scarlett_master.exe`) | As the minimum |
 
 Two sets of third-party DLLs are not in this repository and are fetched by
 you:
