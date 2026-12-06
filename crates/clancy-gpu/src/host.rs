@@ -14140,6 +14140,7 @@ impl Host {
                 Ok(()) => {
                     (p.width, p.height, p.format) = (width, height, format);
                     crate::hdr::apply_swap_chain(&p.swap_chain, format);
+                    crate::overlay::perf::note_output(width, height);
                     tracing::info!(
                         width,
                         height,
@@ -14386,6 +14387,7 @@ impl Host {
                     .cast::<IDXGISwapChain3>()?,
             };
             crate::hdr::apply_swap_chain(&swap_chain, format);
+            crate::overlay::perf::note_output(desc.Width, desc.Height);
             // DXGI's own Alt+Enter puts the swap chain into its full-screen
             // state, where a flip-model swap chain presents nothing until
             // its buffers are made again for the screen; ours follow the

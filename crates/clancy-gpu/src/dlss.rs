@@ -258,6 +258,21 @@ pub(crate) fn upscaler() -> u32 {
     })
 }
 
+/// The upscaler that answers, for the performance panel: its name and, for
+/// FSR and DittoSR, the version running; `None` for the title's own.
+pub(crate) fn panel_name() -> Option<String> {
+    let with = |name: &str, library| match crate::fsr::running_version(library) {
+        Some(v) => format!("{name} {v}"),
+        None => name.to_owned(),
+    };
+    match upscaler() {
+        DLSS => Some("DLSS".to_owned()),
+        FSR => Some(with("FSR", crate::ffx::Library::Amd)),
+        DITTO => Some(with("DittoSR", crate::ffx::Library::Ditto)),
+        _ => None,
+    }
+}
+
 /// DLSS or FSR answers as the title was last told, or as asked before it
 /// was told anything (for the settings menu).
 pub(crate) fn on() -> bool {
@@ -1715,6 +1730,7 @@ pub unsafe extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u
             map.set_f32(c"Sharpness", 0.0);
             map.set_u32(c"DLSS.Render.Subrect.Dimensions.Width", render[0]);
             map.set_u32(c"DLSS.Render.Subrect.Dimensions.Height", render[1]);
+            crate::overlay::perf::note_upscale([render[0], render[1]], [0, 0]);
             map.set_f32(c"DLSS.Pre.Exposure", if pre_exposure == 0.0 { 1.0 } else { pre_exposure });
             map.set_f32(c"DLSS.Exposure.Scale", 1.0);
             map.set_f32(c"FrameTimeDeltaInMsec", frame_ms);
