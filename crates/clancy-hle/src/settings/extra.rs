@@ -63,7 +63,12 @@ pub(super) const STARTS: &[Start] = &[
         values: &[("xbox", "Xbox"), ("auto", "menu.choice.auto"), ("playstation", "PlayStation"), ("keys", "look.prompts.keys")],
         first: Some("CLANCY_PROMPTS"),
     },
-    Start { key: "ds_triggers", store: Store::Menu, values: OFF_ON, first: Some("CLANCY_DS_TRIGGERS") },
+    Start {
+        key: "ds_triggers",
+        store: Store::Menu,
+        values: &[("auto", "menu.choice.auto"), ("1", "menu.choice.on"), ("0", "menu.choice.off")],
+        first: Some("CLANCY_DS_TRIGGERS"),
+    },
     Start {
         key: "output",
         store: Store::Menu,
@@ -401,6 +406,7 @@ pub(super) fn restart() -> bool {
     match cmd.spawn() {
         Ok(_) => {
             println!("settings       menu: restarting");
+            crate::modules::gameinput::shutdown();
             std::process::exit(0);
         }
         Err(e) => {
