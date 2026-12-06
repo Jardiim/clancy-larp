@@ -31,6 +31,8 @@ if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse 
 Copy-Item -LiteralPath $replace -Destination $target -Recurse
 $launcherFiles = 'Clancy.cmd', 'launcher.ps1', 'install-deps.cmd', 'install-deps.ps1' | ForEach-Object { Join-Path $repo "launcher\$_" }
 Copy-Item -LiteralPath $launcherFiles -Destination $Out -Force
+# The license (GPL-3.0-or-later) and where the code came from, with every copy.
+Copy-Item -LiteralPath (Join-Path $repo 'LICENSE'), (Join-Path $repo 'NOTICE') -Destination $Out -Force
 
 $agility = @'
 install-deps.cmd (in the folder above) puts them here: it downloads them from
