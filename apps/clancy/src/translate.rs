@@ -411,6 +411,16 @@ fn translate_program(
 ) -> bool {
     let _zone = clancy_tracy::zone!("translate program", "{:?}", p.stage);
     t.programs += 1;
+    if t.list {
+        // The console program's own registers, to set against the host's (`CLANCY_EMIT_DUMP`).
+        t.lines.push(format!(
+            "{}  console: {} VGPRs, waves of {}, {} B of code",
+            example(),
+            p.vgprs,
+            if p.wave64 { 64 } else { 32 },
+            p.code.len()
+        ));
+    }
     let mut emitted = false;
     match clancy_shader::spill::build(p) {
         Ok(program) => {
