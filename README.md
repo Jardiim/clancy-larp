@@ -128,7 +128,7 @@ Run from a clone of this repository, the launcher uses
 | Key | What it does |
 |---|---|
 | `F10` | The layer's settings menu: frame-rate cap, upscaler, frame generation, HDR, HUD, controls and more, most of them live |
-| `F9` | Performance panel (frame time, memory) |
+| `F9` | Performance panel: a small one, the full one (frame times, memory, card, ray tracing), off |
 | `F6` | Let the mouse go / take it back (mouse camera) |
 | `[` `]` | Mouse sensitivity down / up |
 | `F7` | First-person view on / off |
@@ -153,8 +153,15 @@ reflection or post-processing passes.
   resolution as the anti-aliasing (no upscaling): sharper than the title's
   TAA in motion, at some cost in frame time. FSR 4 is used where the card
   supports it, FSR 3.1 elsewhere.
+- **One anti-aliasing at a time.** While FSR, DLSS or DittoSR runs, the
+  title's own TAA pass is left out, so the picture is not smoothed twice
+  (`CLANCY_KEEP_GAME_TAA=1` keeps it).
 - **Upscaling** (FSR quality / balanced / performance) renders below the
   output size for more frames per second.
+- **SDR or HDR10.** The F10 menu's *Output* row picks SDR (gamma 2.4) or HDR10
+  (Rec.2100 PQ, with HDR on in Windows), at the next start. The *Gamma* row
+  shows the gamma itself (1.60 to 3.20, 2.40 by default). In HDR10 the
+  interface's brightness is `CLANCY_HDR_PAPER_WHITE` (150 nits by default).
 
 ## Memory
 
@@ -268,7 +275,7 @@ files in [docs/launchers](docs/launchers) are ready-made examples.
 | The first start takes long | It is compiling every shader once; watch the counter. Later starts are quick. |
 | "No device" / closes at once | `bin\D3D12\D3D12Core.dll` is missing (the launcher's Game tab shows it). |
 | Soft picture on a 1440p or 1080p screen | Turn on *Picture at the size of the screen*; use FSR native if you have the DLLs. |
-| Hitches the first time a place is seen | New pipelines are being made; they are cached for the next time. *Make every known pipeline at the start* trades a longer start and more memory for fewer hitches. |
+| Hitches the first time a place is seen | New pipelines are being made; they are cached for the next time, and those drawn in earlier sessions are kept in memory once made (`CLANCY_KEEP_DRAWN_PIPELINES`, on). *Make every known pipeline at the start* trades a longer start and more memory for fewer hitches. |
 | A PlayStation pad does nothing | Close Steam and DS4Windows, which take the pad. |
 | Out of card memory on an 8-10 GB card | Texture detail one level down and a lower streaming budget. |
 | Something broke | Tools tab > *Make a zip of the logs* (your Windows user name is taken out) and open an issue with it. |
