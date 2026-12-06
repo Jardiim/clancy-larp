@@ -597,3 +597,14 @@ pub fn clear_motion() {}
 pub fn camera_live() -> bool {
     false
 }
+
+/// See [`add_motion`]: the direct camera's hook is never installed here.
+pub fn active() -> bool {
+    false
+}
+
+/// Whether a weapon or radio wheel is open, for `gameinput::mouse`'s poll
+/// (the direct camera caches it; here it is read each time).
+pub fn refresh_radial_wheel_cache() -> bool {
+    is_radial_wheel_active()
+}

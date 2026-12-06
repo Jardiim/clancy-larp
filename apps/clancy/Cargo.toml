@@ -16,6 +16,7 @@ clancy-shader = { workspace = true, features = ["host"] }
 clancy-game.workspace = true
 anyhow.workspace = true
 blake3.workspace = true
+iced-x86.workspace = true
 memchr.workspace = true
 clap.workspace = true
 walkdir.workspace = true

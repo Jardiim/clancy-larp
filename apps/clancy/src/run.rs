@@ -11,7 +11,7 @@ pub fn run(
     unimplemented: Unimplemented,
     strict: bool,
     execute: bool,
-    console: Console,
+    console: Option<Console>,
     stream_budget: Option<u64>,
     card_budget: Option<u64>,
     title_args: &[String],
@@ -33,7 +33,7 @@ pub fn run(
     }
 
     let images = cfg.cache_subdir("images")?;
-    clancy_hle::modules::d3d12x::use_shader_cache(cfg.cache_subdir("shaders")?);
+    clancy_hle::modules::d3d12x::use_shader_cache(cfg.cache_subdir("shaders")?, pipelines_dir(&cfg, exe)?);
     // Our replacement shaders, before the title starts.
     clancy_hle::modules::d3d12x::shader_replace::open().map_err(anyhow::Error::msg)?;
     // DirectStorage's decoded results, beside the translations.
@@ -44,12 +44,12 @@ pub fn run(
     if let Some(heartbeat) = clancy_loader::watchdog_heartbeat(image.base(), &prepared.original_hash) {
         clancy_hle::modules::d3d12x::feed_watchdog_at(heartbeat);
     }
+    quiet_title_watchdog(image.base(), &prepared.original_hash);
     // The program is mapped from the copy `load` wrote: the file's bytes
     // and their patched copy are not read again, and were held for the
     // whole run (two blocks of 114.7 MB each for the title, in
     // physical memory: one run's memory map).
     drop(prepared);
-    drop(original);
     clancy_hle::runtime::set_main_image(image.base());
     clancy_hle::runtime::set_image_path(image.base(), exe);
     clancy_hle::modules::kernel::set_title_args(exe, title_args);
@@ -81,6 +81,11 @@ pub fn run(
     let temp = cfg.data_subdir(&format!("{:08X}/temp", title.id))?;
     clancy_hle::modules::files::mount_at('T', &temp);
     clancy_hle::runtime::set_title(clancy_hle::runtime::Title { storage, ..title });
+    // The command line's console, else the one chosen in the settings menu
+    // (kept beside the settings file), else Series X.
+    let chosen = clancy_hle::settings::chosen_console(&clancy_hle::runtime::title().settings_file());
+    clancy_hle::settings::console_from_command_line(console.is_some());
+    let console = console.unwrap_or(if chosen == Some(true) { Console::SeriesS } else { Console::SeriesX });
     clancy_hle::console::set(match console {
         Console::SeriesX => clancy_hle::console::Console::SeriesX,
         Console::SeriesS => clancy_hle::console::Console::SeriesS,
@@ -101,6 +106,9 @@ pub fn run(
         inner: &resolver,
         dlls: &dlls,
     };
+    // The title's Bink exports go through the movie skipper when
+    // CLANCY_SKIP_BINK / CLANCY_SKIP_INTRO ask for it (bound as before otherwise).
+    let with_dlls = clancy_hle::modules::bink::SkipMovies { inner: &with_dlls };
     let show = |name: &str, report: BindReport| {
         println!(
             "bound          {name}: {} hle, {} host, {} title, {} missing",
@@ -124,7 +132,11 @@ pub fn run(
     }
     // Native PlayStation button prompts (Cross / Circle / Square / Triangle / L1-R2 / Touchpad)
     // and PC Keyboard key-cap prompts:
-    //   CLANCY_PROMPTS=auto (default): PlayStation prompts if a DualSense/DS4 pad is connected
+    //   CLANCY_PROMPTS=auto (default), chosen once at start:
+    //     CLANCY_CONTROLS=mnk                      -> keyboard key caps
+    //     a DualSense/DS4 pad is connected       -> PlayStation prompts
+    //     CLANCY_CONTROLS=pad, or an XInput pad    -> stock Xbox prompts
+    //     no controller at all                   -> keyboard key caps
     //   CLANCY_PROMPTS=playstation|ps|dualsense: force PlayStation prompts
     //   CLANCY_PROMPTS=keys|keycaps|keyboard|kb: force PC keyboard key-cap prompts
     //   CLANCY_PROMPTS=xbox: keep stock Xbox prompts
@@ -135,10 +147,7 @@ pub fn run(
             Some("xbox") => None,
             Some("playstation" | "ps" | "dualsense") => Some(clancy_game::prompts::Style::PlayStation),
             Some("keys" | "keycaps" | "keyboard" | "kb") => Some(clancy_game::prompts::Style::KeyCaps),
-            _ if clancy_hle::modules::gameinput::playstation_pad_present() => {
-                Some(clancy_game::prompts::Style::PlayStation)
-            }
-            _ => None,
+            _ => auto_prompt_style(),
         };
         if let Some(style) = style {
             let label = match style {
@@ -163,18 +172,35 @@ pub fn run(
         }
         clancy_hle::modules::gameinput::install_dualsense_triggers();
     }
+    // Reserve a virtual-only cushion below 4 GiB before the host D3D12 device
+    // (e.g. AMD `amdxc64.dll`) is created, so the title's 32-bit descriptor
+    // heap reservation always fits.
+    clancy_hle::modules::xmem::reserve_low4g_cushion();
     // Which processors title threads run on, before anything starts one.
     clancy_hle::modules::placement::start();
     // The settings file before the hooks that read it.
     clancy_hle::settings::load(clancy_hle::runtime::title().settings_file());
     if let Some(res) = clancy_hle::settings::requested_resolution() {
-        crate::hooks::ui_pool_for_resolution(
-            &hash,
-            image.base(),
-            matches!(console, Console::SeriesS),
-            res,
-        );
+        let series_s = matches!(console, Console::SeriesS);
+        if matches!(res, (3440, 1440) | (5120, 1440)) {
+            let legacy = if std::env::var("CLANCY_EXPERIMENTAL_VIRTUAL_HUD").as_deref() == Ok("1") {
+                anyhow::ensure!(!series_s, "experimental virtual HUD requires Series X");
+                let size = clancy_hle::modules::d3d12x::selected_virtual_size(res)
+                    .context("HUD dimensions exceed supported texture limits")?;
+                crate::hud_virtual::install(image.base(), &hash, &original, res)?;
+                size
+            } else {
+                (3840, 2160)
+            };
+            // SAFETY: the mapped image is live and no title thread has started.
+            unsafe { crate::hooks::ultrawide_output(&hash, image.base(), series_s, res, legacy)? };
+            let _ = clancy_core::NATIVE_OUTPUT.set(res);
+            println!("resolution     native SDR display mode {}x{}", res.0, res.1);
+        } else {
+            crate::hooks::ui_pool_for_resolution(&hash, image.base(), series_s, res);
+        }
     }
+    drop(original);
     clancy_loader::report_crashes();
     clancy_loader::log_crashes_to(temp.with_file_name("crashes.log"));
     clancy_hle::modules::kernel::report_host_aborts();
@@ -187,6 +213,7 @@ pub fn run(
     crate::subrender::recording_threads(&hash, image.base());
     bvh_builder(&image, &hash)?;
     crate::hooks::constant_uploads(&hash, image.base());
+    crate::hooks::audio_mix_unlock(&hash, image.base());
     crate::hooks::capacities(&hash, image.base());
     crate::pieces::install(&hash, image.base()).map_err(anyhow::Error::msg)?;
     crate::hooks::stream_pager(&hash, image.base(), stream_budget.map(|mb| mb << 20)).map_err(anyhow::Error::msg)?;
@@ -199,6 +226,13 @@ pub fn run(
     crate::hooks::descriptor_tables(&hash, image.base());
     crate::hooks::wcheap_final(&hash, image.base());
     dlss(&hash, &image)?;
+    if std::env::var("CLANCY_EXPERIMENTAL_VIRTUAL_HUD").as_deref() == Ok("1")
+        && let Some(mode) = clancy_game::hooks::hooks(&hash).and_then(|hooks| hooks.upscaler_mode)
+        && let Some(&output) = clancy_core::NATIVE_OUTPUT.get()
+        && crate::hooks::frame_reset_for_hud(image.base(), &mode)
+    {
+        crate::hud_virtual::configure_live(image.base(), image.base() + mode.reset_request, output);
+    }
     crate::hooks::view_pool_free(&hash, image.base());
     crate::hooks::stream_band_choice(&hash, image.base());
     crate::hooks::settings(&hash, image.base());
@@ -217,6 +251,9 @@ pub fn run(
     // Mouse and keyboard (`CLANCY_MNK=1`): the mouse camera hook, before the title runs.
     // SAFETY: the mapped title image; no title thread runs yet.
     unsafe { clancy_hle::mousehook::install(image.base()) };
+    // Keyboard driving and the vehicle camera auto-center switch (both opt-in).
+    // SAFETY: the mapped title image; no title thread runs yet.
+    unsafe { clancy_hle::vehicle::install(&hash, image.base()) };
     let late = LateDlls {
         host: resolver.host.clone(),
         title_dir: title_dir.to_owned(),
@@ -233,8 +270,49 @@ pub fn run(
     let code = main
         .join()
         .map_err(|_| anyhow::anyhow!("title main thread panicked"))??;
+    if clancy_hle::modules::gameinput::stop_playstation_rumble() {
+        std::thread::sleep(std::time::Duration::from_millis(40));
+    }
     println!("title exited with {code}");
     Ok(())
+}
+
+/// The folder compiled pipelines are kept in: `CLANCY_PIPELINE_CACHE_DIR`,
+/// else `pipeline_cache_dir` of the title's settings file (read here, before
+/// the title starts), else the cache's `pipelines`. A folder asked for that
+/// is inside the source tree or cannot be made is said once, and the
+/// cache's is used.
+fn pipelines_dir(cfg: &clancy_core::Config, exe: &Path) -> Result<std::path::PathBuf> {
+    use clancy_core::config::{PipelinesFrom, cache_dir_at, pipelines_override};
+    // The settings file by the manifest's title id, where `run` finds it later.
+    let title_dir = exe.parent().unwrap_or(Path::new("."));
+    let manifest = std::fs::read_to_string(title_dir.join("MicrosoftGame.config")).unwrap_or_default();
+    let title = clancy_hle::runtime::Title::from_manifest(&manifest);
+    let settings = cfg.data_dir.join(format!("{:08X}", title.id)).join("settings.ini");
+    let setting = clancy_hle::settings::layer_value(&settings, "pipeline_cache_dir");
+    let env = std::env::var_os("CLANCY_PIPELINE_CACHE_DIR");
+    if let Some((dir, from)) = pipelines_override(env.as_deref(), setting.as_deref()) {
+        let by = match from {
+            PipelinesFrom::Env => "CLANCY_PIPELINE_CACHE_DIR".to_owned(),
+            PipelinesFrom::Settings => format!("pipeline_cache_dir in {}", settings.display()),
+        };
+        match cache_dir_at(&dir) {
+            Ok(dir) => {
+                let fixed = from == PipelinesFrom::Env && pipelines_override(None, setting.as_deref()).is_some();
+                println!(
+                    "pipelines      kept in {} (from {by}){}",
+                    dir.display(),
+                    if fixed { "; fixed by the environment: pipeline_cache_dir (CLANCY_PIPELINE_CACHE_DIR)" } else { "" }
+                );
+                return Ok(dir);
+            }
+            Err(e) => tracing::warn!(
+                "pipeline cache: {} (from {by}) cannot be used ({e:#}); the cache's pipelines folder is used",
+                dir.display()
+            ),
+        }
+    }
+    cfg.cache_subdir("pipelines")
 }
 
 /// The title's calls into the console's ray-tracing structure builder
@@ -278,11 +356,11 @@ fn bvh_builder(image: &clancy_loader::LoadedImage, hash: &str) -> Result<()> {
 }
 
 /// Unless `CLANCY_UPSCALER=off`: the title's FidelityFX upscaler is answered
-/// by DLSS or FSR (`clancy_gpu::dlss`, `clancy_gpu::fsr`): the four
+/// by DLSS, FSR or DittoSR (`clancy_gpu::dlss`, `clancy_gpu::fsr`): the four
 /// FidelityFX imports go to the layer and the title's upscaler pick is
 /// detoured to the FidelityFX path. Everything is checked first (the build's
-/// hooks, the imports, NGX and AMD's runtime on the host device); each of
-/// the two missing is said, and with neither the title is left as it is.
+/// hooks, the imports, NGX, AMD's runtime and DittoSR's on the host device);
+/// each one missing is said, and with none the title is left as it is.
 fn dlss(hash: &str, image: &clancy_loader::LoadedImage) -> Result<()> {
     use clancy_hle::dlss;
     if !dlss::wanted() {
@@ -309,7 +387,12 @@ fn dlss(hash: &str, image: &clancy_loader::LoadedImage) -> Result<()> {
     }
     // Each upscaler readied by itself: one missing leaves the other.
     let mut ready = false;
-    for (upscaler, name, prepared) in [(dlss::DLSS, "DLSS", dlss::prepare()), (dlss::FSR, "FSR", clancy_hle::fsr::prepare())] {
+    let (amd, ditto) = (clancy_hle::ffx::Library::Amd, clancy_hle::ffx::Library::Ditto);
+    for (upscaler, name, prepared) in [
+        (dlss::DLSS, "DLSS", dlss::prepare()),
+        (dlss::FSR, "FSR", clancy_hle::fsr::prepare(amd)),
+        (dlss::DITTO, "DittoSR", clancy_hle::fsr::prepare(ditto)),
+    ] {
         match prepared {
             Ok(line) => {
                 println!("dlss           {name}: {line}");
@@ -322,7 +405,7 @@ fn dlss(hash: &str, image: &clancy_loader::LoadedImage) -> Result<()> {
         }
     }
     if !ready {
-        not_used("neither DLSS nor FSR is there");
+        not_used("neither DLSS, FSR nor DittoSR is there");
         return Ok(());
     }
     // The imports first: only the FidelityFX path calls them, and it is not
@@ -403,6 +486,8 @@ impl LateDlls {
                     inner: &old,
                     dlls: &new,
                 };
+                // As at startup: Bink imports of DLLs loaded later too.
+                let resolver = clancy_hle::modules::bink::SkipMovies { inner: &resolver };
                 for (name, dll) in &new {
                     println!(
                         "title dll      {name} at {:#x} (loaded by the title)",
@@ -473,5 +558,165 @@ impl LoaderLock {
             self.free.notify_one();
         }
         result
+    }
+}
+
+/// The prompt style `CLANCY_PROMPTS=auto` picks, once at start: key caps when
+/// mouse & keyboard is asked for (`CLANCY_CONTROLS=mnk`) or no controller is
+/// connected, PlayStation symbols for a DualSense/DS4, else the stock Xbox
+/// prompts (`None`).
+fn auto_prompt_style() -> Option<clancy_game::prompts::Style> {
+    use clancy_hle::modules::gameinput::{self, mouse::ControlsMode};
+    let mode = gameinput::mouse::controls_mode();
+    let style = pick_prompt_style(
+        mode,
+        gameinput::playstation_pad_present,
+        gameinput::xinput_pad_present,
+    );
+    tracing::info!(
+        controls = match mode {
+            ControlsMode::Mnk => "mnk",
+            ControlsMode::Pad => "pad",
+            ControlsMode::Auto => "auto",
+        },
+        style = match style {
+            Some(clancy_game::prompts::Style::KeyCaps) => "key caps",
+            Some(clancy_game::prompts::Style::PlayStation) => "PlayStation",
+            None => "Xbox",
+        },
+        "prompts: CLANCY_PROMPTS=auto picked the button style"
+    );
+    style
+}
+
+/// [`auto_prompt_style`]'s choice; the pad checks are asked only when needed
+/// (an empty XInput slot is slow to answer).
+fn pick_prompt_style(
+    mode: clancy_hle::modules::gameinput::mouse::ControlsMode,
+    playstation_pad: impl FnOnce() -> bool,
+    xinput_pad: impl FnOnce() -> bool,
+) -> Option<clancy_game::prompts::Style> {
+    use clancy_game::prompts::Style;
+    use clancy_hle::modules::gameinput::mouse::ControlsMode;
+    if mode == ControlsMode::Mnk {
+        Some(Style::KeyCaps)
+    } else if playstation_pad() {
+        Some(Style::PlayStation)
+    } else if mode == ControlsMode::Pad || xinput_pad() {
+        None
+    } else {
+        Some(Style::KeyCaps)
+    }
+}
+
+/// The start options chosen in the settings menu (its own file beside the
+/// title's settings file, `clancy_hle::settings`): each variable the
+/// environment does not set is set from it, each budget the command line
+/// does not give is taken from it. Also reads NVIDIA's shader heap for the
+/// menu. Run before anything reads them (the advisor, the mods, the title).
+pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Option<u64>, Option<u64>) {
+    #[cfg(windows)]
+    clancy_hle::settings::shader_heap_is(crate::nvprofile::query_heap_mb("clancy.exe"));
+    let Ok(cfg) = clancy_core::Config::load() else { return (stream, card) };
+    let title_dir = exe.parent().unwrap_or(Path::new("."));
+    let manifest = std::fs::read_to_string(title_dir.join("MicrosoftGame.config")).unwrap_or_default();
+    let title = clancy_hle::runtime::Title::from_manifest(&manifest);
+    let Ok(storage) = cfg.data_subdir(&format!("{:08X}/storage", title.id)) else { return (stream, card) };
+    let settings = storage.with_file_name("settings.ini");
+    let value = |key: &str| clancy_hle::settings::menu_value(&settings, key);
+    let vars: [(&str, &'static str, fn(&str) -> Option<&'static str>); 7] = [
+        ("prompts", "CLANCY_PROMPTS", |v| match v {
+            "xbox" => Some("xbox"),
+            "playstation" => Some("playstation"),
+            "keys" => Some("keys"),
+            _ => None,
+        }),
+        ("ds_triggers", "CLANCY_DS_TRIGGERS", |v| (v == "1").then_some("1")),
+        ("mfg_unlocker", "CLANCY_MFG_UNLOCKER", |v| (v == "1").then_some("1")),
+        ("perf_overlay", "CLANCY_PERF_OVERLAY", |v| (v == "1").then_some("1")),
+        ("advisor", "CLANCY_NO_ADVISOR", |v| (v == "0").then_some("1")),
+        ("stretch", "CLANCY_STRETCH", |v| (v == "1").then_some("1")),
+        ("display_mode", "CLANCY_DISPLAY_MODE", |v| (v == "borderless").then_some("borderless")),
+    ];
+    for (key, var, to) in vars {
+        if std::env::var_os(var).is_some() {
+            continue;
+        }
+        if let Some(to) = value(key).as_deref().and_then(to) {
+            // SAFETY: at the start, before any thread of ours reads the environment.
+            unsafe { std::env::set_var(var, to) };
+            clancy_hle::settings::set_by_menu(var);
+            println!("settings       menu: {var}={to}");
+        }
+    }
+    let budget = |key: &str| value(key).and_then(|v| v.parse::<u64>().ok()).filter(|&mb| mb > 0);
+    (stream.or_else(|| budget("stream_budget")), card.or_else(|| budget("card_budget")))
+}
+/// `CLANCY_TITLE_WATCHDOG=0`: the title's watchdog is told to quit. It ends
+/// the process when its heartbeat has not changed for 30 one-second ticks,
+/// by writing to address 0 (`+0x23cf683`, which reads as a crash); clancy
+/// feeds the heartbeat while a draw waits for its pipeline, but a stall
+/// elsewhere (stream-in, a long driver call) still trips it. In
+/// VIctory-NVIDIA every run on an RTX 5060 Laptop that ended at
+/// `+0x23cf683` had stood 30 s with its frames stopped first. The flag is
+/// set again every half second, as the title may clear it while it starts.
+/// Off by default: with it a real hang stays a hang instead of ending.
+fn quiet_title_watchdog(base: usize, hash: &blake3::Hash) {
+    if !std::env::var("CLANCY_TITLE_WATCHDOG").is_ok_and(|v| v.trim() == "0") {
+        return;
+    }
+    let Some(flag) = clancy_loader::watchdog_quit_flag(base, hash) else {
+        eprintln!("CLANCY_TITLE_WATCHDOG=0: the title's watchdog is not where it is in 1.0.2.1; left alone");
+        return;
+    };
+    eprintln!("CLANCY_TITLE_WATCHDOG=0: the title's 30 s watchdog is told to quit");
+    let started = std::thread::Builder::new().name("clancy-watchdog-off".to_owned()).spawn(move || loop {
+        // SAFETY: a byte of the image's writable data (the flag the
+        // watchdog reads), found by `watchdog_quit_flag`.
+        let byte = unsafe { &*(flag as *const std::sync::atomic::AtomicU8) };
+        byte.fetch_or(1, std::sync::atomic::Ordering::SeqCst);
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    });
+    if let Err(error) = started {
+        eprintln!("CLANCY_TITLE_WATCHDOG=0: the title's watchdog could not be told to quit: {error}");
+    }
+}
+
+#[cfg(test)]
+mod prompt_style_tests {
+    use super::pick_prompt_style;
+    use clancy_game::prompts::Style;
+    use clancy_hle::modules::gameinput::mouse::ControlsMode;
+
+    #[test]
+    fn mouse_and_keyboard_asked_for_shows_key_caps_even_with_pads() {
+        assert_eq!(pick_prompt_style(ControlsMode::Mnk, || true, || true), Some(Style::KeyCaps));
+    }
+
+    #[test]
+    fn playstation_pad_shows_playstation_symbols() {
+        assert_eq!(pick_prompt_style(ControlsMode::Auto, || true, || false), Some(Style::PlayStation));
+        assert_eq!(pick_prompt_style(ControlsMode::Pad, || true, || false), Some(Style::PlayStation));
+    }
+
+    #[test]
+    fn xbox_pad_or_pad_mode_keeps_xbox_prompts() {
+        assert_eq!(pick_prompt_style(ControlsMode::Auto, || false, || true), None);
+        assert_eq!(pick_prompt_style(ControlsMode::Pad, || false, || false), None);
+    }
+
+    #[test]
+    fn no_controller_shows_key_caps() {
+        assert_eq!(pick_prompt_style(ControlsMode::Auto, || false, || false), Some(Style::KeyCaps));
+    }
+
+    #[test]
+    fn mnk_never_asks_about_pads() {
+        let style = pick_prompt_style(
+            ControlsMode::Mnk,
+            || panic!("PlayStation check asked"),
+            || panic!("XInput check asked"),
+        );
+        assert_eq!(style, Some(Style::KeyCaps));
     }
 }

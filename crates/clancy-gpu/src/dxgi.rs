@@ -265,10 +265,9 @@ fn host_display_size() -> Option<(u32, u32)> {
         .filter(|&(w, h)| w >= 640 && h >= 360)
 }
 
-/// The console's mode list: one 4K mode at 60 Hz (the title looks
-/// for a 120 Hz one to allow 120 Hz frame intervals).
-/// shortcut: fixed mode, not the host display's; report the host's rates if
-/// a title paces by them.
+/// The console's mode list: one mode at 60 Hz: the native output mode
+/// selected at the start, else the display size ([`display_size`]: 3840x2160
+/// unless `CLANCY_DISPLAY_SIZE` names another).
 extern "system" fn modes(
     _: This,
     _format: u32,
@@ -288,7 +287,7 @@ extern "system" fn modes(
         return MORE_DATA;
     }
     *count = 1;
-    let (width, height) = display_size();
+    let (width, height) = clancy_core::NATIVE_OUTPUT.get().copied().unwrap_or_else(display_size);
     let mode = Mode {
         width,
         height,

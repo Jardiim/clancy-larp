@@ -14,7 +14,8 @@ code came from:
   contributors: the loader, the runtime services, the Direct3D 12 back end and
   the shader recompiler. GPL-3.0-or-later.
 - larp (https://github.com/gamingwithhomie/larp), commit 1c2a608 and the
-  community fork built on it up to its v1.1.0, by gamingwithhomie and the
+  community fork built on it (up to its commit 7643ba7, 06/12/2026), by
+  gamingwithhomie and the
   people whose pull requests it carries: host ray tracing in place of the
   console's structure builder, the replacement shaders and much of the
   renderer. GPL-3.0-or-later.

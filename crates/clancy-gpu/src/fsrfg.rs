@@ -25,6 +25,14 @@
 //! The context is not thread-safe (`frame-interpolation-api.md`, "Thread
 //! safety"): it is made, used and destroyed under [`crate::dlssfg`]'s lock
 //! of its presenting side.
+//!
+//! DittoSR's frame generation is the same three calls on its runtime
+//! ([`ffx::Library::Ditto`]), which makes a context of its own (no
+//! swap chain) and answers its preparation and generation with its warp.
+//! It takes FSR 3.1's preparation (`ffxDispatchDescFrameGenerationPrepare`),
+//! not FSR 4's second one: the first's fields are the start of the second's,
+//! so the same description is passed with the first's type, and the camera's
+//! axes after them are not read.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -67,39 +75,6 @@ struct CreateDesc {
 struct CreateVersion {
     header: Header,
     version: u32,
-}
-
-/// `ffxOverrideVersion`.
-#[repr(C)]
-struct OverrideVersion {
-    header: Header,
-    id: u64,
-}
-
-/// The version id `CLANCY_FSR_FG_VERSION` asks for (`3.1`, `4.0`, `3.1.6`: the first version
-/// the runtime offers whose name holds it), if it names one the card has. `None`: the
-/// runtime picks the newest, as without the switch.
-fn pinned_version() -> Option<(u64, String)> {
-    static PINNED: std::sync::OnceLock<Option<(u64, String)>> = std::sync::OnceLock::new();
-    PINNED
-        .get_or_init(|| {
-            let asked = std::env::var("CLANCY_FSR_FG_VERSION").ok()?.trim().to_owned();
-            if asked.is_empty() || asked.eq_ignore_ascii_case("default") {
-                return None;
-            }
-            let offered = ffx::versions(ffx::CREATE_FRAMEGENERATION);
-            let found = offered.iter().find(|(_, name)| name.contains(asked.as_str())).cloned();
-            match &found {
-                Some((_, name)) => tracing::info!(asked, version = %name, "FSR frame generation: version pinned by CLANCY_FSR_FG_VERSION"),
-                None => tracing::warn!(
-                    asked,
-                    offered = ?offered.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(),
-                    "FSR frame generation: CLANCY_FSR_FG_VERSION names no version the card offers; the newest is taken"
-                ),
-            }
-            found
-        })
-        .clone()
 }
 
 /// `ffxConfigureDescFrameGeneration`.
@@ -208,6 +183,8 @@ fn hdr(picture: DXGI_FORMAT) -> bool {
 
 /// A frame generation context of the runtime's.
 pub(crate) struct Context {
+    /// The runtime that made it.
+    library: ffx::Library,
     handle: ffx::Context,
     /// The number of the next frame given to it.
     next: AtomicU64,
@@ -224,7 +201,7 @@ unsafe impl Sync for Context {}
 
 impl Drop for Context {
     fn drop(&mut self) {
-        let Some(api) = ffx::api() else { return };
+        let Some(api) = ffx::api(self.library) else { return };
         // Every list of ours that named the context has run (as for NGX's
         // feature, `crate::dlssfg`). The SDK's shutdown configures the
         // context off first to flush its replacement swap chain's work,
@@ -232,7 +209,7 @@ impl Drop for Context {
         // SAFETY: a context the runtime made.
         let result = unsafe { (api.destroy)(&mut self.handle, std::ptr::null()) };
         if result != OK {
-            tracing::warn!(result, "FSR frame generation: the context could not be destroyed");
+            tracing::warn!(result, generator = self.library.name(), "frame generation: the context could not be destroyed");
         }
     }
 }
@@ -272,52 +249,54 @@ pub(crate) struct Frame<'a> {
 }
 
 impl Context {
+    /// The runtime that made it.
+    pub(crate) fn library(&self) -> ffx::Library {
+        self.library
+    }
+
     /// A context for pictures of `size` and `format`, from inputs of
     /// `render` at most, with creation `flags` ([`flags`]).
-    pub(crate) fn make(size: [u32; 2], format: DXGI_FORMAT, render: [u32; 2], flags: u32) -> Result<Context, String> {
-        let api = ffx::api().ok_or("no FidelityFX runtime")?;
-        // One creation, with the chain made anew for it: the version of the headers, the
-        // pinned version if any (`CLANCY_FSR_FG_VERSION`), the backend.
-        let create = |pin: Option<u64>| -> Result<(u32, ffx::Context), String> {
-            let mut backend = ffx::backend().ok_or("no host device")?;
-            let mut over = OverrideVersion { header: Header { kind: ffx::OVERRIDE_VERSION, next: &mut backend.header }, id: pin.unwrap_or(0) };
-            let after: *mut Header = if pin.is_some() { &mut over.header } else { &mut backend.header };
-            let mut version = CreateVersion { header: Header { kind: ffx::CREATE_FRAMEGENERATION_VERSION, next: after }, version: HEADERS_VERSION };
-            let mut desc = CreateDesc {
-                header: Header { kind: ffx::CREATE_FRAMEGENERATION, next: &mut version.header },
-                flags,
-                display: size,
-                max_render: render,
-                format: ffx::surface_format(format),
-            };
-            let mut handle: ffx::Context = std::ptr::null_mut();
-            // SAFETY: a chain of descriptions that live until the call returns;
-            // no allocation callbacks.
-            let result = unsafe { (api.create)(&mut handle, &mut desc.header, std::ptr::null()) };
-            Ok((result, handle))
+    pub(crate) fn make(
+        library: ffx::Library,
+        size: [u32; 2],
+        format: DXGI_FORMAT,
+        render: [u32; 2],
+        flags: u32,
+    ) -> Result<Context, String> {
+        let api = ffx::api(library).ok_or("no FidelityFX runtime")?;
+        let mut backend = ffx::backend().ok_or("no host device")?;
+        let mut version =
+            CreateVersion { header: Header { kind: ffx::CREATE_FRAMEGENERATION_VERSION, next: &mut backend.header }, version: HEADERS_VERSION };
+        let mut desc = CreateDesc {
+            header: Header { kind: ffx::CREATE_FRAMEGENERATION, next: &mut version.header },
+            flags,
+            display: size,
+            max_render: render,
+            format: ffx::surface_format(format),
         };
-        let pinned = pinned_version();
-        let (mut result, mut handle) = create(pinned.as_ref().map(|(id, _)| *id))?;
-        if pinned.is_some() && (result != OK || handle.is_null()) {
-            // The pin refused: the runtime's own pick, as without the switch.
-            tracing::warn!(result, "FSR frame generation: the pinned version was refused; made with the newest instead");
-            (result, handle) = create(None)?;
-        }
+        let mut handle: ffx::Context = std::ptr::null_mut();
+        // SAFETY: a chain of descriptions that live until the call returns;
+        // no allocation callbacks.
+        let result = unsafe { (api.create)(&mut handle, &mut desc.header, std::ptr::null()) };
         if result != OK || handle.is_null() {
             return Err(format!("the context could not be made (FidelityFX {result})"));
         }
-        let provider = ffx::provider(&mut handle).unwrap_or_else(|| "?".to_owned());
+        // (DittoSR's own context answers no version query.)
+        let provider = ffx::provider(library, &mut handle).unwrap_or_else(|| match library {
+            ffx::Library::Amd => "?".to_owned(),
+            ffx::Library::Ditto => "DittoSR".to_owned(),
+        });
         let mut usage = MemoryUsage::default();
         let mut query = MemoryQuery { header: Header::new(ffx::QUERY_FRAMEGENERATION_GPU_MEMORY_USAGE), usage: &mut usage };
         // SAFETY: a context the runtime made; it writes the usage.
         let memory = if unsafe { (api.query)(&mut handle, &mut query.header) } == OK { usage.total } else { 0 };
-        Ok(Context { handle, next: AtomicU64::new(0), provider, memory })
+        Ok(Context { library, handle, next: AtomicU64::new(0), provider, memory })
     }
 
     /// Records the generation of the frame before `f`'s picture on `list`;
     /// Err: the call that failed and its code.
     pub(crate) fn generate(&self, list: &ID3D12GraphicsCommandList, f: &Frame) -> Result<(), String> {
-        let api = ffx::api().ok_or("no FidelityFX runtime")?;
+        let api = ffx::api(self.library).ok_or("no FidelityFX runtime")?;
         let frame = self.next.fetch_add(1, Relaxed);
         let rect = [0, 0, f.size[0] as i32, f.size[1] as i32];
         let mut handle = self.handle;
@@ -343,7 +322,12 @@ impl Context {
             return Err(format!("configuring returned FidelityFX {result}"));
         }
         let prepare = Prepare {
-            header: Header::new(ffx::DISPATCH_FRAMEGENERATION_PREPARE_V2),
+            header: Header::new(match self.library {
+                ffx::Library::Amd => ffx::DISPATCH_FRAMEGENERATION_PREPARE_V2,
+                // The first preparation's fields: the start of this one
+                // (module comment).
+                ffx::Library::Ditto => ffx::DISPATCH_FRAMEGENERATION_PREPARE,
+            }),
             frame,
             flags: NO_SWAP_CHAIN,
             list: list.as_raw(),

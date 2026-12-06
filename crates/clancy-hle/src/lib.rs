@@ -37,6 +37,7 @@ pub mod rainrange;
 pub mod runtime;
 pub mod mapmouse;
 pub mod settings;
+pub mod vehicle;
 
 pub use host::HostPolicy;
 pub use registry::{HleExport, HleModule, registry};
@@ -48,6 +49,7 @@ pub use clancy_gpu::dlssfg;
 pub use clancy_gpu::ffx;
 pub use clancy_gpu::fsr;
 pub use clancy_gpu::sharpen;
+pub use clancy_gpu::slfg;
 pub use clancy_gpu::console;
 pub use clancy_gpu::copyback;
 pub use clancy_gpu::descriptor::translate_as_host;
