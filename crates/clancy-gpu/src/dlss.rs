@@ -280,6 +280,7 @@ pub fn resetting() {
         tracing::info!(
             upscaler = name(upscaler_of(asked)),
             scale = f32::from_bits(asked as u32),
+            targets_raised = crate::residency::raised(),
             "upscaler: the settings' choice taken at the title's frame reset"
         );
     }
