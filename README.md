@@ -19,7 +19,8 @@ card. Where the code came from is in [NOTICE](NOTICE).
 
 - [What it does](#what-it-does)
 - [Requirements](#requirements)
-- [Quick start](#quick-start)
+- [Install and play](#install-and-play)
+- [What is clancy.exe?](#what-is-clancyexe)
 - [The launcher](#the-launcher)
 - [In the game](#in-the-game)
 - [Picture quality](#picture-quality)
@@ -55,8 +56,9 @@ card. Where the code came from is in [NOTICE](NOTICE).
 | Disk | Room for the game plus ~2 GB of shader cache | NVMe SSD, 512 GB (game and cache on the same drive) |
 | Game | Your own copy of the Xbox Series title (the folder with `game_scarlett_master.exe`) | As the minimum |
 
-Two sets of third-party DLLs are not in this repository and are fetched by
-you:
+Two sets of third-party DLLs are not in this repository or in the release
+zip; `install-deps.cmd` fetches them from Microsoft and AMD for you
+([Install and play](#install-and-play)):
 
 | Folder | What | Where from |
 |---|---|---|
@@ -65,21 +67,45 @@ you:
 
 Without the FSR DLLs the game's own anti-aliasing is used.
 
-## Quick start
+## Install and play
 
-1. Build (see [below](#building-from-source)) and make a folder ready to play:
-   ```powershell
-   .\tools\package.ps1 -Out D:\Clancy
-   ```
-2. Put the Agility SDK DLLs in `D:\Clancy\bin\D3D12\` and, if you want FSR,
-   the FidelityFX DLLs in `D:\Clancy\bin\fsr\` (each folder has a
-   `WHAT-GOES-HERE.txt`).
-3. Double-click `D:\Clancy\Clancy.cmd`, choose your game folder, press
-   **PLAY**.
+No building needed: the releases hold a ready folder.
 
-The **first start compiles every shader** of the game, which takes 10 minutes
-or more; a counter at the top of the window shows the progress and input is
-held until it reaches 100%. Later starts read the cache and take seconds.
+1. **Download** `Clancy-<version>.zip` from
+   [Releases](https://github.com/ka1qux/clancy-larp/releases/latest) and
+   extract it to a folder of its own, for example `D:\Clancy` (not inside
+   `Program Files`, which Windows keeps read-only: saves, settings and the
+   shader cache are written beside the program).
+2. **Double-click `install-deps.cmd`.** It downloads the DirectX 12 Agility
+   SDK (required) from nuget.org and AMD FSR (optional, for sharper
+   anti-aliasing) from AMD's GitHub into `bin\D3D12` and `bin\fsr`, and
+   checks every file against its SHA-256 and its digital signature (Microsoft,
+   AMD). About 95 MB. The launcher's **Get it** buttons do the same.
+3. **Double-click `Clancy.cmd`.** In the launcher, *Browse...* to the folder
+   of your own copy of the game: the one with `game_scarlett_master.exe` in
+   it. The status panel turns green when everything is found.
+4. **Press PLAY.**
+
+The **first start compiles every shader** of the game: 10 to 30 minutes, with
+a counter at the top of the window; input is held until it reaches 100%. Later
+starts read the cache and take seconds (a new Clancy version may compile again
+once).
+
+Windows may say *"Windows protected your PC"* the first time
+(`clancy.exe` is not signed with a paid certificate): *More info* > *Run
+anyway*. The source of every file is this repository.
+
+## What is clancy.exe?
+
+`clancy.exe` (in `bin\`) is the compatibility layer itself: a Windows program
+that loads the game's own executable and runs it, answering its calls to the
+Xbox system and turning its graphics into Direct3D 12. You do not open it
+yourself: **`Clancy.cmd` starts the launcher, and PLAY starts `clancy.exe`
+with your choices.** Opened by itself (a double-click) it only prints its
+command-line help and closes. It comes ready in the release zip, or is built
+from this repository ([Building from source](#building-from-source));
+`clancy.exe run <game folder>\game_scarlett_master.exe --execute` starts the
+game without the launcher ([Running without the launcher](#running-without-the-launcher)).
 
 ## The launcher
 
@@ -242,11 +268,12 @@ cargo build --locked --release -p clancy
 ```
 
 Beside `target\release\clancy.exe` the program needs `D3D12\` with the Agility
-SDK DLLs (see [Requirements](#requirements)). The replacement shaders are
+SDK DLLs: `launcher\install-deps.cmd` puts them (and FSR's) in
+`target\release` when run from a clone. The replacement shaders are
 compiled by the build into `target\shader-replace`; `CLANCY_SHADER_REPLACE`
 names that folder when the program runs elsewhere. `tools\package.ps1 -Out
-<folder>` copies the layer, the replacement shaders and the launcher into a
-folder ready to play.
+<folder>` copies the layer, the replacement shaders, the launcher and
+`install-deps` into a folder ready to play (what the release zip holds).
 
 Tests and lints:
 
@@ -273,7 +300,7 @@ files in [docs/launchers](docs/launchers) are ready-made examples.
 | Problem | What to do |
 |---|---|
 | The first start takes long | It is compiling every shader once; watch the counter. Later starts are quick. |
-| "No device" / closes at once | `bin\D3D12\D3D12Core.dll` is missing (the launcher's Game tab shows it). |
+| "No device" / closes at once | `bin\D3D12\D3D12Core.dll` is missing (the launcher's Game tab shows it): run `install-deps.cmd`. |
 | Soft picture on a 1440p or 1080p screen | Turn on *Picture at the size of the screen*; use FSR native if you have the DLLs. |
 | Hitches the first time a place is seen | New pipelines are being made; they are cached for the next time, and those drawn in earlier sessions are kept in memory once made (`CLANCY_KEEP_DRAWN_PIPELINES`, on). *Make every known pipeline at the start* trades a longer start and more memory for fewer hitches. |
 | A PlayStation pad does nothing | Close Steam and DS4Windows, which take the pad. |
