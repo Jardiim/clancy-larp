@@ -1,5 +1,5 @@
 <#
-  Fetches the two sets of third-party DLLs Clancy needs from their official
+  Fetches the third-party DLLs Clancy needs from their official
   sources, checks each file against its SHA-256 and its digital signature, and
   puts it where clancy.exe looks:
 
@@ -9,16 +9,19 @@
     <bin>\fsr\    amd_fidelityfx_loader_dx12.dll, amd_fidelityfx_upscaler_dx12.dll,
                   amd_fidelityfx_framegeneration_dx12.dll   AMD FidelityFX SDK v2.4.0
                   (signedbin on AMD's GitHub; MIT license)
+    <bin>\dlss\   nvngx_dlss.dll, nvngx_dlssg.dll   NVIDIA DLSS v310.9.16, only on a PC with
+                  an NVIDIA card (NVIDIA/DLSS on GitHub; NVIDIA's RTX SDK license,
+                  LICENSE.txt there)
 
   Nothing of them is in Clancy's repository: each player's copy comes from
-  Microsoft's and AMD's own servers.
+  Microsoft's, AMD's and NVIDIA's own servers.
 
   <bin> is the folder beside this script's (a packaged Clancy: bin\clancy.exe),
   else ..\target\release in a clone of the repository; -Bin names another.
-  -Only agility|fsr fetches one set. A file already in place with the right
+  -Only agility|fsr|dlss fetches one set (dlss also on a PC with no NVIDIA card). A file already in place with the right
   SHA-256 is kept. Windows PowerShell 5.1; ASCII only.
 #>
-param([string]$Bin, [ValidateSet('', 'agility', 'fsr')][string]$Only = '')
+param([string]$Bin, [ValidateSet('', 'agility', 'fsr', 'dlss')][string]$Only = '')
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -49,6 +52,12 @@ $fsr = @(
     @{ Name = 'amd_fidelityfx_framegeneration_dx12.dll'; Sha = 'E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6' }
 )
 
+$dlssBase = 'https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/'
+$dlss = @(
+    @{ Name = 'nvngx_dlss.dll'; Sha = 'D00B5B0AB29C3CA101B70C3A5ECB3A01B7EF33766A3383A28A18623083E6123E' }
+    @{ Name = 'nvngx_dlssg.dll'; Sha = '8D59D49B36410DD6B62FEF2503A5871D347415BD85D943FA0848563A95DD50C7' }
+)
+
 function Get-Sha([string]$path) { return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
 
 function Test-Signed([string]$path, [string]$signer) {
@@ -71,7 +80,7 @@ $temp = Join-Path ([IO.Path]::GetTempPath()) 'clancy-deps'
 New-Item -ItemType Directory -Force $temp | Out-Null
 $failed = 0
 
-if ($Only -ne 'fsr') {
+if ($Only -eq '' -or $Only -eq 'agility') {
     $dir = Join-Path $Bin 'D3D12'
     New-Item -ItemType Directory -Force $dir | Out-Null
     $missing = $agility.Files | Where-Object { -not ((Test-Path -LiteralPath (Join-Path $dir $_.Name)) -and (Get-Sha (Join-Path $dir $_.Name)) -eq $_.Sha) }
@@ -104,7 +113,7 @@ if ($Only -ne 'fsr') {
     }
 }
 
-if ($Only -ne 'agility') {
+if ($Only -eq '' -or $Only -eq 'fsr') {
     $dir = Join-Path $Bin 'fsr'
     New-Item -ItemType Directory -Force $dir | Out-Null
     foreach ($f in $fsr) {
@@ -123,6 +132,32 @@ if ($Only -ne 'agility') {
             Write-Output "FSR: FAILED - $($_.Exception.Message)"
         }
     }
+}
+
+# DLSS: NVIDIA's cards only (asked for by -Only dlss, or an NVIDIA card in this PC).
+$nvidia = $false
+try { $nvidia = [bool](Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -match 'NVIDIA' -or $_.AdapterCompatibility -match 'NVIDIA' }) } catch { }
+if ($Only -eq 'dlss' -or ($Only -eq '' -and $nvidia)) {
+    $dir = Join-Path $Bin 'dlss'
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    foreach ($f in $dlss) {
+        $to = Join-Path $dir $f.Name
+        if ((Test-Path -LiteralPath $to) -and (Get-Sha $to) -eq $f.Sha) { Write-Output "DLSS: $($f.Name) already in place"; continue }
+        try {
+            Write-Output "DLSS: downloading $($f.Name) from NVIDIA's GitHub (DLSS v310.9.16)..."
+            Save-Checked ($dlssBase + $f.Name) $to $f.Sha
+            if (-not (Test-Signed $to 'NVIDIA Corporation')) {
+                Remove-Item -LiteralPath $to -Force
+                throw "$($f.Name) is not signed by NVIDIA"
+            }
+            Write-Output "DLSS: $($f.Name) installed (signed by NVIDIA, SHA-256 checked)"
+        } catch {
+            $failed++
+            Write-Output "DLSS: FAILED - $($_.Exception.Message)"
+        }
+    }
+} elseif ($Only -eq '') {
+    Write-Output 'DLSS: no NVIDIA card in this PC; not needed'
 }
 
 Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue

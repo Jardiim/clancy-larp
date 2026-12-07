@@ -47,7 +47,7 @@ $texts = @{
         game_language = 'Menu language'; game_language_note = 'The layer''s menus and overlay (F10)'
         prompts = 'Button icons'; prompts_note = 'The buttons the game shows, chosen once at the start'
         skip_intro = 'Skip the intro movie'; skip_intro_note = 'Straight to the menu'
-        st_layer = 'Layer (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), optional'; st_game = 'Game folder'; st_cache = 'Shader cache'
+        st_layer = 'Layer (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), optional'; st_dlss = 'NVIDIA DLSS, optional'; st_game = 'Game folder'; st_cache = 'Shader cache'
         found = 'found'; not_found = 'not found'; agility_missing = 'missing (required)'; fsr_missing = 'not there: the game''s own AA'
         game_ok = 'game_scarlett_master.exe found'; game_wrong = 'no game_scarlett_master.exe'; game_none = 'not chosen'
         game_empty = 'game_scarlett_master.exe is {0}: an incomplete copy of the game'; game_cloud = 'game_scarlett_master.exe is in the cloud, not on this PC'
@@ -116,6 +116,8 @@ $texts = @{
         v_borderless = 'Borderless'; v_fullscreen = 'Fullscreen'; v_windowed = 'Windowed'; v_res_default = 'Game default'
         v_fsr_native = 'FSR native (anti-aliasing only)'; v_fsr_quality = 'FSR Quality (67%)'; v_fsr_balanced = 'FSR Balanced (58%)'
         v_fsr_performance = 'FSR Performance (50%)'; v_game_taa = 'The game''s own TAA'
+        v_dlss_native = 'DLSS native (DLAA)'; v_dlss_quality = 'DLSS Quality (67%)'; v_dlss_balanced = 'DLSS Balanced (58%)'; v_dlss_performance = 'DLSS Performance (50%)'
+        dlss_missing = 'not there: Get it, or the FSR choices'
         v_newest = 'Newest'; v_sharp_default = 'FSR default'; v_off = 'Off'; v_off_f = 'Off'; v_max = 'strongest'
         v_full = 'Full'; v_1down = '1 level lower'; v_2down = '2 levels lower'; v_default = 'Default'; v_sens_default = 'default'
         v_mnk = 'Mouse and keyboard'; v_pad = 'Gamepad'
@@ -140,7 +142,7 @@ $texts = @{
         game_language = 'Idioma dos menus'; game_language_note = 'Menus e overlay da camada (F10)'
         prompts = 'Ícones dos botões'; prompts_note = 'Os botões que o jogo mostra, escolhidos uma vez ao abrir'
         skip_intro = 'Pular o vídeo de abertura'; skip_intro_note = 'Direto para o menu'
-        st_layer = 'Camada (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), opcional'; st_game = 'Pasta do jogo'; st_cache = 'Cache de shaders'
+        st_layer = 'Camada (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), opcional'; st_dlss = 'NVIDIA DLSS, opcional'; st_game = 'Pasta do jogo'; st_cache = 'Cache de shaders'
         found = 'encontrado'; not_found = 'não encontrado'; agility_missing = 'faltando (obrigatório)'; fsr_missing = 'ausente: AA do próprio jogo'
         game_ok = 'game_scarlett_master.exe encontrado'; game_wrong = 'sem game_scarlett_master.exe'; game_none = 'não escolhida'
         game_empty = 'game_scarlett_master.exe tem {0}: cópia incompleta do jogo'; game_cloud = 'game_scarlett_master.exe está na nuvem, não neste PC'
@@ -209,6 +211,8 @@ $texts = @{
         v_borderless = 'Sem bordas'; v_fullscreen = 'Tela cheia'; v_windowed = 'Em janela'; v_res_default = 'Padrão do jogo'
         v_fsr_native = 'FSR nativo (só antialiasing)'; v_fsr_quality = 'FSR Qualidade (67%)'; v_fsr_balanced = 'FSR Equilibrado (58%)'
         v_fsr_performance = 'FSR Desempenho (50%)'; v_game_taa = 'TAA do próprio jogo'
+        v_dlss_native = 'DLSS nativo (DLAA)'; v_dlss_quality = 'DLSS Qualidade (67%)'; v_dlss_balanced = 'DLSS Equilibrado (58%)'; v_dlss_performance = 'DLSS Desempenho (50%)'
+        dlss_missing = 'ausente: Baixar, ou as opções de FSR'
         v_newest = 'Mais nova'; v_sharp_default = 'Padrão do FSR'; v_off = 'Desligado'; v_off_f = 'Desligada'; v_max = 'máxima'
         v_full = 'Completo'; v_1down = '1 nível abaixo'; v_2down = '2 níveis abaixo'; v_default = 'Padrão'; v_sens_default = 'padrão'
         v_mnk = 'Mouse e teclado'; v_pad = 'Controle'
@@ -388,12 +392,22 @@ function Set-NvShaderHeap($layer) {
         [void][Windows.Forms.MessageBox]::Show(($T.m_nv_heap_failed -f $_.Exception.Message), 'Clancy', 'OK', 'Warning')
     }
 }
-# This PC, as a suggestion reads it: the graphics card with the most memory of its own (the
-# registry's qwMemorySize, which counts past 4 GB; the WMI size where it is missing), the primary
-# screen's size in pixels and the card's refresh rate, the RAM. Nothing vendor-specific.
+# This PC, as a suggestion reads it: the graphics card the layer runs on (`clancy.exe adapter`, its
+# own choice: the high-performance card on a PC with an integrated one too, whose shared memory
+# the registry may count larger), else the card with the most memory of its own by the registry
+# (qwMemorySize, which counts past 4 GB; the WMI size where it is missing); the primary screen's
+# size in pixels and the card's refresh rate; the RAM. Nothing vendor-specific.
 function Get-Hardware {
     $hw = @{ Gpu = '?'; VramGb = 0.0; ScreenW = 1920; ScreenH = 1080; Hz = 60; RamGb = 0.0 }
-    try {
+    if ($layer) {
+        try {
+            $said = & $layer.Exe 'adapter' 2>$null | Select-Object -Last 1
+            if ($LASTEXITCODE -eq 0 -and "$said" -match '^(.+)\t(\d+)\t') {
+                $hw.Gpu = $Matches[1].Trim(); $hw.VramGb = [double]$Matches[2] / 1024
+            }
+        } catch { }
+    }
+    if ($hw.VramGb -eq 0) { try {
         $best = 0
         # (Each adapter's key alone: the class also holds keys a user may not read, Properties.)
         foreach ($k in Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue) {
@@ -403,7 +417,7 @@ function Get-Hardware {
             if ($bytes -gt $best) { $best = $bytes; $hw.Gpu = [string]$p.DriverDesc }
         }
         if ($best -gt 0) { $hw.VramGb = $best / 1GB }
-    } catch { }
+    } catch { } }
     try {
         $vc = @(Get-CimInstance Win32_VideoController -ErrorAction Stop)
         if ($hw.VramGb -eq 0) {
@@ -437,6 +451,7 @@ function Get-Recommendation($hw) {
         elseif ($v -ge 11) { if ($h -le 1080) { 'fsr native' } elseif ($h -le 1440) { 'fsr quality' } else { 'fsr balanced' } }
         elseif ($v -ge 7) { if ($h -le 1080) { 'fsr quality' } elseif ($h -le 1440) { 'fsr balanced' } else { 'fsr performance' } }
         else { 'fsr performance' }
+    if ($hw.Gpu -match 'NVIDIA' -and $hw.Gpu -match 'RTX') { $r.upscaler = $r.upscaler -replace '^fsr ', 'dlss ' }
     $r.frame_rate = if ($hw.Hz -ge 59) { '60' } elseif ($hw.Hz -ge 40) { '40' } else { '30' }
     $r.texture_detail = if ($v -gt 0 -and $v -lt 7) { '1 level down' } else { 'full' }
     return $r
@@ -530,6 +545,10 @@ function Format-Bytes([int64]$n) {
 function Test-GameDir([string]$dir) {
     return (Get-GameExe $dir).State -eq 'ok'
 }
+# NVIDIA DLSS's model, from install-deps (bin\dlss, which clancy.exe looks in by itself).
+function Test-Dlss($layer) {
+    return $layer -and (Test-Path -LiteralPath (Join-Path $layer.Bin 'dlss\nvngx_dlss.dll'))
+}
 function Test-Fsr($layer) {
     return $layer -and (Test-Path -LiteralPath (Join-Path $layer.Bin 'fsr\amd_fidelityfx_loader_dx12.dll'))
 }
@@ -563,11 +582,28 @@ function Get-MenuChoices($s, $layer) {
     $file.resolution = $s.resolution
     $file.frame_rate = $s.frame_rate
     $modes = @{ 'fsr native' = 'native'; 'fsr quality' = 'quality'; 'fsr balanced' = 'balanced'; 'fsr performance' = 'performance' }
-    if ($modes.ContainsKey($s.upscaler) -and (Test-Fsr $layer)) {
-        $file.upscaler = 'fsr'
-        $file.upscaler_mode = $modes[$s.upscaler]
+    $dlssModes = @{ 'dlss native' = 'native'; 'dlss quality' = 'quality'; 'dlss balanced' = 'balanced'; 'dlss performance' = 'performance' }
+    # A DLSS choice with no DLSS here (the DLL not fetched, or another card now): the same mode by FSR.
+    $up = $s.upscaler
+    if ($dlssModes.ContainsKey($up) -and -not (Test-Dlss $layer)) { $up = 'fsr ' + $dlssModes[$up] }
+    if ($dlssModes.ContainsKey($up)) {
+        $file.upscaler = 'dlss'
+        $file.upscaler_mode = $dlssModes[$up]
         $file.upscaler_sharpening = $s.sharpening
         switch ($s.frame_generation) {
+            'dlss 2x' { $file.frame_generator = 'dlss'; $file.frame_generation = '2x' }
+            'fsr 2x' { $file.frame_generator = 'fsr'; $file.frame_generation = '2x' }
+            'mvfg 2x' { $file.frame_generator = 'mvfg'; $file.frame_generation = '2x' }
+            'mvfg 3x' { $file.frame_generator = 'mvfg'; $file.frame_generation = '3x' }
+            'mvfg 4x' { $file.frame_generator = 'mvfg'; $file.frame_generation = '4x' }
+            default { $file.frame_generation = 'off' }
+        }
+    } elseif ($modes.ContainsKey($up) -and (Test-Fsr $layer)) {
+        $file.upscaler = 'fsr'
+        $file.upscaler_mode = $modes[$up]
+        $file.upscaler_sharpening = $s.sharpening
+        switch ($s.frame_generation) {
+            'dlss 2x' { $file.frame_generator = 'dlss'; $file.frame_generation = '2x' }
             'fsr 2x' { $file.frame_generator = 'fsr'; $file.frame_generation = '2x' }
             'mvfg 2x' { $file.frame_generator = 'mvfg'; $file.frame_generation = '2x' }
             'mvfg 3x' { $file.frame_generator = 'mvfg'; $file.frame_generation = '3x' }
@@ -618,6 +654,7 @@ function Get-Environment($s, $layer, [bool]$filesWritten) {
     if ($s.skip_intro -eq 'on') { $e.CLANCY_SKIP_INTRO = '1' }
     if ($s.window_mode -eq 'fullscreen') { $e.CLANCY_DISPLAY_MODE = 'fullscreen' }
     if ($s.screen_size -eq 'on') { $e.CLANCY_DISPLAY_SIZE = 'host' }
+    if (Test-Dlss $layer) { $e.CLANCY_DLSS_PATH = Join-Path $layer.Bin 'dlss' }
     if (Test-Fsr $layer) {
         $e.CLANCY_FSR_PATH = Join-Path $layer.Bin 'fsr'
         if ($s.fsr_version -eq '3.1') { $e.CLANCY_FSR_VERSION = '3' }
@@ -683,6 +720,10 @@ function Start-Layer($s, $layer) {
 $firstOpen = -not (Test-Path -LiteralPath $ini)
 $settings = Read-Settings
 $layer = Find-Layer
+$hasNvidia = $false
+try { $hasNvidia = [bool](Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -match 'NVIDIA' -or $_.AdapterCompatibility -match 'NVIDIA' }) } catch { }
+# (For testing the NVIDIA-only parts on another card.)
+if ($env:CLANCY_LAUNCHER_NVIDIA -eq '1') { $hasNvidia = $true }
 
 if ($DryRun) {
     if (-not $layer) { 'clancy.exe not found (bin\clancy.exe or ..\target\release\clancy.exe)'; exit 1 }
@@ -1431,7 +1472,9 @@ $statusCard = New-Card $pgGame
 $statusRows = @{}
 $statusList = @()
 $onPaintDot = [Windows.Forms.PaintEventHandler]{ param($s, $e) $e.Graphics.Clear($UI.Card); Fill-Dot $e.Graphics $s.Tag 0 0 ($s.Width - 1) }
-foreach ($key in 'st_layer', 'st_agility', 'st_fsr', 'st_game', 'st_cache') {
+$statusKeys = @('st_layer', 'st_agility', 'st_fsr', 'st_game', 'st_cache')
+if ($hasNvidia) { $statusKeys = @('st_layer', 'st_agility', 'st_fsr', 'st_dlss', 'st_game', 'st_cache') }
+foreach ($key in $statusKeys) {
     $dot = New-Object Windows.Forms.Panel
     $dot.BackColor = $UI.Card; $dot.Tag = $UI.Sub
     $dot.add_Paint($onPaintDot)
@@ -1466,6 +1509,9 @@ function New-GetIt([string]$url, [string]$only) {
 }
 $getAgility = New-GetIt $agilityUrl 'agility'; $statusRows.st_agility.Btn = $getAgility; $getAgility.AccessibleName = '{0}: {1}' -f $T.get_it, $T.st_agility
 $getFsr = New-GetIt $fsrUrl 'fsr'; $statusRows.st_fsr.Btn = $getFsr; $getFsr.AccessibleName = '{0}: {1}' -f $T.get_it, $T.st_fsr
+if ($hasNvidia) {
+    $getDlss = New-GetIt 'https://github.com/NVIDIA/DLSS' 'dlss'; $statusRows.st_dlss.Btn = $getDlss; $getDlss.AccessibleName = '{0}: {1}' -f $T.get_it, $T.st_dlss
+}
 $pgGame.Items.Add(@{ K = 'status'; Panel = $statusCard; Rows = $statusList; Hidden = $false })
 
 function Set-Row([string]$key, [string]$state, [string]$text, [string]$detail = '') {
@@ -1500,6 +1546,12 @@ function Update-Status([switch]$Cache) {
     $fd = ''; if ($layer) { $fd = Join-Path $layer.Bin 'fsr' }
     if ($fs) { Set-Row 'st_fsr' 'ok' $T.found $fd } else { Set-Row 'st_fsr' 'warn' $T.fsr_missing $fd }
     $statusRows.st_fsr.ShowBtn = -not $fs
+    if ($hasNvidia) {
+        $ds = Test-Dlss $layer
+        $dd = ''; if ($layer) { $dd = Join-Path $layer.Bin 'dlss' }
+        if ($ds) { Set-Row 'st_dlss' 'ok' $T.found $dd } else { Set-Row 'st_dlss' 'warn' $T.dlss_missing $dd }
+        $statusRows.st_dlss.ShowBtn = -not $ds
+    }
     $dir = $gameBox.Text.Trim()
     $ge = Get-GameExe $dir
     $gd = $ge.State -eq 'ok'
@@ -1577,15 +1629,22 @@ foreach ($pre in @(@($T.pre_best, 'fsr native', $T.v_fsr_native), @($T.pre_balan
 }
 $presetBox.Size = New-Object Drawing.Size(($px0 - (Px 6)), (Px 30))
 [void](Add-Head $pgQuality $T.grp_aa $presetBox)
-$cUp = New-Picker @('fsr native', 'fsr quality', 'fsr balanced', 'fsr performance', 'game taa') `
-    @($T.v_fsr_native, $T.v_fsr_quality, $T.v_fsr_balanced, $T.v_fsr_performance, $T.v_game_taa) $settings.upscaler
+$upValues = @('fsr native', 'fsr quality', 'fsr balanced', 'fsr performance', 'game taa')
+$upLabels = @($T.v_fsr_native, $T.v_fsr_quality, $T.v_fsr_balanced, $T.v_fsr_performance, $T.v_game_taa)
+if ($hasNvidia) {
+    $upValues = @('dlss native', 'dlss quality', 'dlss balanced', 'dlss performance') + $upValues
+    $upLabels = @($T.v_dlss_native, $T.v_dlss_quality, $T.v_dlss_balanced, $T.v_dlss_performance) + $upLabels
+}
+$cUp = New-Picker $upValues $upLabels $settings.upscaler
 $itUp = Add-Card $pgQuality $T.upscaler $T.upscaler_note $cUp
 $cFsrV = New-Picker @('newest', '3.1') @($T.v_newest, 'FSR 3.1') $settings.fsr_version
 $itFsrV = Add-Card $pgQuality $T.fsr_version $T.fsr_version_note $cFsrV
 $cSharp = New-Picker @('default', 'off', '0.2', '0.4', '0.6', '0.8', '1') `
     @($T.v_sharp_default, $T.v_off_f, (Format-Num '0.2'), (Format-Num '0.4'), (Format-Num '0.6'), (Format-Num '0.8'), ('1 ({0})' -f $T.v_max)) $settings.sharpening
 $itSharp = Add-Card $pgQuality $T.sharpening $T.sharpening_note $cSharp
-$cFg = New-Picker @('off', 'fsr 2x', 'mvfg 2x', 'mvfg 3x', 'mvfg 4x') @($T.v_off_f, 'FSR 2×', 'MVFG 2×', 'MVFG 3×', 'MVFG 4×') $settings.frame_generation
+$fgValues = @('off', 'fsr 2x', 'mvfg 2x', 'mvfg 3x', 'mvfg 4x'); $fgLabels = @($T.v_off_f, 'FSR 2×', 'MVFG 2×', 'MVFG 3×', 'MVFG 4×')
+if ($hasNvidia) { $fgValues += 'dlss 2x'; $fgLabels += 'DLSS 2×' }
+$cFg = New-Picker $fgValues $fgLabels $settings.frame_generation
 $itFg = Add-Card $pgQuality $T.framegen $T.framegen_note $cFg
 $fsrBanner = Add-Banner $pgQuality ''
 [void](Add-Head $pgQuality $T.grp_memory)
@@ -1607,7 +1666,7 @@ function Update-Quality {
     }
     $hint = ''; $warn = $false
     if (-not $fs) { $hint = $T.no_fsr; $warn = $true }
-    elseif ($up -ne 'fsr native' -and $up -ne 'game taa') { $hint = $T.upscaling_note }
+    elseif ($up -notlike '* native' -and $up -ne 'game taa') { $hint = $T.upscaling_note }
     $fsrBanner.Text.Text = $hint; $fsrBanner.Warn = $warn; $fsrBanner.Hidden = -not $hint
     foreach ($b in $presetTiles) { $b.Enabled = $fs }
     Update-Presets
