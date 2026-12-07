@@ -44,9 +44,138 @@ use clap::{Parser, Subcommand, ValueEnum};
 /// `MIMALLOC_PURGE_DELAY` (1000 ms by default) has passed, and that expiry
 /// is checked while the allocator runs or collects, so idle time alone
 /// does not promise the memory back.
+///
+/// `CLANCY_ALLOCATOR=system` gives Rust's allocations to the system heap
+/// instead, as before mimalloc ([`Heap`]), for an A/B of its memory and
+/// time and as a way back for a PC where it misbehaves.
 #[cfg(not(feature = "diagnostics"))]
 #[global_allocator]
-static HEAP: mimalloc::MiMalloc = mimalloc::MiMalloc;
+static HEAP: Heap = Heap;
+
+/// The global allocator: mimalloc, or the system heap with
+/// `CLANCY_ALLOCATOR=system`. The choice is read once, at the first
+/// allocation, before any other thread runs, without allocating
+/// ([`system_heap`]), and never changes after: every block is freed by the
+/// allocator that gave it.
+struct Heap;
+
+/// 0 not read yet, 1 mimalloc, 2 the system heap.
+static HEAP_CHOICE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Whether `CLANCY_ALLOCATOR` asks for the system heap (`system`, any case).
+#[inline]
+pub(crate) fn system_heap() -> bool {
+    use std::sync::atomic::Ordering;
+    match HEAP_CHOICE.load(Ordering::Relaxed) {
+        1 => false,
+        2 => true,
+        _ => {
+            let system = allocator_asked_is_system();
+            HEAP_CHOICE.store(if system { 2 } else { 1 }, Ordering::Relaxed);
+            system
+        }
+    }
+}
+
+/// `CLANCY_ALLOCATOR` read into a buffer on the stack (no allocation: this
+/// runs inside the allocator).
+#[cold]
+fn allocator_asked_is_system() -> bool {
+    const NAME: [u16; 17] = {
+        let bytes = b"CLANCY_ALLOCATOR\0";
+        let mut name = [0u16; 17];
+        let mut i = 0;
+        while i < bytes.len() {
+            name[i] = bytes[i] as u16;
+            i += 1;
+        }
+        name
+    };
+    let mut value = [0u16; 16];
+    // SAFETY: a NUL-terminated name and a buffer of the length given.
+    let len = unsafe {
+        windows_sys::Win32::System::Environment::GetEnvironmentVariableW(
+            NAME.as_ptr(),
+            value.as_mut_ptr(),
+            value.len() as u32,
+        )
+    } as usize;
+    is_system_word(value.get(..len).unwrap_or(&[]))
+}
+
+/// Whether a UTF-16 value is `system` (any case, spaces around ignored).
+fn is_system_word(value: &[u16]) -> bool {
+    let space = |c: &u16| *c == u16::from(b' ') || *c == u16::from(b'\t');
+    let start = value.iter().position(|c| !space(c)).unwrap_or(value.len());
+    let end = value.iter().rposition(|c| !space(c)).map_or(start, |e| e + 1);
+    let word = &value[start..end.max(start)];
+    word.len() == 6 && word.iter().zip(b"system").all(|(&c, &w)| c < 128 && (c as u8).to_ascii_lowercase() == w)
+}
+
+// SAFETY: each call goes whole to one allocator, the same for the process's
+// life ([`system_heap`]), which upholds `GlobalAlloc`'s contract itself.
+unsafe impl std::alloc::GlobalAlloc for Heap {
+    #[inline]
+    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        // SAFETY: as the caller's.
+        unsafe { if system_heap() { std::alloc::System.alloc(layout) } else { mimalloc::MiMalloc.alloc(layout) } }
+    }
+
+    #[inline]
+    unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        // SAFETY: as the caller's.
+        unsafe {
+            if system_heap() {
+                std::alloc::System.alloc_zeroed(layout)
+            } else {
+                mimalloc::MiMalloc.alloc_zeroed(layout)
+            }
+        }
+    }
+
+    #[inline]
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
+        // SAFETY: as the caller's; given by the same allocator.
+        unsafe {
+            if system_heap() {
+                std::alloc::System.dealloc(ptr, layout);
+            } else {
+                mimalloc::MiMalloc.dealloc(ptr, layout);
+            }
+        }
+    }
+
+    #[inline]
+    unsafe fn realloc(&self, ptr: *mut u8, layout: std::alloc::Layout, new_size: usize) -> *mut u8 {
+        // SAFETY: as the caller's; given by the same allocator.
+        unsafe {
+            if system_heap() {
+                std::alloc::System.realloc(ptr, layout, new_size)
+            } else {
+                mimalloc::MiMalloc.realloc(ptr, layout, new_size)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod heap_tests {
+    use super::is_system_word;
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().collect()
+    }
+
+    #[test]
+    fn allocator_word_is_system_in_any_case_only() {
+        for v in ["system", "System", " SYSTEM ", "\tsystem"] {
+            assert!(is_system_word(&wide(v)), "{v:?}");
+        }
+        for v in ["", "mimalloc", "sys", "systems", "1", "  "] {
+            assert!(!is_system_word(&wide(v)), "{v:?}");
+        }
+    }
+}
 
 /// In diagnostics builds every block of ours is counted on its way to
 /// mimalloc (`clancy_gpu` `copystat`'s memory lines). Only this binary's own
@@ -55,7 +184,7 @@ static HEAP: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// included), leave their allocator uncounted and those counters at zero.
 #[cfg(feature = "diagnostics")]
 #[global_allocator]
-static HEAP: clancy_gpu::Counting<mimalloc::MiMalloc> = clancy_gpu::Counting(mimalloc::MiMalloc);
+static HEAP: clancy_gpu::Counting<Heap> = clancy_gpu::Counting(Heap);
 
 #[derive(Parser)]
 #[command(

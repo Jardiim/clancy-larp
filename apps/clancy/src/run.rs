@@ -31,6 +31,8 @@ pub fn run(
         Some(build) => println!("build          {} ({hash})", build.label),
         None => println!("build          unknown ({hash})"),
     }
+    let heap = if crate::system_heap() { "the system heap (CLANCY_ALLOCATOR=system)" } else { "mimalloc" };
+    println!("allocator      {heap}");
 
     let title_dir = exe.parent().unwrap_or(Path::new("."));
     // A missing manifest leaves id 0 and no storage quota.
