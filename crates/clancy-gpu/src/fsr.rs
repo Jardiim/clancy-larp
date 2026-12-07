@@ -164,6 +164,12 @@ static RUNNING: [Mutex<Option<String>>; 2] = [const { Mutex::new(None) }; 2];
 
 /// The version that answers: the one the last context made runs, else the
 /// newest the runtime offers (the one it picks).
+/// The version of the runtime running now, without asking the library (the
+/// performance panel, four times a second): `None` before its first context.
+pub(crate) fn running_version(library: ffx::Library) -> Option<String> {
+    RUNNING[library as usize].lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 pub fn version(library: ffx::Library) -> Option<String> {
     let running = RUNNING[library as usize].lock().unwrap_or_else(|e| e.into_inner()).clone();
     running.or_else(|| {
@@ -411,6 +417,7 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
     let _zone = clancy_tracy::zone!("upscaler: FSR dispatch");
     // SAFETY: the title's description of this type.
     let title = unsafe { desc.cast::<DispatchUpscale>().read_unaligned() };
+    crate::overlay::perf::note_upscale(title.render, title.upscale);
     let Some(runtime) = ctx.runtime.clone() else {
         SKIPPED.fetch_add(1, Relaxed);
         return ffx::ERROR;
@@ -420,6 +427,8 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
     let mut ran = false;
     crate::list::with_state(title_list, |list, state| {
         ran = true;
+        // Time the dispatch as its own zone in the `CLANCY_CARD_TIMES` sums.
+        crate::cardzones::own(list, "layer: upscaler (FSR)");
         let named = title.resources.map(|r| r.resource as This);
         // Each resource stated as the title states it, where that holds
         // the runtime's use; else moved for the dispatch (module comment).

@@ -119,12 +119,27 @@ impl CodeViewInfo {
     }
 }
 
+/// The fewest bytes an image can be: its DOS header (64) and a PE header
+/// (4 + 20) with the optional header of a PE32+ (240).
+const MIN_IMAGE_BYTES: usize = 64 + 24 + 240;
+
 /// Upper bound on TLS callbacks we are willing to walk (defends against garbage).
 const MAX_TLS_CALLBACKS: usize = 1024;
 
 impl ImageInfo {
     /// Parses a complete PE32+ x86-64 image from its file bytes.
     pub fn parse(data: &[u8]) -> Result<Self, PeError> {
+        // A file too short to hold the headers is no executable at all:
+        // what a copy or an extraction cut short leaves (0 bytes), or a
+        // cloud file not on the PC. Said so, not as the reader's "could not
+        // read file magic".
+        if data.len() < MIN_IMAGE_BYTES {
+            return Err(PeError::Malformed(format!(
+                "the file is {} bytes, too short for an executable: an incomplete copy of the game (a copy or an \
+                 extraction cut short, or a cloud file not on this PC); copy the game folder again",
+                data.len()
+            )));
+        }
         let kind = object::FileKind::parse(data)?;
         if kind != object::FileKind::Pe64 {
             return Err(PeError::Unsupported(format!(
@@ -399,4 +414,18 @@ fn va_to_rva(va: u64, image_base: u64) -> Result<u32, PeError> {
     va.checked_sub(image_base)
         .and_then(|rva| u32::try_from(rva).ok())
         .ok_or_else(|| PeError::Malformed(format!("VA 0x{va:x} is outside the image")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_too_short_for_an_executable_is_said_to_be_an_incomplete_copy() {
+        for data in [&[][..], &[0x4D, 0x5A][..], &[0u8; MIN_IMAGE_BYTES - 1][..]] {
+            let error = ImageInfo::parse(data).err().map(|e| e.to_string()).unwrap_or_default();
+            assert!(error.contains("an incomplete copy of the game"), "{error}");
+            assert!(error.contains(&format!("is {} bytes", data.len())), "{error}");
+        }
+    }
 }

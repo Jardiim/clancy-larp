@@ -21,6 +21,13 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ini = Join-Path $root 'launcher.ini'
 $repoUrl = 'https://github.com/ka1qux/clancy-larp'
+# The latest release, asked of GitHub's API (no sign-in; nothing of the PC is sent but the request itself).
+$releaseApi = 'https://api.github.com/repos/ka1qux/clancy-larp/releases/latest'
+# This copy's version: VERSION beside the launcher (a release folder) or at the source tree's root.
+$version = '0.0.0'
+foreach ($vf in (Join-Path $root 'VERSION'), (Join-Path (Split-Path -Parent $root) 'VERSION')) {
+    if (Test-Path -LiteralPath $vf) { $version = (Get-Content -LiteralPath $vf -TotalCount 1).Trim(); break }
+}
 $agilityUrl = 'https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.620.2'
 $fsrUrl = 'https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/main/Kits/FidelityFX/signedbin'
 
@@ -43,6 +50,21 @@ $texts = @{
         st_layer = 'Layer (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), optional'; st_game = 'Game folder'; st_cache = 'Shader cache'
         found = 'found'; not_found = 'not found'; agility_missing = 'missing (required)'; fsr_missing = 'not there: the game''s own AA'
         game_ok = 'game_scarlett_master.exe found'; game_wrong = 'no game_scarlett_master.exe'; game_none = 'not chosen'
+        game_empty = 'game_scarlett_master.exe is {0}: an incomplete copy of the game'; game_cloud = 'game_scarlett_master.exe is in the cloud, not on this PC'
+        m_game_empty = 'game_scarlett_master.exe in this folder is {0}: the game was not copied whole (a copy or an extraction cut short). Copy the game folder again.'
+        t_update = 'Updates'; b_check = 'Check now'; b_update = 'Update to v{0}'
+        upd_current = 'Installed: v{0}. '; upd_latest = 'This is the newest version.'; upd_new = 'v{0} is out: Update downloads it from GitHub, checks it and installs it over this folder (your saves, settings, cache and the DLLs stay).'
+        upd_checking = 'Looking for a newer version...'; upd_failed = 'Could not reach GitHub ({0}).'; upd_dev = 'Updates install into a release folder (from the zip); this one runs from a source tree.'
+        upd_banner = 'v{0} is out: Tools > Updates'
+        m_update = 'Update Clancy from v{0} to v{1}?`n`nThe zip (about {2} MB) comes from this project''s GitHub Releases and is checked against its published SHA-256 before anything is replaced. Your saves, settings, shader cache and the DirectX/FSR DLLs stay.'
+        m_update_done = 'Clancy is now v{0}. The launcher opens again.'; m_update_bad = 'The update was not installed: {0}'
+        m_nv_heap = 'Your NVIDIA card keeps compiled shaders in a heap of 512 MB by default, too small for this game: it can crash with "Device Lost" (0x887A0005) after a while.`n`nClancy will set it to 2048 MB in the NVIDIA driver, for clancy.exe only (a driver profile named "Clancy (shader heap)"). Windows asks for administrator permission once.`n`nSet it now?'
+        m_nv_heap_failed = 'The NVIDIA setting was not changed ({0}). The game starts anyway; you can set it later from an administrator PowerShell in the bin folder: .\clancy.exe nv-profile --mb 2048'
+        m_memory = 'Windows can give programs at most about {0:N0} GB of memory on this PC ({1:N0} GB of RAM and the page file{2}). The game commits up to about 30 GB, and Windows and other programs need their share: when it runs out, the game closes (often with "Failed to allocate").`n`nFix: {3}, then restart Windows.`n`nPlay anyway?'
+        m_memory_fixed = 'Start, type "View advanced system settings", Performance: Settings, Advanced, Virtual memory: Change; set a page file with a maximum of at least {0:N0} MB (or tick "Automatically manage")'
+        m_memory_disk = 'free at least {0:N0} GB on {1}, where Windows grows the page file, or move the page file to a drive with more space (Start, type "View advanced system settings", Performance: Settings, Advanced, Virtual memory: Change)'
+        m_memory_now = ', which can grow to {0:N0} GB'
+        m_game_cloud = 'game_scarlett_master.exe in this folder is a cloud file (OneDrive or similar) that is not on this PC. Right-click the game folder > Always keep on this device, or copy it to a folder outside the cloud.'
         cache_mb = '{0} MB (later starts are quick)'; cache_empty = 'empty (the first start compiles)'; get_it = 'Get it'; get_it_tip = 'Downloads it from the official source (Microsoft, AMD) and checks its signature'
         window = 'Window mode'; window_note = 'Alt+Enter switches while playing'
         resolution = 'Render resolution'; resolution_note = 'Default: the game''s own'
@@ -114,6 +136,21 @@ $texts = @{
         st_layer = 'Camada (clancy.exe)'; st_agility = 'Direct3D 12 Agility SDK'; st_fsr = 'AMD FidelityFX (FSR), opcional'; st_game = 'Pasta do jogo'; st_cache = 'Cache de shaders'
         found = 'encontrado'; not_found = 'não encontrado'; agility_missing = 'faltando (obrigatório)'; fsr_missing = 'ausente: AA do próprio jogo'
         game_ok = 'game_scarlett_master.exe encontrado'; game_wrong = 'sem game_scarlett_master.exe'; game_none = 'não escolhida'
+        game_empty = 'game_scarlett_master.exe tem {0}: cópia incompleta do jogo'; game_cloud = 'game_scarlett_master.exe está na nuvem, não neste PC'
+        m_game_empty = 'O game_scarlett_master.exe desta pasta tem {0}: o jogo não foi copiado inteiro (uma cópia ou extração interrompida). Copie a pasta do jogo de novo.'
+        t_update = 'Atualizações'; b_check = 'Procurar agora'; b_update = 'Atualizar para v{0}'
+        upd_current = 'Instalada: v{0}. '; upd_latest = 'Esta é a versão mais nova.'; upd_new = 'Saiu a v{0}: Atualizar baixa do GitHub, confere e instala por cima desta pasta (os saves, as configurações, o cache e as DLLs ficam).'
+        upd_checking = 'Procurando uma versão mais nova...'; upd_failed = 'Não foi possível acessar o GitHub ({0}).'; upd_dev = 'As atualizações se instalam numa pasta de release (do zip); esta roda a partir do código-fonte.'
+        upd_banner = 'Saiu a v{0}: Ferramentas > Atualizações'
+        m_update = 'Atualizar o Clancy da v{0} para a v{1}?`n`nO zip (uns {2} MB) vem das Releases deste projeto no GitHub e é conferido pelo SHA-256 publicado antes de qualquer arquivo ser trocado. Os seus saves, configurações, cache de shaders e as DLLs do DirectX/FSR ficam.'
+        m_update_done = 'O Clancy agora está na v{0}. O launcher vai abrir de novo.'; m_update_bad = 'A atualização não foi instalada: {0}'
+        m_nv_heap = 'A sua placa NVIDIA guarda os shaders compilados num espaço de 512 MB por padrão, pequeno demais para este jogo: ele pode fechar com "Device Lost" (0x887A0005) depois de um tempo.`n`nO Clancy vai ajustar para 2048 MB no driver da NVIDIA, só para o clancy.exe (um perfil do driver chamado "Clancy (shader heap)"). O Windows pede permissão de administrador uma vez.`n`nAjustar agora?'
+        m_nv_heap_failed = 'O ajuste da NVIDIA não foi feito ({0}). O jogo abre mesmo assim; dá para ajustar depois num PowerShell de administrador, na pasta bin: .\clancy.exe nv-profile --mb 2048'
+        m_memory = 'O Windows pode dar aos programas no máximo uns {0:N0} GB de memória neste PC ({1:N0} GB de RAM e o arquivo de paginação{2}). O jogo usa até uns 30 GB, e o Windows e os outros programas precisam da parte deles: quando acaba, o jogo fecha (muitas vezes com "Failed to allocate").`n`nComo resolver: {3}, depois reinicie o Windows.`n`nJogar mesmo assim?'
+        m_memory_fixed = 'Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar; defina um arquivo de paginação com máximo de pelo menos {0:N0} MB (ou marque "Gerenciar automaticamente")'
+        m_memory_disk = 'libere pelo menos {0:N0} GB em {1}, onde o Windows aumenta o arquivo de paginação, ou mude o arquivo de paginação para um disco com mais espaço (Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar)'
+        m_memory_now = ', que pode crescer até {0:N0} GB'
+        m_game_cloud = 'O game_scarlett_master.exe desta pasta é um arquivo da nuvem (OneDrive ou parecido) que não está neste PC. Clique com o botão direito na pasta do jogo > Sempre manter neste dispositivo, ou copie-a para uma pasta fora da nuvem.'
         cache_mb = '{0} MB (as próximas aberturas são rápidas)'; cache_empty = 'vazio (a primeira abertura compila)'; get_it = 'Baixar'; get_it_tip = 'Baixa da fonte oficial (Microsoft, AMD) e confere a assinatura'
         window = 'Modo de janela'; window_note = 'Alt+Enter alterna durante o jogo'
         resolution = 'Resolução de render'; resolution_note = 'Padrão: a do próprio jogo'
@@ -223,6 +260,10 @@ $defaults = [ordered]@{
     extra = ''
     close_on_play = 'on'
     last_tab = 'game'
+    # The NVIDIA shader heap (Set-NvShaderHeap): ask, done, or declined (not asked again).
+    nv_heap = 'ask'
+    # Look for a newer release when the launcher opens (Tools > Updates).
+    update_check = 'on'
 }
 function Read-Settings {
     $s = [ordered]@{}
@@ -242,9 +283,156 @@ function Write-Settings($s) {
     [IO.File]::WriteAllLines($ini, $lines, [Text.UTF8Encoding]::new($false))
 }
 
-function Test-GameDir([string]$dir) {
+# The game's executable in $dir: 'ok', 'missing', 'cloud' (a cloud placeholder not on this PC) or
+# 'empty' (under 1 MB: the real one is over 100 MB; a copy or an extraction cut short leaves 0 bytes,
+# and clancy.exe then stops at once). With the size, for the message.
+function Get-GameExe([string]$dir) {
     # A path Windows refuses (a typed < > | " or a control character) is not a game folder, not an error.
-    try { return [bool]($dir -and (Test-Path -LiteralPath (Join-Path $dir 'game_scarlett_master.exe'))) } catch { return $false }
+    try {
+        if (-not $dir) { return @{ State = 'missing'; Bytes = 0 } }
+        $exe = Join-Path $dir 'game_scarlett_master.exe'
+        if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return @{ State = 'missing'; Bytes = 0 } }
+        $f = Get-Item -LiteralPath $exe -Force
+        # FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS.
+        if (([int64]$f.Attributes -band (0x1000 -bor 0x40000 -bor 0x400000)) -ne 0) { return @{ State = 'cloud'; Bytes = $f.Length } }
+        if ($f.Length -lt 1MB) { return @{ State = 'empty'; Bytes = $f.Length } }
+        return @{ State = 'ok'; Bytes = $f.Length }
+    } catch { return @{ State = 'missing'; Bytes = 0 } }
+}
+# The most memory Windows can commit for programs on this PC, against what a run needs: $null when
+# there is room, else the warning's text. RAM plus page files: a file of a fixed size counts at its
+# maximum; one whose size Windows manages grows only as far as the drive's free space and Windows' own
+# cap for it (three times the RAM, at least 4 GB, at most an eighth of the drive) let it. A PC whose
+# page file cannot grow stops the game when the world loads. (The idea, from Ocean Drive's launcher,
+# GPL-3.0-or-later; written here anew.) The game committed up to 29.4 GB in our runs; 40 GB leaves
+# Windows and other programs their share.
+function Get-MemoryWarning {
+    $needGb = 40
+    try {
+        $ramGb = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).TotalPhysicalMemory / 1GB
+        $files = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -ErrorAction Stop).PagingFiles
+    } catch { return $null }
+    $fixedGb = 0.0; $managed = @()
+    foreach ($f in @($files)) {
+        $p = "$f".Trim() -split '\s+'
+        if (-not $p[0]) { continue }
+        $min = 0; $max = 0
+        $isManaged = $p[0].StartsWith('?') -or $p.Count -lt 3 -or (([int64]::TryParse($p[1], [ref]$min)) -and ([int64]::TryParse($p[2], [ref]$max)) -and $min -eq 0 -and $max -eq 0)
+        if ($isManaged) {
+            $drive = if ($p[0].StartsWith('?')) { $env:SystemDrive } else { $p[0].Substring(0, 2) }
+            if ($managed -notcontains $drive.ToUpper()) { $managed += $drive.ToUpper() }
+        } else {
+            $fixedGb += $max / 1024
+        }
+    }
+    if ($managed.Count -gt 0) {
+        # Mixed with fixed files, or a drive that cannot be read: not judged.
+        if ($fixedGb -gt 0) { return $null }
+        try { $nowGb = [Math]::Max(0, ((Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).SizeStoredInPagingFiles * 1KB) / 1GB) } catch { return $null }
+        $free = 0.0; $cap = 0.0
+        foreach ($d in $managed) {
+            try { $di = [IO.DriveInfo]::new($d) } catch { return $null }
+            $free += $di.AvailableFreeSpace / 1GB
+            $cap += [Math]::Min([Math]::Max(3 * $ramGb, 4), $di.TotalSize / 1GB / 8)
+        }
+        $reach = $ramGb + [Math]::Min($nowGb + $free, $cap)
+        if ($reach -ge $needGb) { return $null }
+        $byDisk = ($nowGb + $free -lt $cap) -and ($ramGb + $cap -ge $needGb)
+        $fix = if ($byDisk) { $T.m_memory_disk -f [Math]::Ceiling($needGb - $reach), ($managed -join ', ') } else { $T.m_memory_fixed -f ([Math]::Ceiling($needGb - $ramGb) * 1024) }
+        return $T.m_memory -f $reach, $ramGb, ($T.m_memory_now -f [Math]::Min($nowGb + $free, $cap)), $fix
+    }
+    $reach = $ramGb + $fixedGb
+    if ($reach -ge $needGb) { return $null }
+    return $T.m_memory -f $reach, $ramGb, ($T.m_memory_now -f $fixedGb), ($T.m_memory_fixed -f ([Math]::Ceiling($needGb - $ramGb) * 1024))
+}
+# The NVIDIA driver's shader heap for clancy.exe: 512 MB by default, too small for the game (Device
+# Lost, 0x887A0005). On an NVIDIA card whose heap is under 1024 MB, once: says why, then runs
+# `clancy.exe nv-profile --mb 2048` as administrator (Windows' own prompt). Nothing on other cards,
+# nothing once done or declined (launcher.ini nv_heap). The game starts whatever the answer.
+function Set-NvShaderHeap($layer) {
+    if ($settings.nv_heap -ne 'ask' -or -not $layer) { return }
+    try {
+        $nvidia = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -match 'NVIDIA' -or $_.AdapterCompatibility -match 'NVIDIA' })
+    } catch { return }
+    if ($nvidia.Count -eq 0) { return }
+    # The driver's answer: "<exe>: ... shader heap 2048 MiB" or "... not set (the driver's 512 MiB)".
+    $said = & $layer.Exe 'nv-profile' 2>$null
+    if ($LASTEXITCODE -ne 0) { return }
+    $mb = 512
+    if ("$said" -match 'shader heap (\d+) MiB') { $mb = [int]$Matches[1] }
+    if ($mb -ge 1024) { $settings.nv_heap = 'done'; return }
+    if ([Windows.Forms.MessageBox]::Show($T.m_nv_heap.Replace('`n', "`n"), 'Clancy', 'YesNo', 'Information') -ne 'Yes') {
+        $settings.nv_heap = 'declined'
+        return
+    }
+    try {
+        $p = Start-Process -FilePath $layer.Exe -ArgumentList @('nv-profile', '--mb', '2048') -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+        if ($p.ExitCode -eq 0) { $settings.nv_heap = 'done' } else { throw "exit code $($p.ExitCode)" }
+    } catch {
+        # Windows' prompt refused, or the driver did not save.
+        $settings.nv_heap = 'declined'
+        [void][Windows.Forms.MessageBox]::Show(($T.m_nv_heap_failed -f $_.Exception.Message), 'Clancy', 'OK', 'Warning')
+    }
+}
+# A release tag as a version: 'v1.2.3' or '1.2.3'; $null for any other (the date tags before 1.1.0).
+function ConvertTo-ReleaseVersion([string]$tag) {
+    if ($tag -match '^v?(\d{1,3})\.(\d{1,3})\.(\d{1,4})$') { return [version]("{0}.{1}.{2}" -f $Matches[1], $Matches[2], $Matches[3]) }
+    return $null
+}
+# The latest release's tag, zip and checksum assets, or $null with $script:updateError said.
+function Read-LatestRelease([string]$json) {
+    $r = $json | ConvertFrom-Json
+    $v = ConvertTo-ReleaseVersion $r.tag_name
+    if (-not $v) { return $null }
+    $zip = $r.assets | Where-Object { $_.name -like 'Clancy-*.zip' } | Select-Object -First 1
+    $sum = $r.assets | Where-Object { $_.name -like 'Clancy-*.zip.sha256' } | Select-Object -First 1
+    if (-not $zip -or -not $sum) { return $null }
+    return @{ Version = $v; Tag = $r.tag_name; Zip = $zip.browser_download_url; Bytes = [int64]$zip.size; Sum = $sum.browser_download_url; Name = $zip.name }
+}
+function New-WebClient {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $w = New-Object Net.WebClient
+    $w.Headers['User-Agent'] = 'Clancy-launcher'
+    return $w
+}
+# Downloads, checks and installs $release over this folder; $null when done, else why not.
+function Install-Update($release) {
+    if (Get-Process clancy -ErrorAction SilentlyContinue) { return $T.m_close_game }
+    $work = Join-Path $env:TEMP ('clancy-update-' + $release.Version)
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force $work | Out-Null
+    try {
+        $w = New-WebClient
+        $zip = Join-Path $work $release.Name
+        $w.DownloadFile($release.Zip, $zip)
+        $want = ($w.DownloadString($release.Sum).Trim() -split '\s+')[0].ToUpperInvariant()
+        $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToUpperInvariant()
+        if ($want -notmatch '^[0-9A-F]{64}$' -or $got -ne $want) { return "SHA-256 $got, expected $want" }
+        $x = Join-Path $work 'x'
+        Expand-Archive -LiteralPath $zip -DestinationPath $x -Force
+        $newVersion = Join-Path $x 'VERSION'
+        if (-not (Test-Path -LiteralPath (Join-Path $x 'bin\clancy.exe')) -or -not (Test-Path -LiteralPath $newVersion)) { return 'the zip is not a Clancy release folder' }
+        if ((Get-Content -LiteralPath $newVersion -TotalCount 1).Trim() -ne $release.Version.ToString()) { return 'the zip''s VERSION is not the release''s' }
+        # The replacement shaders as the release has them (a shader dropped there must go);
+        # the rest copied over, adding and replacing only: data, cache, logs, launcher.ini and
+        # the downloaded DLLs are not in the zip and stay.
+        $null = & robocopy (Join-Path $x 'bin\shader-replace') (Join-Path $root 'bin\shader-replace') /MIR /NFL /NDL /NJH /NJS /NP
+        if ($LASTEXITCODE -ge 8) { return "robocopy $LASTEXITCODE (shader-replace)" }
+        $null = & robocopy $x $root /E /XD (Join-Path $x 'bin\shader-replace') /NFL /NDL /NJH /NJS /NP
+        if ($LASTEXITCODE -ge 8) { return "robocopy $LASTEXITCODE" }
+        return $null
+    } catch {
+        return $_.Exception.Message
+    } finally {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+function Format-Bytes([int64]$n) {
+    if ($n -lt 1KB) { return "$n bytes" }
+    return ('{0:N0} KB' -f ($n / 1KB))
+}
+function Test-GameDir([string]$dir) {
+    return (Get-GameExe $dir).State -eq 'ok'
 }
 function Test-Fsr($layer) {
     return $layer -and (Test-Path -LiteralPath (Join-Path $layer.Bin 'fsr\amd_fidelityfx_loader_dx12.dll'))
@@ -1079,7 +1267,7 @@ $header.Dock = 'Top'; $header.Height = Px 66; $header.BackColor = $UI.Base
 $brand = New-Object Windows.Forms.Label
 $brand.Text = 'CLANCY'; $brand.Font = $FT.Brand; $brand.ForeColor = $UI.Text; $brand.AutoSize = $true; $brand.UseCompatibleTextRendering = $false
 $subtitle = New-Object Windows.Forms.Label
-$subtitle.Text = $T.subtitle; $subtitle.Font = $FT.Desc; $subtitle.ForeColor = $UI.Sub; $subtitle.AutoSize = $true; $subtitle.UseCompatibleTextRendering = $false
+$subtitle.Text = ('v{0}  ·  {1}' -f $version, $T.subtitle); $subtitle.Font = $FT.Desc; $subtitle.ForeColor = $UI.Sub; $subtitle.AutoSize = $true; $subtitle.UseCompatibleTextRendering = $false
 $pill = New-OwnerButton 'pill'
 $pill.TabStop = $false; $pill.Tag.State = 'ok'
 $pill.Add_Click({ if ($this.Tag.State -ne 'ok') { Select-Page 0 } })
@@ -1206,8 +1394,13 @@ function Update-Status([switch]$Cache) {
     if ($fs) { Set-Row 'st_fsr' 'ok' $T.found $fd } else { Set-Row 'st_fsr' 'warn' $T.fsr_missing $fd }
     $statusRows.st_fsr.ShowBtn = -not $fs
     $dir = $gameBox.Text.Trim()
-    $gd = Test-GameDir $dir
-    if ($gd) { Set-Row 'st_game' 'ok' $T.game_ok $dir } elseif ($gameBox.Text) { Set-Row 'st_game' 'bad' $T.game_wrong $dir } else { Set-Row 'st_game' 'bad' $T.game_none }
+    $ge = Get-GameExe $dir
+    switch ($ge.State) {
+        'ok' { Set-Row 'st_game' 'ok' $T.game_ok $dir }
+        'empty' { Set-Row 'st_game' 'bad' ($T.game_empty -f (Format-Bytes $ge.Bytes)) $dir }
+        'cloud' { Set-Row 'st_game' 'bad' $T.game_cloud $dir }
+        default { if ($gameBox.Text) { Set-Row 'st_game' 'bad' $T.game_wrong $dir } else { Set-Row 'st_game' 'bad' $T.game_none } }
+    }
     if ($layer) {
         # The cache's size: counted once, and again after Clear (not at every key typed).
         if ($Cache -or $null -eq $script:cacheMb) { $script:cacheMb = Get-FolderMb (Join-Path $layer.Home 'cache') }
@@ -1405,6 +1598,67 @@ Add-Tool $T.t_reset $T.t_reset_note $T.b_reset {
     Apply-Settings $d
 }
 Add-Tool $T.t_page $T.t_page_note $T.b_open { Start-Process $repoUrl }
+# Updates: the release folder only (bin\clancy.exe beside the launcher).
+$packagedRoot = Test-Path -LiteralPath (Join-Path $root 'bin\clancy.exe')
+$script:latest = $null
+$updButton = New-OwnerButton 'secondary' $T.b_check
+$updButton.Height = Px 32
+$updCard = Add-Card $pgTools $T.t_update ($T.upd_current -f $version) $updButton
+$script:toolButtons += $updButton
+function Set-UpdateNote([string]$text) {
+    if ($updCard.Desc) { $updCard.Desc.Text = ($T.upd_current -f $version) + $text; Layout-Page $pgTools }
+}
+# The check: GitHub's answer awaited by a timer, the window never held.
+$script:updateTask = $null
+function Start-UpdateCheck {
+    if (-not $packagedRoot) { Set-UpdateNote $T.upd_dev; $updButton.Enabled = $false; return }
+    Set-UpdateNote $T.upd_checking
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Add-Type -AssemblyName System.Net.Http
+        $client = New-Object Net.Http.HttpClient
+        $client.Timeout = [TimeSpan]::FromSeconds(10)
+        $client.DefaultRequestHeaders.Add('User-Agent', 'Clancy-launcher')
+        $script:updateTask = $client.GetStringAsync($releaseApi)
+        $updTimer.Start()
+    } catch { Set-UpdateNote ($T.upd_failed -f $_.Exception.Message) }
+}
+$updTimer = New-Object Windows.Forms.Timer
+$updTimer.Interval = 250
+$updTimer.Add_Tick({
+    $t = $script:updateTask
+    if (-not $t -or -not $t.IsCompleted) { return }
+    $updTimer.Stop(); $script:updateTask = $null
+    if ($t.IsFaulted -or $t.IsCanceled) {
+        $why = if ($t.Exception) { $t.Exception.GetBaseException().Message } else { 'timeout' }
+        Set-UpdateNote ($T.upd_failed -f $why); return
+    }
+    try { $script:latest = Read-LatestRelease $t.Result } catch { $script:latest = $null }
+    $mine = ConvertTo-ReleaseVersion $version
+    if ($script:latest -and $mine -and $script:latest.Version -gt $mine) {
+        Set-UpdateNote ($T.upd_new -f $script:latest.Version)
+        $updButton.Text = $T.b_update -f $script:latest.Version
+        $updButton.Width = [math]::Max($updButton.Width, (Measure-Width $updButton.Text $FT.Body) + (Px 36))
+        $subtitle.Text = ('v{0}  ·  {1}' -f $version, ($T.upd_banner -f $script:latest.Version))
+        $subtitle.ForeColor = $UI.Accent
+    } else {
+        Set-UpdateNote $T.upd_latest
+    }
+})
+$updButton.Add_Click({
+    $mine = ConvertTo-ReleaseVersion $version
+    if (-not ($script:latest -and $mine -and $script:latest.Version -gt $mine)) { Start-UpdateCheck; return }
+    $mb = [math]::Max(1, [math]::Round($script:latest.Bytes / 1MB))
+    if ([Windows.Forms.MessageBox]::Show(($T.m_update -f $version, $script:latest.Version, $mb).Replace('`n', "`n"), 'Clancy', 'YesNo', 'Question') -ne 'Yes') { return }
+    $form.Cursor = [Windows.Forms.Cursors]::WaitCursor
+    $why = Install-Update $script:latest
+    $form.Cursor = [Windows.Forms.Cursors]::Default
+    if ($why) { [void][Windows.Forms.MessageBox]::Show(($T.m_update_bad -f $why), 'Clancy', 'OK', 'Warning'); return }
+    [void][Windows.Forms.MessageBox]::Show(($T.m_update_done -f $script:latest.Version), 'Clancy', 'OK', 'Information')
+    Collect-Settings; Write-Settings $settings
+    Start-Process -FilePath (Join-Path $root 'Clancy.cmd') -WorkingDirectory $root
+    $form.Close()
+})
 $tw = Px 120
 foreach ($b in $toolButtons) { $tw = [math]::Max($tw, (Measure-Width $b.Text $FT.Body) + (Px 36)) }
 foreach ($b in $toolButtons) { $b.Width = $tw }
@@ -1536,11 +1790,15 @@ function Apply-Settings($s) {
 }
 
 $play.Add_Click({
-    if (-not (Test-GameDir $gameBox.Text.Trim())) {
+    $ge = Get-GameExe $gameBox.Text.Trim()
+    if ($ge.State -ne 'ok') {
         Select-Page 0
-        [void][Windows.Forms.MessageBox]::Show($T.m_folder, 'Clancy', 'OK', 'Warning')
+        $m = switch ($ge.State) { 'empty' { $T.m_game_empty -f (Format-Bytes $ge.Bytes) } 'cloud' { $T.m_game_cloud } default { $T.m_folder } }
+        [void][Windows.Forms.MessageBox]::Show($m, 'Clancy', 'OK', 'Warning')
         return
     }
+    $memory = Get-MemoryWarning
+    if ($memory -and [Windows.Forms.MessageBox]::Show($memory.Replace('`n', "`n"), 'Clancy', 'YesNo', 'Warning') -ne 'Yes') { return }
     if (-not (Test-Agility $layer)) {
         Select-Page 0
         if ([Windows.Forms.MessageBox]::Show($T.m_agility, 'Clancy', 'YesNo', 'Warning') -ne 'Yes') { return }
@@ -1548,6 +1806,7 @@ $play.Add_Click({
     if (Get-Process clancy -ErrorAction SilentlyContinue) {
         if ([Windows.Forms.MessageBox]::Show($T.m_running, 'Clancy', 'YesNo', 'Warning') -ne 'Yes') { return }
     }
+    Set-NvShaderHeap $layer
     Collect-Settings
     Write-Settings $settings
     try {
@@ -1565,6 +1824,7 @@ $langPick.Tag.OnChange = {
 }
 
 $form.Add_FormClosing({ Collect-Settings; Write-Settings $settings })
+$form.Add_Shown({ if ($settings.update_check -eq 'on') { Start-UpdateCheck } elseif (-not $packagedRoot) { Set-UpdateNote $T.upd_dev; $updButton.Enabled = $false } })
 # Controls were added with layout held (faster); let it run once now.
 foreach ($pg in $pages) { foreach ($c in $pg.Panel.Controls) { $c.ResumeLayout($false) }; $pg.Panel.ResumeLayout($false) }
 $form.ResumeLayout($true)

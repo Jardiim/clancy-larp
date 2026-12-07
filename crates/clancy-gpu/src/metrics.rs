@@ -16,7 +16,9 @@
 //!   the card, the free space of the layer's heaps there, and all the layer
 //!   holds in the PC's memory; of the free space, the streamed textures'
 //!   heaps' (`card_streamed_free_mb`), and the count of `crate::heaps`'
-//!   heaps (`layer_heaps`, 128 MB each).
+//!   heaps (`layer_heaps`, 128 MB each); then those heaps by kind (`heaps_card`, the
+//!   buffers a frame makes and lets go, and `heaps_tiles`, reserved buffers' tiles), each
+//!   with its free MB.
 
 use std::io::Write;
 use std::sync::{Mutex, OnceLock};
@@ -41,6 +43,7 @@ fn pool_columns() -> String {
         .map(|p| format!(",card_{}_mb", format!("{p:?}").to_ascii_lowercase()))
         .collect::<String>()
         + ",card_free_mb,pc_layer_mb,card_streamed_free_mb,layer_heaps,pipes_kept,pipes_used_9000f"
+        + ",heaps_card,heaps_card_free_mb,heaps_tiles,heaps_tiles_free_mb"
 }
 
 /// The account's figures in MB, in [`pool_columns`]'s order.
@@ -64,6 +67,12 @@ fn pool_figures() -> Vec<u64> {
     }
     pipes.1 += 1;
     v.extend(pipes.0);
+    // The layer's card heaps by kind: the buffers a frame makes and lets go,
+    // and the reserved buffers' tiles; each as heaps held and free MB.
+    for (heaps, free) in crate::heaps::card_kinds() {
+        v.push(heaps);
+        v.push(free >> 20);
+    }
     v
 }
 

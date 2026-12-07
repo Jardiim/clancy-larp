@@ -213,12 +213,19 @@
         "perf.1pct_low": "1% low",
         "perf.compiling": "kompilacja",
         "perf.compiling_detail": "{0} teraz, {1} w kolejce",
+        "perf.frame_gen": "generowanie klatek",
+        "perf.game_own": "własny gry",
         "perf.heaps_free": "wolne w stertach",
         "perf.longest": "najdłuższa",
+        "perf.output": "wyjście",
         "perf.pipelines": "potoki",
+        "perf.ram": "RAM",
+        "perf.ram_detail": "gra {0} GB, PC {1} / {2} GB",
+        "perf.render": "render",
         "perf.shared": "współdzielona",
         "perf.smaller_pools": "mniejsze pule",
         "perf.unnamed_vram": "bez puli",
+        "perf.upscaler": "upscaler",
         "pool.alias_pool": "pula aliasów",
         "pool.bind": "tabele wiązań",
         "pool.copies": "kopie pamięci",
@@ -481,6 +488,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (gamma 2,4)",
         "look.start.output.about": "SDR (gamma 2,4) lub HDR10 (Rec.2100 PQ; wymaga włączonego HDR w Windows). Działa od następnego uruchomienia.",
-        "look.start.output.label": "Wyjście"
+        "look.start.output.label": "Wyjście",
+        "setting.antilag2.about": "Opóźnia logikę klatki dla mniejszego opóźnienia wejścia. Wyłączone podczas generowania klatek (AMD).",
+        "setting.antilag2.label": "AMD Anti-Lag 2"
     }
 }

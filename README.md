@@ -138,9 +138,19 @@ repository.
 ### Good to know
 
 - **F10** in the game opens Clancy's menu (picture, controls, frame rate);
-  **F9** shows the performance panel.
-- Your saves stay in the Clancy folder (`data\`). To update Clancy later,
-  extract the new zip over the old folder.
+  **F9** shows the performance panel: the frame rate, the size the game
+  renders at and the output's, the upscaler and the game's and the PC's RAM.
+- The upscaler mode can be changed in F10 while playing: the picture stops a
+  moment while the game makes its render targets again, then the frame rate
+  is back. The game's own graphics options in F10 (global illumination,
+  reflections, mirrors...) are still untested: changing them while playing
+  can spoil the picture or the frame rate; restart the game after one.
+- Your saves stay in the Clancy folder (`data\`). **Updates:** the launcher
+  looks for a newer release when it opens; *Tools > Updates* downloads it,
+  checks its SHA-256 and installs it over the folder (saves, settings, cache
+  and the DLLs stay). Releases are numbered (`v1.1.0`, ...); the version is in
+  the window's header and in `VERSION`. (From v1.0.0, the first release,
+  extract the new zip over the old folder once.)
 - Something wrong? On the **Tools** page, *Logs for a bug report* > **Make zip**, and attach
   it to an [issue](https://github.com/ka1qux/clancy-larp/issues).
 
@@ -350,6 +360,7 @@ files in [docs/launchers](docs/launchers) are ready-made examples.
 |---|---|
 | The first start takes long | It is compiling every shader once; watch the counter. Later starts are quick. |
 | "No device" / closes at once | `bin\D3D12\D3D12Core.dll` is missing (the launcher's Game tab shows it): run `install-deps.cmd`. |
+| NVIDIA: "Device Lost" / 0x887A0005 after a while | The driver's shader heap is at its default 512 MB. The launcher offers to set it to 2048 MB the first time you press PLAY (Windows asks for administrator permission once); or, from an administrator PowerShell in `bin`: `.ancy.exe nv-profile --mb 2048`. |
 | Soft picture on a 1440p or 1080p screen | Turn on *Picture at the size of the screen*; use FSR native if you have the DLLs. |
 | Hitches the first time a place is seen | New pipelines are being made; they are cached for the next time, and those drawn in earlier sessions are kept in memory once made (`CLANCY_KEEP_DRAWN_PIPELINES`, on). *Make every known pipeline at the start* trades a longer start and more memory for fewer hitches. |
 | A PlayStation pad does nothing | Close Steam and DS4Windows, which take the pad. |

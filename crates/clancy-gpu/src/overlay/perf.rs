@@ -4,7 +4,10 @@
 //! thousandth of the last minute's frames and for its longest frame, how busy the card is and what
 //! a frame copies, the process's and the card's memory (the card's as use / the limit of the kept
 //! textures / budget), what of the card's memory each of the layer's pools holds
-//! (`crate::hostmem`), and the host pipelines made and being made. F9 (`clancy_hle`'s gameinput)
+//! (`crate::hostmem`), and the host pipelines made and being made; and what the picture is: the
+//! size the game renders at with the upscaler's share of the output ([`note_upscale`]), the output's
+//! size and dynamic range ([`note_output`]), the upscaler and its version with frame generation, and
+//! the game's and the PC's memory. F9 (`clancy_hle`'s gameinput)
 //! goes through its sizes: small (one line painted by [`super::painted`]: the rate, the frame time
 //! and the 1 % low), medium (this panel, as text) and off. Shown from the start with
 //! `CLANCY_PERF_OVERLAY` (`mini`, or `1` or `medium`). The settings menu, in the middle, shows
@@ -153,6 +156,50 @@ pub(super) fn generation() -> (u32, &'static str, bool, bool) {
     }
 }
 
+/// A size as 16 bits of width over 16 of height (a side of up to 65,535).
+fn pack([width, height]: [u32; 2]) -> u64 {
+    (u64::from(width.min(0xFFFF)) << 16) | u64::from(height.min(0xFFFF))
+}
+
+fn unpack(packed: u64) -> [u32; 2] {
+    [((packed >> 16) & 0xFFFF) as u32, (packed & 0xFFFF) as u32]
+}
+
+/// The upscaler's last dispatch: its render size over its output's (each
+/// [`pack`]ed, the output 0 where the upscaler does not say), and the frame
+/// it was in.
+static UPSCALE: AtomicU64 = AtomicU64::new(0);
+static UPSCALE_FRAME: AtomicU64 = AtomicU64::new(0);
+
+/// The swap chain's size, [`pack`]ed: made and resized.
+static OUTPUT: AtomicU64 = AtomicU64::new(0);
+
+/// DLSS or FSR upscaled from `render` to `output` (`[0, 0]`: not said) in
+/// this frame. Two stores, at each dispatch.
+pub(crate) fn note_upscale(render: [u32; 2], output: [u32; 2]) {
+    UPSCALE.store((pack(render) << 32) | pack(output), Ordering::Relaxed);
+    UPSCALE_FRAME.store(crate::frame::current().max(1), Ordering::Relaxed);
+}
+
+/// The swap chain was made or resized to `width` x `height`.
+pub(crate) fn note_output(width: u32, height: u32) {
+    OUTPUT.store(pack([width, height]), Ordering::Relaxed);
+}
+
+/// The game's working set and the PC's memory in use and in all: three
+/// counters the system keeps (no walk of the working set, which
+/// [`crate::host::private_resident`] is).
+fn ram() -> Option<[u64; 3]> {
+    use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    let mut c = PROCESS_MEMORY_COUNTERS { cb: size_of::<PROCESS_MEMORY_COUNTERS>() as u32, ..Default::default() };
+    let mut m = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    // SAFETY: our own process and sized structures.
+    let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) != 0 && GlobalMemoryStatusEx(&mut m) != 0 };
+    ok.then(|| [c.WorkingSetSize as u64, m.ullTotalPhys - m.ullAvailPhys, m.ullTotalPhys])
+}
+
 /// Swap chain presents so far, on either path (the title's frames, and
 /// frame generation's own with them).
 static PRESENTS: AtomicU64 = AtomicU64::new(0);
@@ -186,7 +233,7 @@ mod sampler {
 
     use super::super::{Band, Panel, Row, Span, Tone};
     use crate::hostmem::{Place, Pool};
-    use super::{BUSY, COPIED, Ordering, PRESENTS, Size, TOGGLES, session, toggles};
+    use super::{BUSY, COPIED, Ordering, PRESENTS, Size, TOGGLES, session, toggles, unpack};
 
     /// The panel's width in characters with English labels: its values are
     /// laid against it, and [`Panel::fit`] widens the panel when a
@@ -505,6 +552,40 @@ mod sampler {
                     Tone::Value,
                 ));
             }
+            // What the picture is: the size the game renders at (while
+            // DLSS or FSR upscaled in the last 2 s, with its share of the
+            // output's width), the output's size and range, the upscaler
+            // with frame generation, and the memory in the PC.
+            let text = clancy_core::i18n::text;
+            let output = unpack(super::OUTPUT.load(Ordering::Relaxed));
+            let at = super::UPSCALE_FRAME.load(Ordering::Relaxed);
+            if at != 0 && crate::frame::current().saturating_sub(at) < 120 {
+                let both = super::UPSCALE.load(Ordering::Relaxed);
+                let (render, mut to) = (unpack(both >> 32), unpack(both & 0xFFFF_FFFF));
+                if to[0] == 0 {
+                    to = output;
+                }
+                let share = (render[0] * 100).checked_div(to[0]).map_or_else(String::new, |p| format!(" ({p}%)"));
+                rows.push(line(text("perf.render"), format!("{}x{}{share}", render[0], render[1]), Tone::Value));
+            }
+            if output[0] > 0 {
+                let range = if crate::hdr::hdr_active() { "HDR10" } else { "SDR" };
+                rows.push(line(text("perf.output"), format!("{}x{} {range}", output[0], output[1]), Tone::Value));
+            }
+            let mut upscaler = crate::dlss::panel_name().unwrap_or_else(|| text("perf.game_own").to_owned());
+            let (each, generator, ..) = super::generation();
+            if each > 1 {
+                upscaler = format!("{upscaler} + {generator} {} x{each}", text("perf.frame_gen"));
+            }
+            rows.push(line(text("perf.upscaler"), upscaler, Tone::Value));
+            if let Some([game, used, total]) = super::ram() {
+                let detail = clancy_core::i18n::format(
+                    "perf.ram_detail",
+                    &[&format!("{:.1}", gb(game)), &format!("{:.1}", gb(used)), &format!("{:.0}", gb(total))],
+                );
+                let tone = if used * 10 > total * 9 { Tone::Fixed } else { Tone::Value };
+                rows.push(line(text("perf.ram"), detail, tone));
+            }
             // Memory: the process's committed private memory, labelled
             // Commit, not RAM: it counts pages committed whether in the PC's
             // physical memory or not, so it reads above the resident figure
@@ -540,6 +621,14 @@ mod sampler {
                     clancy_core::i18n::format("perf.compiling_detail", &[&making, &queued]),
                     Tone::Fixed,
                 ));
+            }
+            // AMD Anti-Lag 2: on with the frames it paced, paused while frame generation runs.
+            match crate::antilag::status() {
+                Some((true, paced)) => {
+                    rows.push(line("ANTI-LAG 2", format!("{} ({paced})", clancy_core::i18n::text("menu.choice.on")), Tone::Value))
+                }
+                Some((false, _)) => rows.push(line("ANTI-LAG 2", "paused (frame gen)", Tone::Dim)),
+                None => rows.push(line("ANTI-LAG 2", clancy_core::i18n::text("menu.choice.off"), Tone::Dim)),
             }
             Panel { columns: COLUMNS, rows }
         }

@@ -2478,6 +2478,11 @@ fn new_resource(
 
 impl Drop for Resource {
     fn drop(&mut self) {
+        if let Backing::Address(at) = self.backing
+            && crate::regions::pool_range_of(at as usize).is_some()
+        {
+            POOL_OBJECTS_ENDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
         // Out of the table of textures first: whoever looks at the ones in
         // it does so under its lock.
         if self.desc.dimension != BUFFER {
@@ -2514,6 +2519,9 @@ impl Drop for Resource {
             .get_mut()
             .unwrap_or_else(|e| e.into_inner())
             .take();
+        if made.as_ref().is_some_and(|(h, _)| std::sync::Arc::strong_count(h) > 1) {
+            OUTLIVED_HOST.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
         #[cfg(feature = "diagnostics")]
         if made
             .as_ref()
@@ -2561,6 +2569,21 @@ impl Drop for Resource {
             crate::mips::object_gone(handle);
         }
     }
+}
+
+/// Title textures released while a list or a staged view still held their
+/// host copy, and title objects in the alias pool that ended: said at each
+/// upscaler change (`crate::dlss::resetting`), to tell whether the title
+/// lets its old targets go and whether the layer keeps them after.
+static OUTLIVED_HOST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static POOL_OBJECTS_ENDED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// [`OUTLIVED_HOST`] and [`POOL_OBJECTS_ENDED`] so far.
+pub(crate) fn endings() -> [u64; 2] {
+    [
+        OUTLIVED_HOST.load(std::sync::atomic::Ordering::Relaxed),
+        POOL_OBJECTS_ENDED.load(std::sync::atomic::Ordering::Relaxed),
+    ]
 }
 
 pub(crate) extern "system" fn create_committed(

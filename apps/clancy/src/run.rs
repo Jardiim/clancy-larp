@@ -24,7 +24,7 @@ pub fn run(
     clancy_hle::modules::lifecycle::wait_for_previous();
     let cfg = clancy_core::Config::load()?;
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
-    let prepared = clancy_loader::prepare(&original)?;
+    let prepared = clancy_loader::prepare(&original).with_context(|| format!("reading the game: {}", exe.display()))?;
     let hash = prepared.original_hash.to_hex();
     let build = clancy_game::identify(&hash);
     match build {

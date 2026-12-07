@@ -86,17 +86,28 @@ a ajuda de linha de comando e fecha.
   SDR/HDR); **F9** mostra o painel de desempenho.
 - **F6** solta e recaptura o mouse; **[** e **]** mudam a sensibilidade;
   **F7** liga e desliga a primeira pessoa.
-- Para trocar o modo do upscaler (nativo, qualidade, desempenho...), escolha
-  no F10 e **reinicie o jogo** (trocar durante a partida pode deixar o jogo
-  lento até reiniciar; já estamos corrigindo).
-- Os seus saves ficam na pasta do Clancy (`data\`). Para atualizar o Clancy
-  depois, extraia o zip novo por cima da pasta antiga.
+- O modo do upscaler (nativo, qualidade, desempenho...) pode ser trocado no
+  F10 durante o jogo: a imagem para por um instante enquanto o jogo refaz as
+  texturas de tela, e o FPS volta em seguida.
+- As **opções gráficas do próprio jogo** no F10 (iluminação global, reflexos,
+  espelhos...) ainda estão em teste: trocá-las com o jogo rodando pode
+  estragar a imagem ou derrubar o FPS. Depois de mudar uma delas, reinicie o
+  jogo.
+- **F9** mostra, além do FPS: a resolução em que o jogo desenha, a de saída,
+  o upscaler ativo e a RAM do jogo e do PC.
+- Os seus saves ficam na pasta do Clancy (`data\`). **Atualizações:** o
+  launcher procura uma versão nova ao abrir; em *Ferramentas > Atualizações*
+  ele baixa, confere o SHA-256 e instala por cima da pasta (saves,
+  configurações, cache e DLLs ficam). As versões são numeradas (`v1.1.0`,
+  ...); a sua aparece no topo da janela e no arquivo `VERSION`. (Quem tem a
+  primeira, v1.0.0, extrai o zip novo por cima da pasta uma vez.)
 
 ## Deu problema?
 
 | O que acontece | O que fazer |
 |---|---|
 | Fecha na hora / "no device" | Rode o `install-deps.cmd` de novo (falta o DirectX). |
+| Placa NVIDIA: fecha com "Device Lost" / 0x887A0005 depois de um tempo | O espaço de shaders do driver está no padrão de 512 MB. Na primeira vez que você aperta **JOGAR**, o launcher oferece ajustar para 2048 MB (o Windows pede permissão de administrador uma vez). Ou, num PowerShell de administrador na pasta `bin`: `.ancy.exe nv-profile --mb 2048`. |
 | A primeira abertura demora muito | É a preparação dos shaders: acompanhe o contador. |
 | Imagem borrada num monitor 1440p ou 1080p | Na página **Tela**, deixe ligado *Imagem no tamanho da tela*; use o FSR nativo. |
 | Pequenos engasgos na primeira vez que vê um lugar | Normal: o Clancy guarda o que foi preparado para as próximas vezes. |

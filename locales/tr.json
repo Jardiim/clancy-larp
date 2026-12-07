@@ -214,12 +214,19 @@
         "perf.1pct_low": "%1 düşük",
         "perf.compiling": "derleniyor",
         "perf.compiling_detail": "{0} şimdi, {1} sırada",
+        "perf.frame_gen": "kare üretimi",
+        "perf.game_own": "oyunun kendi",
         "perf.heaps_free": "yığın boş alan",
         "perf.longest": "en uzun",
+        "perf.output": "çıkış",
         "perf.pipelines": "ardışık düzen",
+        "perf.ram": "RAM",
+        "perf.ram_detail": "oyun {0} GB, PC {1} / {2} GB",
+        "perf.render": "işleme",
         "perf.shared": "paylaşılan",
         "perf.smaller_pools": "küçük havuzlar",
         "perf.unnamed_vram": "havuzsuz VRAM",
+        "perf.upscaler": "ölçekleyici",
         "pool.alias_pool": "takma ad havuzu",
         "pool.bind": "bağlama tabloları",
         "pool.copies": "bellek kopyaları",
@@ -482,6 +489,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (gama 2,4)",
         "look.start.output.about": "SDR (gama 2,4) veya HDR10 (Rec.2100 PQ; Windows HDR açık olmalı). Bir sonraki başlatmada geçerli olur.",
-        "look.start.output.label": "Çıkış"
+        "look.start.output.label": "Çıkış",
+        "setting.antilag2.about": "Daha düşük giriş gecikmesi için oyun adımını en geç başlatır. Kare oluşturma çalışırken kendiliğinden kapanır (AMD).",
+        "setting.antilag2.label": "AMD Anti-Lag 2"
     }
 }

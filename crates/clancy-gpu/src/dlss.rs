@@ -258,16 +258,25 @@ pub(crate) fn upscaler() -> u32 {
     })
 }
 
+/// The upscaler that answers, for the performance panel: its name and, for
+/// FSR and DittoSR, the version running; `None` for the title's own.
+pub(crate) fn panel_name() -> Option<String> {
+    let with = |name: &str, library| match crate::fsr::running_version(library) {
+        Some(v) => format!("{name} {v}"),
+        None => name.to_owned(),
+    };
+    match upscaler() {
+        DLSS => Some("DLSS".to_owned()),
+        FSR => Some(with("FSR", crate::ffx::Library::Amd)),
+        DITTO => Some(with("DittoSR", crate::ffx::Library::Ditto)),
+        _ => None,
+    }
+}
+
 /// DLSS or FSR answers as the title was last told, or as asked before it
 /// was told anything (for the settings menu).
 pub(crate) fn on() -> bool {
     upscaler() != OWN
-}
-
-/// Whether an external PC upscaler (DLSS, FSR, or DittoSR) is enabled and
-/// ready to answer instead of the title's built-in temporal upscaler.
-pub fn external_active() -> bool {
-    NOT_USED.get().is_none() && upscaler_of(asked_for()) != OWN
 }
 
 /// The title's frame reset is about to set its output and render size, the
@@ -282,7 +291,23 @@ pub fn resetting() {
             scale = f32::from_bits(asked as u32),
             "upscaler: the settings' choice taken at the title's frame reset"
         );
+        say_pool("at the reset");
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(10));
+            say_pool("10 s after the reset");
+        });
     }
+}
+
+/// The alias pool's account with an upscaler change: the title's objects
+/// in it and the layouts kept, the pool objects that ended so far and the
+/// title textures released while the layer still held their host copy
+/// (a list not reset, a staged view).
+fn say_pool(when: &str) {
+    let [members, layouts, spares, reused] = crate::poolheap::alive();
+    let [outlived, ended] = crate::resource::endings();
+    let pool_mb = crate::hostmem::now().pools[crate::hostmem::Pool::AliasPool as usize][crate::hostmem::Place::Card as usize] >> 20;
+    tracing::info!(when, members, layouts, spares, reused, pool_mb, pool_objects_ended = ended, released_while_held = outlived, "alias pool");
 }
 
 /// DLSS or FSR answers in place of the title's own upscaler (for the
@@ -1714,6 +1739,7 @@ pub unsafe extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u
             map.set_f32(c"Sharpness", 0.0);
             map.set_u32(c"DLSS.Render.Subrect.Dimensions.Width", render[0]);
             map.set_u32(c"DLSS.Render.Subrect.Dimensions.Height", render[1]);
+            crate::overlay::perf::note_upscale([render[0], render[1]], [0, 0]);
             map.set_f32(c"DLSS.Pre.Exposure", if pre_exposure == 0.0 { 1.0 } else { pre_exposure });
             map.set_f32(c"DLSS.Exposure.Scale", 1.0);
             map.set_f32(c"FrameTimeDeltaInMsec", frame_ms);

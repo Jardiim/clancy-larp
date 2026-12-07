@@ -217,12 +217,19 @@
         "perf.1pct_low": "1% low",
         "perf.compiling": "compilation",
         "perf.compiling_detail": "{0} en cours, {1} en file",
+        "perf.frame_gen": "génération d'images",
+        "perf.game_own": "celui du jeu",
         "perf.heaps_free": "espace libre tas",
         "perf.longest": "plus longue",
+        "perf.output": "sortie",
         "perf.pipelines": "pipelines",
+        "perf.ram": "RAM",
+        "perf.ram_detail": "jeu {0} Go, PC {1} / {2} Go",
+        "perf.render": "rendu",
         "perf.shared": "partagée",
         "perf.smaller_pools": "petits pools",
         "perf.unnamed_vram": "hors pool",
+        "perf.upscaler": "upscaler",
         "pool.alias_pool": "pool alias",
         "pool.bind": "tables de liaison",
         "pool.copies": "copies mémoire",
@@ -485,6 +492,8 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (gamma 2,4)",
         "look.start.output.about": "SDR (gamma 2,4) ou HDR10 (Rec.2100 PQ ; HDR de Windows activé). S’applique au prochain démarrage.",
-        "look.start.output.label": "Sortie"
+        "look.start.output.label": "Sortie",
+        "setting.antilag2.about": "Démarre la logique de jeu au plus tard pour réduire la latence. Désactivé pendant la génération d'images (AMD).",
+        "setting.antilag2.label": "AMD Anti-Lag 2"
     }
 }
