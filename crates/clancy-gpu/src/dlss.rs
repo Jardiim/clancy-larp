@@ -297,7 +297,23 @@ pub fn resetting() {
             scale = f32::from_bits(asked as u32),
             "upscaler: the settings' choice taken at the title's frame reset"
         );
+        say_pool("at the reset");
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(10));
+            say_pool("10 s after the reset");
+        });
     }
+}
+
+/// The alias pool's account with an upscaler change: the title's objects
+/// in it and the layouts kept, the pool objects that ended so far and the
+/// title textures released while the layer still held their host copy
+/// (a list not reset, a staged view).
+fn say_pool(when: &str) {
+    let [members, layouts, spares, reused] = crate::poolheap::alive();
+    let [outlived, ended] = crate::resource::endings();
+    let pool_mb = crate::hostmem::now().pools[crate::hostmem::Pool::AliasPool as usize][crate::hostmem::Place::Card as usize] >> 20;
+    tracing::info!(when, members, layouts, spares, reused, pool_mb, pool_objects_ended = ended, released_while_held = outlived, "alias pool");
 }
 
 /// DLSS or FSR answers in place of the title's own upscaler (for the
