@@ -138,7 +138,13 @@ repository.
 ### Good to know
 
 - **F10** in the game opens Clancy's menu (picture, controls, frame rate);
-  **F9** shows the performance panel.
+  **F9** shows the performance panel: the frame rate, the size the game
+  renders at and the output's, the upscaler and the game's and the PC's RAM.
+- The upscaler mode can be changed in F10 while playing: the picture stops a
+  moment while the game makes its render targets again, then the frame rate
+  is back. The game's own graphics options in F10 (global illumination,
+  reflections, mirrors...) are still untested: changing them while playing
+  can spoil the picture or the frame rate; restart the game after one.
 - Your saves stay in the Clancy folder (`data\`). To update Clancy later,
   extract the new zip over the old folder.
 - Something wrong? On the **Tools** page, *Logs for a bug report* > **Make zip**, and attach

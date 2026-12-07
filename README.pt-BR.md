@@ -86,9 +86,15 @@ a ajuda de linha de comando e fecha.
   SDR/HDR); **F9** mostra o painel de desempenho.
 - **F6** solta e recaptura o mouse; **[** e **]** mudam a sensibilidade;
   **F7** liga e desliga a primeira pessoa.
-- Para trocar o modo do upscaler (nativo, qualidade, desempenho...), escolha
-  no F10 e **reinicie o jogo** (trocar durante a partida pode deixar o jogo
-  lento até reiniciar; já estamos corrigindo).
+- O modo do upscaler (nativo, qualidade, desempenho...) pode ser trocado no
+  F10 durante o jogo: a imagem para por um instante enquanto o jogo refaz as
+  texturas de tela, e o FPS volta em seguida.
+- As **opções gráficas do próprio jogo** no F10 (iluminação global, reflexos,
+  espelhos...) ainda estão em teste: trocá-las com o jogo rodando pode
+  estragar a imagem ou derrubar o FPS. Depois de mudar uma delas, reinicie o
+  jogo.
+- **F9** mostra, além do FPS: a resolução em que o jogo desenha, a de saída,
+  o upscaler ativo e a RAM do jogo e do PC.
 - Os seus saves ficam na pasta do Clancy (`data\`). Para atualizar o Clancy
   depois, extraia o zip novo por cima da pasta antiga.
 
