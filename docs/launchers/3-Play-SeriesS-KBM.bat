@@ -11,7 +11,12 @@ if not exist "%CLANCY_ROOT%\game-dir.txt" (
     exit /b 1
 )
 
+rem game-dir.txt is UTF-8 (written by 1-Select-Game-Folder.bat): read it with code page 65001, then restore.
+set "CLANCY_OLD_CP="
+for /f "tokens=2 delims=:." %%c in ('chcp') do set /a "CLANCY_OLD_CP=%%c"
+chcp 65001 >nul
 set /p "CLANCY_GAME_DIR="<"%CLANCY_ROOT%\game-dir.txt"
+if defined CLANCY_OLD_CP chcp %CLANCY_OLD_CP% >nul
 set "CLANCY_GAME_DIR=%CLANCY_GAME_DIR:"=%"
 if "%CLANCY_GAME_DIR:~-1%"=="\" set "CLANCY_GAME_DIR=%CLANCY_GAME_DIR:~0,-1%"
 set "CLANCY_GAME_EXE=%CLANCY_GAME_DIR%\game_scarlett_master.exe"
@@ -52,7 +57,7 @@ echo In-game:  F10 = Settings, F9 = Overlay, F7 = 1st-Person, Alt+Enter = Fullsc
 echo.
 
 pushd "%CLANCY_ROOT%"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$log = Join-Path (Join-Path $env:CLANCY_ROOT 'logs') ('clancy-seriess-kbm-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date)); Write-Host ('Log: ' + $log); & (Join-Path $env:CLANCY_ROOT 'bin\clancy.exe') run $env:CLANCY_GAME_EXE --console series-s --execute 2>&1 | Tee-Object -FilePath $log; exit $LASTEXITCODE"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$log = Join-Path (Join-Path $env:CLANCY_ROOT 'logs') ('clancy-seriess-kbm-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date)); Write-Host ('Log: ' + $log); & (Join-Path $env:CLANCY_ROOT 'bin\clancy.exe') run $env:CLANCY_GAME_EXE --console series-s --execute 2>&1 | Tee-Object -LiteralPath $log; exit $LASTEXITCODE"
 set "RC=%ERRORLEVEL%"
 popd
 if not "%RC%"=="0" pause

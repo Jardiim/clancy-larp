@@ -66,7 +66,7 @@ fn rename_main_module(_name: &str) -> Option<()> {
 
 /// Keeps the main module under `CLANCY_HOST_NAME` until dropped (see `apply`).
 pub struct Guard {
-    /// Held only for its `Drop` (the name goes back when the guard goes).
+    /// Held for its drop, which restores the main module's name.
     #[cfg(windows)]
     _renamed: Option<imp::Renamed>,
     name: Option<String>,

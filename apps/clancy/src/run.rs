@@ -390,7 +390,7 @@ fn bvh_builder(image: &clancy_loader::LoadedImage, hash: &str) -> Result<()> {
     Ok(())
 }
 
-/// Unless `CLANCY_UPSCALER=off`: the title's FidelityFX upscaler is answered
+/// Unless `CLANCY_UPSCALER=off` (or `0`): the title's FidelityFX upscaler is answered
 /// by DLSS, FSR or DittoSR (`clancy_gpu::dlss`, `clancy_gpu::fsr`): the four
 /// FidelityFX imports go to the layer and the title's upscaler pick is
 /// detoured to the FidelityFX path. Everything is checked first (the build's
