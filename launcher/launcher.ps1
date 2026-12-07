@@ -56,6 +56,7 @@ $texts = @{
         upd_current = 'Installed: v{0}. '; upd_latest = 'This is the newest version.'; upd_new = 'v{0} is out: Update downloads it from GitHub, checks it and installs it over this folder (your saves, settings, cache and the DLLs stay).'
         upd_checking = 'Looking for a newer version...'; upd_failed = 'Could not reach GitHub ({0}).'; upd_dev = 'Updates install into a release folder (from the zip); this one runs from a source tree.'
         upd_banner = 'v{0} is out: Tools > Updates'
+        home_upd = 'New version: v{0}'; home_upd_note = 'Update downloads it from GitHub, checks it and installs it over this folder; your saves, settings and cache stay'
         m_update = 'Update Clancy from v{0} to v{1}?`n`nThe zip (about {2} MB) comes from this project''s GitHub Releases and is checked against its published SHA-256 before anything is replaced. Your saves, settings, shader cache and the DirectX/FSR DLLs stay.'
         m_update_done = 'Clancy is now v{0}. The launcher opens again.'; m_update_bad = 'The update was not installed: {0}'
         m_nv_heap = 'Your NVIDIA card keeps compiled shaders in a heap of 512 MB by default, too small for this game: it can crash with "Device Lost" (0x887A0005) after a while.`n`nClancy will set it to 2048 MB in the NVIDIA driver, for clancy.exe only (a driver profile named "Clancy (shader heap)"). Windows asks for administrator permission once.`n`nSet it now?'
@@ -142,6 +143,7 @@ $texts = @{
         upd_current = 'Instalada: v{0}. '; upd_latest = 'Esta é a versão mais nova.'; upd_new = 'Saiu a v{0}: Atualizar baixa do GitHub, confere e instala por cima desta pasta (os saves, as configurações, o cache e as DLLs ficam).'
         upd_checking = 'Procurando uma versão mais nova...'; upd_failed = 'Não foi possível acessar o GitHub ({0}).'; upd_dev = 'As atualizações se instalam numa pasta de release (do zip); esta roda a partir do código-fonte.'
         upd_banner = 'Saiu a v{0}: Ferramentas > Atualizações'
+        home_upd = 'Nova versão disponível: v{0}'; home_upd_note = 'Atualizar baixa do GitHub, confere e instala por cima desta pasta; os saves, as configurações e o cache ficam'
         m_update = 'Atualizar o Clancy da v{0} para a v{1}?`n`nO zip (uns {2} MB) vem das Releases deste projeto no GitHub e é conferido pelo SHA-256 publicado antes de qualquer arquivo ser trocado. Os seus saves, configurações, cache de shaders e as DLLs do DirectX/FSR ficam.'
         m_update_done = 'O Clancy agora está na v{0}. O launcher vai abrir de novo.'; m_update_bad = 'A atualização não foi instalada: {0}'
         m_nv_heap = 'A sua placa NVIDIA guarda os shaders compilados num espaço de 512 MB por padrão, pequeno demais para este jogo: ele pode fechar com "Device Lost" (0x887A0005) depois de um tempo.`n`nO Clancy vai ajustar para 2048 MB no driver da NVIDIA, só para o clancy.exe (um perfil do driver chamado "Clancy (shader heap)"). O Windows pede permissão de administrador uma vez.`n`nAjustar agora?'
@@ -1287,6 +1289,11 @@ $header.Add_Resize({ Place-Header })
 
 # --- Game ------------------------------------------------------------------------------------------
 $pgGame = New-Page 'game' $T.tab_game 0xE7FC
+# A newer release (Start-UpdateCheck): shown at the top of the first page, with its button.
+$homeUpdButton = New-OwnerButton 'secondary' ''
+$homeUpdButton.Height = Px 32
+$homeUpd = Add-Card $pgGame ' ' $T.home_upd_note $homeUpdButton
+$homeUpd.Hidden = $true
 [void](Add-Head $pgGame $T.grp_game)
 $gameField = New-Field $settings.game_dir
 $gameBox = $gameField.Tag
@@ -1627,14 +1634,15 @@ function Start-UpdateCheck {
 $updTimer = New-Object Windows.Forms.Timer
 $updTimer.Interval = 250
 $updTimer.Add_Tick({
-    $t = $script:updateTask
-    if (-not $t -or -not $t.IsCompleted) { return }
+    # (Not $t: names ignore case, and $t is the text table $T.)
+    $task = $script:updateTask
+    if (-not $task -or -not $task.IsCompleted) { return }
     $updTimer.Stop(); $script:updateTask = $null
-    if ($t.IsFaulted -or $t.IsCanceled) {
-        $why = if ($t.Exception) { $t.Exception.GetBaseException().Message } else { 'timeout' }
+    if ($task.IsFaulted -or $task.IsCanceled) {
+        $why = if ($task.Exception) { $task.Exception.GetBaseException().Message } else { 'timeout' }
         Set-UpdateNote ($T.upd_failed -f $why); return
     }
-    try { $script:latest = Read-LatestRelease $t.Result } catch { $script:latest = $null }
+    try { $script:latest = Read-LatestRelease $task.Result } catch { $script:latest = $null }
     $mine = ConvertTo-ReleaseVersion $version
     if ($script:latest -and $mine -and $script:latest.Version -gt $mine) {
         Set-UpdateNote ($T.upd_new -f $script:latest.Version)
@@ -1642,11 +1650,16 @@ $updTimer.Add_Tick({
         $updButton.Width = [math]::Max($updButton.Width, (Measure-Width $updButton.Text $FT.Body) + (Px 36))
         $subtitle.Text = ('v{0}  ·  {1}' -f $version, ($T.upd_banner -f $script:latest.Version))
         $subtitle.ForeColor = $UI.Accent
+        $homeUpd.Title.Text = $T.home_upd -f $script:latest.Version
+        $homeUpdButton.Text = $T.b_update -f $script:latest.Version
+        $homeUpdButton.Width = (Measure-Width $homeUpdButton.Text $FT.Body) + (Px 36)
+        $homeUpd.Hidden = $false
+        Layout-Page $pgGame
     } else {
         Set-UpdateNote $T.upd_latest
     }
 })
-$updButton.Add_Click({
+$onUpdate = {
     $mine = ConvertTo-ReleaseVersion $version
     if (-not ($script:latest -and $mine -and $script:latest.Version -gt $mine)) { Start-UpdateCheck; return }
     $mb = [math]::Max(1, [math]::Round($script:latest.Bytes / 1MB))
@@ -1659,7 +1672,9 @@ $updButton.Add_Click({
     Collect-Settings; Write-Settings $settings
     Start-Process -FilePath (Join-Path $root 'Clancy.cmd') -WorkingDirectory $root
     $form.Close()
-})
+}
+$updButton.Add_Click($onUpdate)
+$homeUpdButton.Add_Click($onUpdate)
 $tw = Px 120
 foreach ($b in $toolButtons) { $tw = [math]::Max($tw, (Measure-Width $b.Text $FT.Body) + (Px 36)) }
 foreach ($b in $toolButtons) { $b.Width = $tw }
