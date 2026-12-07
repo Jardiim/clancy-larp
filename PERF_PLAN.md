@@ -130,6 +130,31 @@ at the render size as anti-aliasing alone, 60 fps cap.
   AMD; ~1,500 in 10 minutes). Both off by default here.
   `CLANCY_LOOP_EXIT` and `CLANCY_JOIN_EDGES` (fewer VGPRs on AMD) stay on.
 
+### 07/12 (batch 8, to 1.5.0)
+
+- First start after a translation change, offline (`clancy translate
+  --pipelines`, 93,836 stored programs, empty caches, RX 7800 XT): 1.4.0
+  913 s, batch 8 470 s (CLANCY_HOST_AMD=1 translates as for an AMD card).
+  An in-game first start that looked slower (~9 min of compute pipelines)
+  was a cold driver cache after the translation changed, not a regression.
+- Not widening lane-skipped compute programs on AMD (the AMD fork's fix of
+  an RX 9070 XT compiler crash) is the default; `CLANCY_AMD_WIDEN=1` widens
+  as before. Translation time the same either way (53 s / 52 s).
+- FSR frame generation 2x, same apartment scene, 5.5 min each: through
+  AMD's swap chain (`CLANCY_FSR_FG_PROXY=1`) title 25.2 fps median, 49-54
+  pictures shown a second; on the layer's pacer 25.1 fps, 51-60 shown,
+  between shown pictures median 19 ms, 95th percentile 21-25 ms. No errors
+  either way. AMD's swap chain presents on its own thread, so its evenness
+  is not measured from inside (needs PresentMon): off by default.
+- The AMD fork's "only the pacer presents" (b4cab91) not taken: the title's
+  present showed no wait on our Present (title rate equal with and without
+  AMD's swap chain); it would rework the pacer's locks.
+- Default settings, first 120 s in the world, 1.4.0 against batch 8: median
+  30.22 / 29.95 ms, P99 46.05 / 46.16 ms, commit at 120 s 22.7 / 22.8 GB,
+  VRAM 9.98 / 10.06 GB: the same (batch 8 is fixes and options).
+- Disk: the debug incremental cache had reached 89 GB and filled C:; tests
+  run with CARGO_INCREMENTAL=0 since.
+
 ## Next
 
 - Card time: the heaviest programs (replacement shaders, or translator
