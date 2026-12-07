@@ -45,15 +45,18 @@ use clap::{Parser, Subcommand, ValueEnum};
 /// is checked while the allocator runs or collects, so idle time alone
 /// does not promise the memory back.
 ///
-/// `CLANCY_ALLOCATOR=system` gives Rust's allocations to the system heap
-/// instead, as before mimalloc ([`Heap`]), for an A/B of its memory and
-/// time and as a way back for a PC where it misbehaves.
+/// The system heap is the default since 1.3.3 ([`Heap`]); mimalloc only with
+/// `CLANCY_ALLOCATOR=mimalloc`. Three runs of each on the standard script, the
+/// first 120 s in the world: frame times the same (median 37.1 against 37.6
+/// ms, p99 48.0 against 47.2), and the system heap 0.7 to 1.0 GB less
+/// committed memory and 0.1 to 0.2 GB less working set. Commit is what ran
+/// short on a 16 GB PC (issue #6).
 #[cfg(not(feature = "diagnostics"))]
 #[global_allocator]
 static HEAP: Heap = Heap;
 
-/// The global allocator: mimalloc, or the system heap with
-/// `CLANCY_ALLOCATOR=system`. The choice is read once, at the first
+/// The global allocator: the system heap, or mimalloc with
+/// `CLANCY_ALLOCATOR=mimalloc`. The choice is read once, at the first
 /// allocation, before any other thread runs, without allocating
 /// ([`system_heap`]), and never changes after: every block is freed by the
 /// allocator that gave it.
@@ -62,7 +65,8 @@ struct Heap;
 /// 0 not read yet, 1 mimalloc, 2 the system heap.
 static HEAP_CHOICE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-/// Whether `CLANCY_ALLOCATOR` asks for the system heap (`system`, any case).
+/// Whether the system heap is the allocator: unless `CLANCY_ALLOCATOR` is
+/// `mimalloc` (any case).
 #[inline]
 pub(crate) fn system_heap() -> bool {
     use std::sync::atomic::Ordering;
@@ -100,16 +104,16 @@ fn allocator_asked_is_system() -> bool {
             value.len() as u32,
         )
     } as usize;
-    is_system_word(value.get(..len).unwrap_or(&[]))
+    !is_mimalloc_word(value.get(..len).unwrap_or(&[]))
 }
 
-/// Whether a UTF-16 value is `system` (any case, spaces around ignored).
-fn is_system_word(value: &[u16]) -> bool {
+/// Whether a UTF-16 value is `mimalloc` (any case, spaces around ignored).
+fn is_mimalloc_word(value: &[u16]) -> bool {
     let space = |c: &u16| *c == u16::from(b' ') || *c == u16::from(b'\t');
     let start = value.iter().position(|c| !space(c)).unwrap_or(value.len());
     let end = value.iter().rposition(|c| !space(c)).map_or(start, |e| e + 1);
     let word = &value[start..end.max(start)];
-    word.len() == 6 && word.iter().zip(b"system").all(|(&c, &w)| c < 128 && (c as u8).to_ascii_lowercase() == w)
+    word.len() == 8 && word.iter().zip(b"mimalloc").all(|(&c, &w)| c < 128 && (c as u8).to_ascii_lowercase() == w)
 }
 
 // SAFETY: each call goes whole to one allocator, the same for the process's
@@ -160,7 +164,7 @@ unsafe impl std::alloc::GlobalAlloc for Heap {
 
 #[cfg(test)]
 mod heap_tests {
-    use super::is_system_word;
+    use super::is_mimalloc_word;
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().collect()
@@ -180,12 +184,12 @@ mod heap_tests {
     }
 
     #[test]
-    fn allocator_word_is_system_in_any_case_only() {
-        for v in ["system", "System", " SYSTEM ", "\tsystem"] {
-            assert!(is_system_word(&wide(v)), "{v:?}");
+    fn only_the_word_mimalloc_picks_mimalloc() {
+        for v in ["mimalloc", "MiMalloc", " MIMALLOC ", "\tmimalloc"] {
+            assert!(is_mimalloc_word(&wide(v)), "{v:?}");
         }
-        for v in ["", "mimalloc", "sys", "systems", "1", "  "] {
-            assert!(!is_system_word(&wide(v)), "{v:?}");
+        for v in ["", "system", "mimallocs", "mi", "1", "  "] {
+            assert!(!is_mimalloc_word(&wide(v)), "{v:?}");
         }
     }
 }

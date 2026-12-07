@@ -32,11 +32,11 @@ pub fn run(
         None => println!("build          unknown ({hash})"),
     }
     if crate::system_heap() {
-        println!("allocator      the system heap (CLANCY_ALLOCATOR=system)");
+        println!("allocator      the system heap (CLANCY_ALLOCATOR=mimalloc for mimalloc)");
     } else {
         match crate::purge_delay_set() {
-            Some(ms) => println!("allocator      mimalloc, freed pages given back after {ms} ms (CLANCY_MIMALLOC_PURGE_DELAY)"),
-            None => println!("allocator      mimalloc, its own purge delay"),
+            Some(ms) => println!("allocator      mimalloc (CLANCY_ALLOCATOR), freed pages given back after {ms} ms (CLANCY_MIMALLOC_PURGE_DELAY)"),
+            None => println!("allocator      mimalloc (CLANCY_ALLOCATOR), its own purge delay"),
         }
     }
 
