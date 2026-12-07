@@ -45,6 +45,10 @@ $texts = @{
         game_ok = 'game_scarlett_master.exe found'; game_wrong = 'no game_scarlett_master.exe'; game_none = 'not chosen'
         game_empty = 'game_scarlett_master.exe is {0}: an incomplete copy of the game'; game_cloud = 'game_scarlett_master.exe is in the cloud, not on this PC'
         m_game_empty = 'game_scarlett_master.exe in this folder is {0}: the game was not copied whole (a copy or an extraction cut short). Copy the game folder again.'
+        m_memory = 'Windows can give programs at most about {0:N0} GB of memory on this PC ({1:N0} GB of RAM and the page file{2}). The game commits up to about 30 GB, and Windows and other programs need their share: when it runs out, the game closes (often with "Failed to allocate").`n`nFix: {3}, then restart Windows.`n`nPlay anyway?'
+        m_memory_fixed = 'Start, type "View advanced system settings", Performance: Settings, Advanced, Virtual memory: Change; set a page file with a maximum of at least {0:N0} MB (or tick "Automatically manage")'
+        m_memory_disk = 'free at least {0:N0} GB on {1}, where Windows grows the page file, or move the page file to a drive with more space (Start, type "View advanced system settings", Performance: Settings, Advanced, Virtual memory: Change)'
+        m_memory_now = ', which can grow to {0:N0} GB'
         m_game_cloud = 'game_scarlett_master.exe in this folder is a cloud file (OneDrive or similar) that is not on this PC. Right-click the game folder > Always keep on this device, or copy it to a folder outside the cloud.'
         cache_mb = '{0} MB (later starts are quick)'; cache_empty = 'empty (the first start compiles)'; get_it = 'Get it'; get_it_tip = 'Downloads it from the official source (Microsoft, AMD) and checks its signature'
         window = 'Window mode'; window_note = 'Alt+Enter switches while playing'
@@ -119,6 +123,10 @@ $texts = @{
         game_ok = 'game_scarlett_master.exe encontrado'; game_wrong = 'sem game_scarlett_master.exe'; game_none = 'não escolhida'
         game_empty = 'game_scarlett_master.exe tem {0}: cópia incompleta do jogo'; game_cloud = 'game_scarlett_master.exe está na nuvem, não neste PC'
         m_game_empty = 'O game_scarlett_master.exe desta pasta tem {0}: o jogo não foi copiado inteiro (uma cópia ou extração interrompida). Copie a pasta do jogo de novo.'
+        m_memory = 'O Windows pode dar aos programas no máximo uns {0:N0} GB de memória neste PC ({1:N0} GB de RAM e o arquivo de paginação{2}). O jogo usa até uns 30 GB, e o Windows e os outros programas precisam da parte deles: quando acaba, o jogo fecha (muitas vezes com "Failed to allocate").`n`nComo resolver: {3}, depois reinicie o Windows.`n`nJogar mesmo assim?'
+        m_memory_fixed = 'Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar; defina um arquivo de paginação com máximo de pelo menos {0:N0} MB (ou marque "Gerenciar automaticamente")'
+        m_memory_disk = 'libere pelo menos {0:N0} GB em {1}, onde o Windows aumenta o arquivo de paginação, ou mude o arquivo de paginação para um disco com mais espaço (Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar)'
+        m_memory_now = ', que pode crescer até {0:N0} GB'
         m_game_cloud = 'O game_scarlett_master.exe desta pasta é um arquivo da nuvem (OneDrive ou parecido) que não está neste PC. Clique com o botão direito na pasta do jogo > Sempre manter neste dispositivo, ou copie-a para uma pasta fora da nuvem.'
         cache_mb = '{0} MB (as próximas aberturas são rápidas)'; cache_empty = 'vazio (a primeira abertura compila)'; get_it = 'Baixar'; get_it_tip = 'Baixa da fonte oficial (Microsoft, AMD) e confere a assinatura'
         window = 'Modo de janela'; window_note = 'Alt+Enter alterna durante o jogo'
@@ -263,6 +271,52 @@ function Get-GameExe([string]$dir) {
         if ($f.Length -lt 1MB) { return @{ State = 'empty'; Bytes = $f.Length } }
         return @{ State = 'ok'; Bytes = $f.Length }
     } catch { return @{ State = 'missing'; Bytes = 0 } }
+}
+# The most memory Windows can commit for programs on this PC, against what a run needs: $null when
+# there is room, else the warning's text. RAM plus page files: a file of a fixed size counts at its
+# maximum; one whose size Windows manages grows only as far as the drive's free space and Windows' own
+# cap for it (three times the RAM, at least 4 GB, at most an eighth of the drive) let it. A PC whose
+# page file cannot grow stops the game when the world loads. (The idea, from Ocean Drive's launcher,
+# GPL-3.0-or-later; written here anew.) The game committed up to 29.4 GB in our runs; 40 GB leaves
+# Windows and other programs their share.
+function Get-MemoryWarning {
+    $needGb = 40
+    try {
+        $ramGb = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).TotalPhysicalMemory / 1GB
+        $files = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -ErrorAction Stop).PagingFiles
+    } catch { return $null }
+    $fixedGb = 0.0; $managed = @()
+    foreach ($f in @($files)) {
+        $p = "$f".Trim() -split '\s+'
+        if (-not $p[0]) { continue }
+        $min = 0; $max = 0
+        $isManaged = $p[0].StartsWith('?') -or $p.Count -lt 3 -or (([int64]::TryParse($p[1], [ref]$min)) -and ([int64]::TryParse($p[2], [ref]$max)) -and $min -eq 0 -and $max -eq 0)
+        if ($isManaged) {
+            $drive = if ($p[0].StartsWith('?')) { $env:SystemDrive } else { $p[0].Substring(0, 2) }
+            if ($managed -notcontains $drive.ToUpper()) { $managed += $drive.ToUpper() }
+        } else {
+            $fixedGb += $max / 1024
+        }
+    }
+    if ($managed.Count -gt 0) {
+        # Mixed with fixed files, or a drive that cannot be read: not judged.
+        if ($fixedGb -gt 0) { return $null }
+        try { $nowGb = [Math]::Max(0, ((Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).SizeStoredInPagingFiles * 1KB) / 1GB) } catch { return $null }
+        $free = 0.0; $cap = 0.0
+        foreach ($d in $managed) {
+            try { $di = [IO.DriveInfo]::new($d) } catch { return $null }
+            $free += $di.AvailableFreeSpace / 1GB
+            $cap += [Math]::Min([Math]::Max(3 * $ramGb, 4), $di.TotalSize / 1GB / 8)
+        }
+        $reach = $ramGb + [Math]::Min($nowGb + $free, $cap)
+        if ($reach -ge $needGb) { return $null }
+        $byDisk = ($nowGb + $free -lt $cap) -and ($ramGb + $cap -ge $needGb)
+        $fix = if ($byDisk) { $T.m_memory_disk -f [Math]::Ceiling($needGb - $reach), ($managed -join ', ') } else { $T.m_memory_fixed -f ([Math]::Ceiling($needGb - $ramGb) * 1024) }
+        return $T.m_memory -f $reach, $ramGb, ($T.m_memory_now -f [Math]::Min($nowGb + $free, $cap)), $fix
+    }
+    $reach = $ramGb + $fixedGb
+    if ($reach -ge $needGb) { return $null }
+    return $T.m_memory -f $reach, $ramGb, ($T.m_memory_now -f $fixedGb), ($T.m_memory_fixed -f ([Math]::Ceiling($needGb - $ramGb) * 1024))
 }
 function Format-Bytes([int64]$n) {
     if ($n -lt 1KB) { return "$n bytes" }
@@ -1573,6 +1627,8 @@ $play.Add_Click({
         [void][Windows.Forms.MessageBox]::Show($m, 'Clancy', 'OK', 'Warning')
         return
     }
+    $memory = Get-MemoryWarning
+    if ($memory -and [Windows.Forms.MessageBox]::Show($memory.Replace('`n', "`n"), 'Clancy', 'YesNo', 'Warning') -ne 'Yes') { return }
     if (-not (Test-Agility $layer)) {
         Select-Page 0
         if ([Windows.Forms.MessageBox]::Show($T.m_agility, 'Clancy', 'YesNo', 'Warning') -ne 'Yes') { return }
