@@ -641,9 +641,13 @@ impl LoaderLock {
 /// What `CLANCY_PROMPTS` asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PromptsAsked {
-    /// `auto`, and unset, empty or unknown: chosen at start.
+    /// `auto`: chosen at start.
     Auto,
-    /// `xbox`: the title's own prompts.
+    /// `xbox`, and unset, empty or unknown: the title's own prompts. The
+    /// default the launcher and the F10 menu show; the F10 menu keeps no
+    /// value for it, so unset must mean it too (with `auto` as the default, a
+    /// player who chose Xbox, or chose nothing, got key caps whenever no
+    /// controller was seen at the start).
     Xbox,
     /// `playstation` (`ps`, `dualsense`) or `keys` (`keycaps`, `keyboard`, `kb`).
     Forced(clancy_game::prompts::Style),
@@ -664,10 +668,10 @@ fn prompts_asked(value: Option<&std::ffi::OsStr>) -> PromptsAsked {
         "xbox",
     ];
     match clancy_core::switch::word_in("CLANCY_PROMPTS", value, &words) {
-        Some("xbox") => PromptsAsked::Xbox,
+        Some("auto") => PromptsAsked::Auto,
         Some("playstation" | "ps" | "dualsense") => PromptsAsked::Forced(Style::PlayStation),
         Some("keys" | "keycaps" | "keyboard" | "kb") => PromptsAsked::Forced(Style::KeyCaps),
-        _ => PromptsAsked::Auto,
+        _ => PromptsAsked::Xbox,
     }
 }
 
@@ -729,7 +733,7 @@ mod prompt_style_tests {
     #[test]
     fn prompts_variable_maps_each_word_to_its_style() {
         let asked = |v: &str| prompts_asked(Some(OsStr::new(v)));
-        assert_eq!(prompts_asked(None), PromptsAsked::Auto, "unset");
+        assert_eq!(prompts_asked(None), PromptsAsked::Xbox, "unset");
         assert_eq!(asked("auto"), PromptsAsked::Auto);
         assert_eq!(asked("xbox"), PromptsAsked::Xbox);
         for v in ["playstation", "ps", "dualsense", " PS "] {
@@ -741,10 +745,10 @@ mod prompt_style_tests {
     }
 
     #[test]
-    fn prompts_variable_reads_empty_and_unknown_as_auto() {
+    fn prompts_variable_reads_empty_and_unknown_as_xbox() {
         for v in ["", "key", "playstation5", "1"] {
             let asked = prompts_asked(Some(OsStr::new(v)));
-            assert_eq!(asked, PromptsAsked::Auto, "{v:?}");
+            assert_eq!(asked, PromptsAsked::Xbox, "{v:?}");
         }
     }
 
