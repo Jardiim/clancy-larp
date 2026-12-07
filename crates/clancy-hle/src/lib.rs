@@ -73,6 +73,7 @@ pub use clancy_gpu::streamed;
 pub use clancy_gpu::tablefill;
 pub use clancy_gpu::texevents;
 pub use clancy_gpu::wcheap;
+pub use clancy_gpu::host_adapter;
 
 use clancy_loader::{ImportResolver, Provenance, Resolution};
 use clancy_pe::ImportSymbol;

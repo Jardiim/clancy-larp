@@ -2260,6 +2260,43 @@ fn create() -> windows::core::Result<Host> {
 /// that lacks `D3D12_OPTIONS12.EnhancedBarriersSupported`. Falls back to the
 /// default adapter if `IDXGIFactory6` enumeration yields none.
 unsafe fn create_host_device() -> windows::core::Result<ID3D12Device> {
+    // SAFETY: as select_host_adapter.
+    let (device, desc) = unsafe { select_host_adapter() }?;
+    // SAFETY: live D3D12 device.
+    crate::mfg::set_device_adapter(desc.map_or_else(|| unsafe { device.GetAdapterLuid() }, |d| d.AdapterLuid));
+    Ok(device)
+}
+
+/// The graphics card the layer runs on, for `clancy adapter` (the
+/// launcher's recommended settings): its name, its own memory in bytes and
+/// its vendor id, by the same choice as [`create_host_device`] (on a PC with
+/// an integrated and a separate card, the high-performance one). `None`:
+/// no card makes a device the layer can use.
+pub fn host_adapter() -> Option<(String, u64, u32)> {
+    // SAFETY: device creation and plain queries; the device is dropped here.
+    let (device, desc) = unsafe { select_host_adapter() }.ok()?;
+    let desc = match desc {
+        Some(d) => d,
+        None => {
+            // The default adapter's description, by its LUID.
+            // SAFETY: plain queries.
+            unsafe {
+                CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))
+                    .ok()?
+                    .EnumAdapterByLuid::<IDXGIAdapter1>(device.GetAdapterLuid())
+                    .ok()?
+                    .GetDesc1()
+                    .ok()?
+            }
+        }
+    };
+    let end = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
+    Some((String::from_utf16_lossy(&desc.Description[..end]), desc.DedicatedVideoMemory as u64, desc.VendorId))
+}
+
+/// [`create_host_device`]'s choice: the device and, where the enumeration
+/// gave it, its adapter's description.
+unsafe fn select_host_adapter() -> windows::core::Result<(ID3D12Device, Option<DXGI_ADAPTER_DESC1>)> {
     let mut last_err: Option<windows::core::Error> = None;
     if let Ok(factory) = unsafe { CreateDXGIFactory2::<IDXGIFactory6>(DXGI_CREATE_FACTORY_FLAGS(0)) } {
         let mut idx = 0u32;
@@ -2288,19 +2325,13 @@ unsafe fn create_host_device() -> windows::core::Result<ID3D12Device> {
             match created {
                 Ok(dev) => match enhanced_barriers(&dev) {
                     Ok(()) => {
-                        if let Some(ref d) = desc {
-                            crate::mfg::set_device_adapter(d.AdapterLuid);
-                        } else {
-                            // SAFETY: live D3D12 device.
-                            crate::mfg::set_device_adapter(unsafe { dev.GetAdapterLuid() });
-                        }
                         tracing::info!(
                             adapter = %name,
                             vendor = format_args!("{vendor:#06x}"),
                             vram_mb,
                             "host device: selected high-performance adapter"
                         );
-                        return Ok(dev);
+                        return Ok((dev, desc));
                     }
                     Err(e) => {
                         tracing::info!(
@@ -2330,9 +2361,7 @@ unsafe fn create_host_device() -> windows::core::Result<ID3D12Device> {
     unsafe { D3D12CreateDevice(None, D3D_FEATURE_LEVEL_12_0, &mut device) }.map_err(|e| last_err.clone().unwrap_or(e))?;
     let device = device.ok_or_else(|| last_err.clone().unwrap_or_else(windows::core::Error::empty))?;
     enhanced_barriers(&device).map_err(|e| last_err.unwrap_or(e))?;
-    // SAFETY: live D3D12 device.
-    crate::mfg::set_device_adapter(unsafe { device.GetAdapterLuid() });
-    Ok(device)
+    Ok((device, None))
 }
 
 /// What the host device must have for the layer's barriers: D3D12 enhanced

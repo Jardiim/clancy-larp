@@ -140,6 +140,10 @@ enum Command {
     /// Bundle the latest logs and settings into a `.zip` with the Windows
     /// username stripped out for safe bug reports.
     ZipLogs,
+    /// Print the graphics card the layer runs on, as it chooses it (the
+    /// high-performance one on a PC with two): its name, its own memory in
+    /// MiB and its vendor id, separated by tabs. For the launcher.
+    Adapter,
     /// Inspect or set NVIDIA's shader heap (driver setting `0x001ABC0F`) to
     /// 1024 or 2048 MiB to prevent `0x887A0005` Device Lost crashes.
     #[cfg(windows)]
@@ -258,6 +262,13 @@ fn main() -> Result<()> {
         }
         Command::Config => show_config(),
         Command::ZipLogs => ziplogs::run(),
+        Command::Adapter => match clancy_hle::host_adapter() {
+            Some((name, bytes, vendor)) => {
+                println!("{name}\t{}\t{vendor:#06x}", bytes >> 20);
+                Ok(())
+            }
+            None => anyhow::bail!("no graphics card makes a device the layer can use"),
+        },
         #[cfg(windows)]
         Command::NvProfile { mb, remove, exes } => {
             let own = std::env::current_exe()
