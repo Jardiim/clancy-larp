@@ -708,6 +708,10 @@ impl Shader {
         // boats and window lights on RX 9070 / 9060 cards, and a compute program that faulted
         // on an RX 6650 XT. Marking those non-uniform instead made AMD's shader compiler crash
         // while the pipelines were made, so they keep the index as it is.
+        // Programs named in `heap_nonuniform_programs` (RDNA 2: two compute programs whose lanes
+        // hold different indices without the mark) have every non-constant index marked.
+        let nonuniform = nonuniform
+            || (!matches!(index, V::Const(_)) && super::lower::heap_nonuniform_here());
         let index = if super::lower::heap_first_lane()
             && self.pixel
             && !nonuniform

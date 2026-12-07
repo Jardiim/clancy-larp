@@ -93,6 +93,7 @@ pub fn sources() -> &'static [&'static str] {
 pub const SWITCHES: &[&str] = &[
     "CLANCY_BVH_FENCES",
     "CLANCY_HEAP_FIRST_LANE",
+    "CLANCY_HEAP_NONUNIFORM",
     "CLANCY_HOST_WAVE",
     "CLANCY_LOOP_REPORT",
     "CLANCY_MESH_COUNTS",

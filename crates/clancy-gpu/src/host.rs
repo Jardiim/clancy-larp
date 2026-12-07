@@ -2435,6 +2435,10 @@ fn create() -> windows::core::Result<Host> {
                 rdna2,
                 heap_first_lane = clancy_shader::emit::heap_first_lane(),
                 quad_live = clancy_shader::emit::quad_live_on(),
+                heap_nonuniform = ?clancy_shader::emit::heap_nonuniform_programs()
+                    .iter()
+                    .map(|h| format!("{h:016x}"))
+                    .collect::<Vec<_>>(),
                 "host device: AMD GPU detected (AMD workarounds active; NVIDIA unaffected); heap indices read as one value for the wave (CLANCY_HEAP_FIRST_LANE); rdna2: no byte offset views"
             );
         }
