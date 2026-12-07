@@ -93,6 +93,7 @@ fn build() -> &'static [u8; 32] {
         for program in clancy_shader::emit::heap_nonuniform_programs() {
             hash.update(&program.to_le_bytes());
         }
+        hash.update(&clancy_shader::emit::host_float_bits().to_le_bytes());
         // So are the switches a translation reads: without them here a
         // run with a translator switch set is served the translations an
         // earlier run of the same executable cached with the switch unset.
