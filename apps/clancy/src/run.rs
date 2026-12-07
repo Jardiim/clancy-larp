@@ -148,17 +148,10 @@ pub fn run(
     //   CLANCY_PROMPTS=playstation|ps|dualsense: force PlayStation prompts
     //   CLANCY_PROMPTS=keys|keycaps|keyboard|kb: force PC keyboard key-cap prompts
     {
-        let prompts_env = std::env::var("CLANCY_PROMPTS").ok();
-        let env_lc = prompts_env.as_deref().map(|s| s.trim().to_ascii_lowercase());
-        let style = match env_lc.as_deref() {
-            None | Some("" | "xbox") => None,
-            Some("auto") => auto_prompt_style(),
-            Some("playstation" | "ps" | "dualsense") => Some(clancy_game::prompts::Style::PlayStation),
-            Some("keys" | "keycaps" | "keyboard" | "kb") => Some(clancy_game::prompts::Style::KeyCaps),
-            Some(other) => {
-                println!("prompts        CLANCY_PROMPTS={other} unknown: Xbox prompts");
-                None
-            }
+        let style = match prompts_asked(std::env::var_os("CLANCY_PROMPTS").as_deref()) {
+            PromptsAsked::Auto => auto_prompt_style(),
+            PromptsAsked::Xbox => None,
+            PromptsAsked::Forced(style) => Some(style),
         };
         if let Some(style) = style {
             let label = match style {
@@ -333,8 +326,26 @@ fn pipelines_dir(cfg: &clancy_core::Config, settings: &Path) -> Result<std::path
     cfg.cache_subdir("pipelines")
 }
 
+/// Whether warmed graphics pipelines stay resident: `CLANCY_KEEP_GRAPHICS_PIPELINES`
+/// when set, else `keep_graphics_pipelines` in settings.ini. The variable is read
+/// trimmed, as `CLANCY_PRELOAD` is: cmd's `set CLANCY_KEEP_GRAPHICS_PIPELINES=1 && ...`
+/// leaves `1 `, which was read as off with no word. Any value but `0` or `1` is
+/// still off, and is now said.
 fn keep_graphics_pipelines(env: Option<&std::ffi::OsStr>, setting: Option<&str>) -> bool {
-    env.map_or(setting == Some("on"), |value| value == "1")
+    let Some(value) = env else {
+        return setting == Some("on");
+    };
+    match value.to_str().map(str::trim) {
+        Some("1") => true,
+        Some("0") => false,
+        _ => {
+            tracing::warn!(
+                value = ?value,
+                "CLANCY_KEEP_GRAPHICS_PIPELINES: not 0 or 1, graphics pipelines are not kept resident"
+            );
+            false
+        }
+    }
 }
 
 #[cfg(test)]
@@ -351,6 +362,16 @@ mod pipeline_residency_tests {
         assert!(keep_graphics_pipelines(Some(OsStr::new("1")), Some("off")));
         assert!(!keep_graphics_pipelines(Some(OsStr::new("0")), Some("on")));
         assert!(!keep_graphics_pipelines(Some(OsStr::new("invalid")), Some("on")));
+    }
+
+    #[test]
+    fn the_environment_value_is_read_trimmed() {
+        // cmd's `set NAME=1 && clancy ...` keeps the space before `&&`.
+        assert!(keep_graphics_pipelines(Some(OsStr::new("1 ")), None));
+        assert!(keep_graphics_pipelines(Some(OsStr::new(" 1\t")), Some("off")));
+        assert!(!keep_graphics_pipelines(Some(OsStr::new("0 ")), Some("on")));
+        assert!(!keep_graphics_pipelines(Some(OsStr::new("")), Some("on")));
+        assert!(!keep_graphics_pipelines(Some(OsStr::new("11")), None));
     }
 }
 
@@ -608,6 +629,39 @@ impl LoaderLock {
     }
 }
 
+/// What `CLANCY_PROMPTS` asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PromptsAsked {
+    /// `auto`, and unset, empty or unknown: chosen at start.
+    Auto,
+    /// `xbox`: the title's own prompts.
+    Xbox,
+    /// `playstation` (`ps`, `dualsense`) or `keys` (`keycaps`, `keyboard`, `kb`).
+    Forced(clancy_game::prompts::Style),
+}
+
+/// `CLANCY_PROMPTS`, as [`clancy_core::switch::word`] reads it.
+fn prompts_asked(value: Option<&std::ffi::OsStr>) -> PromptsAsked {
+    use clancy_game::prompts::Style;
+    let words = [
+        "auto",
+        "playstation",
+        "ps",
+        "dualsense",
+        "keys",
+        "keycaps",
+        "keyboard",
+        "kb",
+        "xbox",
+    ];
+    match clancy_core::switch::word_in("CLANCY_PROMPTS", value, &words) {
+        Some("xbox") => PromptsAsked::Xbox,
+        Some("playstation" | "ps" | "dualsense") => PromptsAsked::Forced(Style::PlayStation),
+        Some("keys" | "keycaps" | "keyboard" | "kb") => PromptsAsked::Forced(Style::KeyCaps),
+        _ => PromptsAsked::Auto,
+    }
+}
+
 /// The prompt style `CLANCY_PROMPTS=auto` picks, once at start: key caps when
 /// mouse & keyboard is asked for (`CLANCY_CONTROLS=mnk`) or no controller is
 /// connected, PlayStation symbols for a DualSense/DS4, else the stock Xbox
@@ -656,6 +710,68 @@ fn pick_prompt_style(
     }
 }
 
+#[cfg(test)]
+mod prompt_style_tests {
+    use super::{PromptsAsked, pick_prompt_style, prompts_asked};
+    use clancy_game::prompts::Style;
+    use clancy_hle::modules::gameinput::mouse::ControlsMode;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn prompts_variable_maps_each_word_to_its_style() {
+        let asked = |v: &str| prompts_asked(Some(OsStr::new(v)));
+        assert_eq!(prompts_asked(None), PromptsAsked::Auto, "unset");
+        assert_eq!(asked("auto"), PromptsAsked::Auto);
+        assert_eq!(asked("xbox"), PromptsAsked::Xbox);
+        for v in ["playstation", "ps", "dualsense", " PS "] {
+            assert_eq!(asked(v), PromptsAsked::Forced(Style::PlayStation), "{v:?}");
+        }
+        for v in ["keys", "keycaps", "keyboard", "kb", "Keys\r"] {
+            assert_eq!(asked(v), PromptsAsked::Forced(Style::KeyCaps), "{v:?}");
+        }
+    }
+
+    #[test]
+    fn prompts_variable_reads_empty_and_unknown_as_auto() {
+        for v in ["", "key", "playstation5", "1"] {
+            let asked = prompts_asked(Some(OsStr::new(v)));
+            assert_eq!(asked, PromptsAsked::Auto, "{v:?}");
+        }
+    }
+
+    #[test]
+    fn mouse_and_keyboard_asked_for_shows_key_caps_even_with_pads() {
+        assert_eq!(pick_prompt_style(ControlsMode::Mnk, || true, || true), Some(Style::KeyCaps));
+    }
+
+    #[test]
+    fn playstation_pad_shows_playstation_symbols() {
+        assert_eq!(pick_prompt_style(ControlsMode::Auto, || true, || false), Some(Style::PlayStation));
+        assert_eq!(pick_prompt_style(ControlsMode::Pad, || true, || false), Some(Style::PlayStation));
+    }
+
+    #[test]
+    fn xbox_pad_or_pad_mode_keeps_xbox_prompts() {
+        assert_eq!(pick_prompt_style(ControlsMode::Auto, || false, || true), None);
+        assert_eq!(pick_prompt_style(ControlsMode::Pad, || false, || false), None);
+    }
+
+    #[test]
+    fn no_controller_shows_key_caps() {
+        assert_eq!(pick_prompt_style(ControlsMode::Auto, || false, || false), Some(Style::KeyCaps));
+    }
+
+    #[test]
+    fn mnk_never_asks_about_pads() {
+        let style = pick_prompt_style(
+            ControlsMode::Mnk,
+            || panic!("PlayStation check asked"),
+            || panic!("XInput check asked"),
+        );
+        assert_eq!(style, Some(Style::KeyCaps));
+    }
+}
+
 /// The start options chosen in the settings menu (its own file beside the
 /// title's settings file, `clancy_hle::settings`): each variable the
 /// environment does not set is set from it, each budget the command line
@@ -671,7 +787,7 @@ pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Opti
     let Ok(storage) = cfg.data_subdir(&format!("{:08X}/storage", title.id)) else { return (stream, card) };
     let settings = storage.with_file_name("settings.ini");
     let value = |key: &str| clancy_hle::settings::menu_value(&settings, key);
-    let vars: [(&str, &'static str, fn(&str) -> Option<&'static str>); 15] = [
+    let vars: [(&str, &'static str, fn(&str) -> Option<&'static str>); 19] = [
         ("output", "CLANCY_HDR", |v| (v == "1").then_some("1")),
         ("controls", "CLANCY_CONTROLS", |v| match v {
             "mnk" => Some("mnk"),
@@ -688,6 +804,36 @@ pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Opti
         ("ds_triggers", "CLANCY_DS_TRIGGERS", |v| match v {
             "0" => Some("0"),
             "1" => Some("1"),
+            _ => None,
+        }),
+        ("ds_trigger_strength", "CLANCY_DS_TRIGGER_STRENGTH", |v| match v {
+            "medium" => Some("medium"),
+            "weak" => Some("weak"),
+            "off" => Some("off"),
+            _ => None,
+        }),
+        ("ds_lightbar", "CLANCY_DS_LIGHTBAR", |v| match v {
+            "off" => Some("off"),
+            "blue" => Some("blue"),
+            "red" => Some("red"),
+            "amber" => Some("amber"),
+            "magenta" => Some("magenta"),
+            "white" => Some("white"),
+            _ => None,
+        }),
+        ("ds_haptics", "CLANCY_DS_HAPTICS", |v| match v {
+            "0" => Some("0"),
+            "1" => Some("1"),
+            _ => None,
+        }),
+        ("haptics_gain", "CLANCY_HAPTICS_GAIN_DB", |v| match v {
+            "0" => Some("0"),
+            "4" => Some("4"),
+            "6" => Some("6"),
+            "8" => Some("8"),
+            "10" => Some("10"),
+            "12" => Some("12"),
+            "14" => Some("14"),
             _ => None,
         }),
         ("mfg_unlocker", "CLANCY_MFG_UNLOCKER", |v| (v == "1").then_some("1")),
@@ -781,44 +927,5 @@ fn quiet_title_watchdog(base: usize, hash: &blake3::Hash) {
     });
     if let Err(error) = started {
         eprintln!("CLANCY_TITLE_WATCHDOG=0: the title's watchdog could not be told to quit: {error}");
-    }
-}
-
-#[cfg(test)]
-mod prompt_style_tests {
-    use super::pick_prompt_style;
-    use clancy_game::prompts::Style;
-    use clancy_hle::modules::gameinput::mouse::ControlsMode;
-
-    #[test]
-    fn mouse_and_keyboard_asked_for_shows_key_caps_even_with_pads() {
-        assert_eq!(pick_prompt_style(ControlsMode::Mnk, || true, || true), Some(Style::KeyCaps));
-    }
-
-    #[test]
-    fn playstation_pad_shows_playstation_symbols() {
-        assert_eq!(pick_prompt_style(ControlsMode::Auto, || true, || false), Some(Style::PlayStation));
-        assert_eq!(pick_prompt_style(ControlsMode::Pad, || true, || false), Some(Style::PlayStation));
-    }
-
-    #[test]
-    fn xbox_pad_or_pad_mode_keeps_xbox_prompts() {
-        assert_eq!(pick_prompt_style(ControlsMode::Auto, || false, || true), None);
-        assert_eq!(pick_prompt_style(ControlsMode::Pad, || false, || false), None);
-    }
-
-    #[test]
-    fn no_controller_shows_key_caps() {
-        assert_eq!(pick_prompt_style(ControlsMode::Auto, || false, || false), Some(Style::KeyCaps));
-    }
-
-    #[test]
-    fn mnk_never_asks_about_pads() {
-        let style = pick_prompt_style(
-            ControlsMode::Mnk,
-            || panic!("PlayStation check asked"),
-            || panic!("XInput check asked"),
-        );
-        assert_eq!(style, Some(Style::KeyCaps));
     }
 }

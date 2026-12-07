@@ -1067,8 +1067,10 @@ pub fn prepare() -> Result<String, String> {
     ))
 }
 
+/// `CLANCY_DLSS_JITTER=negate`, as [`clancy_core::switch::word`] reads it.
 fn parse_negate_jitter(value: Option<&str>) -> bool {
-    value.is_some_and(|value| value.trim() == "negate")
+    let value = value.map(std::ffi::OsStr::new);
+    clancy_core::switch::word_in("CLANCY_DLSS_JITTER", value, &["negate"]).is_some()
 }
 
 /// The title's mode pick went through the detour: `picked` is what the
@@ -1846,7 +1848,13 @@ mod tests {
         assert!(!parse_negate_jitter(None));
         assert!(!parse_negate_jitter(Some("")));
         assert!(!parse_negate_jitter(Some("on")));
-        assert!(!parse_negate_jitter(Some("NEGATE")));
+        assert!(!parse_negate_jitter(Some("negated")));
+    }
+
+    #[test]
+    fn negate_jitter_word_ignores_case() {
+        assert!(parse_negate_jitter(Some("NEGATE")));
+        assert!(parse_negate_jitter(Some(" Negate\r")));
     }
 
     #[test]
