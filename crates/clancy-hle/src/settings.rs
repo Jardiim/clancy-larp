@@ -358,8 +358,8 @@ fn ours(target: Target, value: Option<f64>) {
         Target::FirstPerson => crate::firstperson::set(value == Some(1.0)),
         Target::DarnerMouse => crate::modules::gameinput::mnk::set_enabled(value == Some(1.0)),
         Target::Language => {
-            const LANG_TAGS: [&str; 10] =
-                ["en", "de", "fr", "pl", "tr", "zh-CN", "zh-TW", "es", "pt-BR", "ru"];
+            const LANG_TAGS: [&str; 11] =
+                ["en", "de", "fr", "pl", "tr", "zh-CN", "zh-TW", "es", "pt-BR", "ru", "it"];
             let tag = match value {
                 Some(v) if v >= 0.0 => LANG_TAGS.get(v as usize).copied(),
                 _ => None,
@@ -402,8 +402,7 @@ fn display_choice(target: Target, text: &str) -> String {
 fn ours_status(target: Target) -> String {
     match target {
         Target::Reflex => clancy_gpu::reflex::status(),
-        // The menu's line for Anti-Lag 2 comes with its status text.
-        Target::AntiLag2 => String::new(),
+        Target::AntiLag2 => clancy_gpu::antilag::status(),
         Target::FrameGeneration => clancy_gpu::dlssfg::status(),
         Target::Upscaler | Target::UpscalerScale => clancy_gpu::dlss::status(),
         Target::Sharpening => clancy_gpu::sharpen::status(),
@@ -426,9 +425,23 @@ fn menu_path(settings: &Path) -> PathBuf {
     settings.with_file_name("menu_style.ini")
 }
 
+/// A settings file's text, decoded as `controls.ini` is
+/// (`mouse::decode_controls`): UTF-16 by its byte order mark, else UTF-8
+/// with any byte that is not (a code page's accented letter in a comment)
+/// replaced, and without a leading byte order mark. Read as strict UTF-8,
+/// such a file was refused whole: none of its values was used, and the
+/// menu's next change wrote it anew from what it had, nothing.
+fn read_text(path: &Path) -> std::io::Result<String> {
+    let text = crate::modules::gameinput::mouse::decode_controls(&std::fs::read(path)?);
+    Ok(match text.strip_prefix('\u{FEFF}') {
+        Some(rest) => rest.to_owned(),
+        None => text,
+    })
+}
+
 /// The menu's own file as key and value.
 fn menu_values(settings: &Path) -> std::collections::BTreeMap<String, String> {
-    let text = std::fs::read_to_string(menu_path(settings)).unwrap_or_default();
+    let text = read_text(&menu_path(settings)).unwrap_or_default();
     text.lines()
         .filter_map(|l| {
             let (k, v) = l.split_once('=')?;
@@ -451,8 +464,18 @@ pub const LAYER_KEYS: &[&str] = &["pipeline_cache_dir", "keep_graphics_pipelines
 /// settings file at `settings`, as written (its last line); none without
 /// the file or the key.
 pub fn layer_value(settings: &Path, key: &str) -> Option<String> {
-    let text = std::fs::read_to_string(settings).ok()?;
-    layer_value_in(&text, key)
+    let text = read_text(settings).ok()?;
+    // A value with a replaced byte (a folder named in a code page) names
+    // no folder that is there: as if the key were not written.
+    let value = layer_value_in(&text, key)?;
+    if value.contains('\u{FFFD}') {
+        tracing::warn!(
+            "settings: {} `{key}` has a byte that is not text in UTF-8 or UTF-16, so it is not used",
+            settings.display()
+        );
+        return None;
+    }
+    Some(value)
 }
 
 fn layer_value_in(text: &str, key: &str) -> Option<String> {
@@ -464,6 +487,71 @@ fn layer_value_in(text: &str, key: &str) -> Option<String> {
         }
     }
     value
+}
+
+#[cfg(test)]
+mod layer_tests {
+    use super::{LAYER_KEYS, SETTINGS, file, layer_value, layer_value_in, menu_value};
+
+    #[test]
+    fn a_layer_key_is_read_as_written_whatever_its_section() {
+        let text = "[picture]\nresolution = default\n\n[layer]\npipeline_cache_dir = D:\\clancy cache\\pipelines ; mine\n";
+        assert_eq!(layer_value_in(text, "pipeline_cache_dir").as_deref(), Some(r"D:\clancy cache\pipelines"));
+    }
+
+    #[test]
+    fn the_last_line_of_a_layer_key_counts_and_a_missing_key_is_none() {
+        let text = "pipeline_cache_dir = D:\\a\npipeline_cache_dir = default\n";
+        assert_eq!(layer_value_in(text, "pipeline_cache_dir").as_deref(), Some("default"));
+        assert_eq!(layer_value_in("[picture]\n", "pipeline_cache_dir"), None);
+    }
+
+    /// A settings file saved as UTF-16 (PowerShell 5's `>` and `Out-File`,
+    /// Notepad's "Unicode") or with one code-page byte (an accented comment
+    /// saved as ANSI) is read, as `controls.ini` is; a value with a byte
+    /// that is not UTF-8 is taken as not written.
+    #[test]
+    fn a_settings_file_that_is_not_utf8_is_read() {
+        let dir = std::env::temp_dir().join(format!("clancy-settings-text-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a scratch folder");
+        let settings = dir.join("settings.ini");
+        let utf16 = |text: &str| {
+            let mut bytes = vec![0xFF, 0xFE];
+            bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+            bytes
+        };
+
+        let text = "keep_graphics_pipelines = 0\r\npipeline_cache_dir = D:\\cache\r\n";
+        std::fs::write(&settings, utf16(text)).unwrap();
+        let from_utf16 = (
+            layer_value(&settings, "keep_graphics_pipelines"),
+            layer_value(&settings, "pipeline_cache_dir"),
+        );
+
+        std::fs::write(&settings, b"; r\xE9glages\npipeline_cache_dir = D:\\cache\n").unwrap();
+        let beside_a_code_page_comment = layer_value(&settings, "pipeline_cache_dir");
+
+        std::fs::write(&settings, b"pipeline_cache_dir = D:\\cach\xE9\n").unwrap();
+        let a_code_page_path = layer_value(&settings, "pipeline_cache_dir");
+
+        std::fs::write(dir.join("menu_style.ini"), utf16("console = series-s\n")).unwrap();
+        let menu = menu_value(&settings, "console");
+
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(from_utf16, (Some("0".to_owned()), Some(r"D:\cache".to_owned())));
+        assert_eq!(beside_a_code_page_comment.as_deref(), Some(r"D:\cache"));
+        assert_eq!(a_code_page_path, None);
+        assert_eq!(menu.as_deref(), Some("series-s"));
+    }
+
+    #[test]
+    fn layer_keys_are_no_menu_options_and_the_default_file_has_each() {
+        let text = file::default_text();
+        for key in LAYER_KEYS {
+            assert!(SETTINGS.iter().all(|s| s.key != *key), "{key} is also an option");
+            assert_eq!(layer_value_in(&text, key).as_deref(), Some("default"), "{key}");
+        }
+    }
 }
 
 /// The console chosen in the settings menu for the next start: true for
@@ -515,7 +603,7 @@ pub fn requested_resolution() -> Option<(u32, u32)> {
 }
 
 pub fn load(path: PathBuf) {
-    let text = match std::fs::read_to_string(&path) {
+    let text = match read_text(&path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let text = file::default_text();
@@ -539,6 +627,17 @@ pub fn load(path: PathBuf) {
             String::new()
         }
     };
+    // Read lossily: a menu change saves the file as UTF-8, and such a byte
+    // stays U+FFFD from then on, so say where it is while it can be fixed.
+    for (i, line) in text.lines().enumerate() {
+        if line.contains('\u{FFFD}') {
+            tracing::warn!(
+                "settings: {} line {}: a byte that is not text in UTF-8 or UTF-16, read as U+FFFD (a change in the menu saves it that way)",
+                path.display(),
+                i + 1
+            );
+        }
+    }
     let file = file::File::parse(&text);
     let mut opts: Vec<Opt> = SETTINGS
         .iter()
@@ -884,7 +983,13 @@ pub unsafe fn applying(block: *mut u8) {
         let Some(was) = (unsafe { get(block, o.def.target) }) else {
             continue;
         };
-        match o.written() {
+        let effective = o.written();
+        if o.def.key == "frame_rate" {
+            // The cap the block takes: the frame clock follows it (120 and
+            // 240 need a faster clock than the 60 Hz the title asks for).
+            clancy_gpu::frame::setting_rate(effective.unwrap_or(was) as u32);
+        }
+        match effective {
             None => o.title = Some(was),
             Some(v) => {
                 if first {
@@ -1035,33 +1140,6 @@ fn thread() -> String {
     // SAFETY: a plain query.
     let id = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
     format!("thread {id}")
-}
-
-#[cfg(test)]
-mod layer_tests {
-    use super::{LAYER_KEYS, SETTINGS, file, layer_value_in};
-
-    #[test]
-    fn a_layer_key_is_read_as_written_whatever_its_section() {
-        let text = "[picture]\nresolution = default\n\n[layer]\npipeline_cache_dir = D:\\clancy cache\\pipelines ; mine\n";
-        assert_eq!(layer_value_in(text, "pipeline_cache_dir").as_deref(), Some(r"D:\clancy cache\pipelines"));
-    }
-
-    #[test]
-    fn the_last_line_of_a_layer_key_counts_and_a_missing_key_is_none() {
-        let text = "pipeline_cache_dir = D:\\a\npipeline_cache_dir = default\n";
-        assert_eq!(layer_value_in(text, "pipeline_cache_dir").as_deref(), Some("default"));
-        assert_eq!(layer_value_in("[picture]\n", "pipeline_cache_dir"), None);
-    }
-
-    #[test]
-    fn layer_keys_are_no_menu_options_and_the_default_file_has_each() {
-        let text = file::default_text();
-        for key in LAYER_KEYS {
-            assert!(SETTINGS.iter().all(|s| s.key != *key), "{key} is also an option");
-            assert_eq!(layer_value_in(&text, key).as_deref(), Some("default"), "{key}");
-        }
-    }
 }
 
 #[cfg(test)]

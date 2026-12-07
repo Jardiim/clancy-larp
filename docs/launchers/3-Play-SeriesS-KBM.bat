@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title Clancy - Series S (Keyboard + Mouse)
+title ClancyCity - Series S (Keyboard + Mouse)
 set "CLANCY_ROOT=%~dp0"
 if "%CLANCY_ROOT:~-1%"=="\" set "CLANCY_ROOT=%CLANCY_ROOT:~0,-1%"
 

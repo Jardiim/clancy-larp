@@ -101,8 +101,7 @@ const REQUIRED: [usize; 3] = [0, 1, 2];
 const DISPLAY_RESOLUTION_MV: u32 = 1 << 1;
 const MV_JITTERED: u32 = 1 << 2;
 const DEPTH_INVERTED: u32 = 1 << 3;
-
-/// FSR's optional automatic exposure adjustment.
+/// FSR's optional automatic exposure adjustment (`FFX_UPSCALE_ENABLE_AUTO_EXPOSURE`, 0x20).
 const AUTO_EXPOSURE: u32 = 1 << 5;
 
 static WITHOUT_AUTO_EXPOSURE: OnceLock<bool> = OnceLock::new();
@@ -287,7 +286,7 @@ pub(crate) fn create(library: ffx::Library, desc: *const u8) -> (Context, u32) {
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty())
         .and_then(|want| {
-            ffx::versions(ffx::Library::Amd, ffx::CREATE_UPSCALE)
+            ffx::versions(library, ffx::CREATE_UPSCALE)
                 .into_iter()
                 .find(|(_, name)| name == &want || name.starts_with(&format!("{want}.")))
                 .map(|(id, name)| {

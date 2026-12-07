@@ -648,7 +648,7 @@ mod sampler {
                 ));
             }
             // AMD Anti-Lag 2: on with the frames it paced, paused while frame generation runs.
-            match crate::antilag::status() {
+            match crate::antilag::panel_status() {
                 Some((true, paced)) => {
                     rows.push(line("ANTI-LAG 2", format!("{} ({paced})", clancy_core::i18n::text("menu.choice.on")), Tone::Value))
                 }

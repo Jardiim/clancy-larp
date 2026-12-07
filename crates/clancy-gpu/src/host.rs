@@ -2410,6 +2410,7 @@ fn create() -> windows::core::Result<Host> {
         if crate::slfg::backend_streamline() {
             crate::slfg::init();
         }
+        tracing::info!(build = build_name(), "ClancyCity (github.com/clancycity/clancy): clancy build {}", build_name());
         let native = !on_wine();
         // PIX can also launch this process with the GPU capturer already loaded.
         let pix = native
@@ -2436,18 +2437,19 @@ fn create() -> windows::core::Result<Host> {
             .CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS1, (&raw mut o1).cast(), size_of_val(&o1) as u32)
             .is_ok()
         {
-            tracing::info!(min = o1.WaveLaneCountMin, max = o1.WaveLaneCountMax, "host device: wave lanes");
-            // The widest wave the card runs, unless `CLANCY_HOST_MAX_WAVE` (32 or 64, a width the
-            // card supports) picks another: 32 on a card of 32 and 64 (AMD RDNA) translates with
-            // the forms tested on NVIDIA. (A black picture on AMD was the view
-            // heap's size, `descriptor::host::probe_view_limit`, not this.)
-            let max = std::env::var("CLANCY_HOST_MAX_WAVE")
+            let override_wave = std::env::var("CLANCY_HOST_MAX_WAVE")
+                .or_else(|_| std::env::var("CLANCY_HOST_WAVE"))
                 .ok()
                 .and_then(|v| v.trim().parse::<u32>().ok())
-                .filter(|&n| n >= o1.WaveLaneCountMin && n <= o1.WaveLaneCountMax && n.is_power_of_two())
-                .unwrap_or(o1.WaveLaneCountMax);
-            tracing::info!(lanes = max, "host device: shaders translated for waves of this many lanes");
-            clancy_shader::emit::set_host_max_wave(max);
+                .filter(|&w| w >= o1.WaveLaneCountMin && w <= o1.WaveLaneCountMax && w.is_power_of_two());
+            let effective_wave = override_wave.unwrap_or(o1.WaveLaneCountMax);
+            tracing::info!(
+                min = o1.WaveLaneCountMin,
+                max = o1.WaveLaneCountMax,
+                effective = effective_wave,
+                "host device: wave lanes"
+            );
+            clancy_shader::emit::set_host_max_wave(effective_wave);
         }
         let messages = debug
             .then(|| device.cast::<ID3D12InfoQueue>().ok())
@@ -2478,6 +2480,31 @@ fn create() -> windows::core::Result<Host> {
         let adapter = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))
             .and_then(|factory| factory.EnumAdapterByLuid::<IDXGIAdapter3>(device.GetAdapterLuid()))
             .ok();
+        let is_amd = adapter
+            .as_ref()
+            .and_then(|a| a.GetDesc1().ok())
+            .is_some_and(|d| d.VendorId == 0x1002);
+        clancy_shader::emit::set_host_amd(is_amd);
+        if is_amd {
+            tracing::info!(
+                bvh_fences = clancy_shader::emit::bvh_fences_enabled(),
+                heap_first_lane = clancy_shader::emit::heap_first_lane_enabled(),
+                "host device: AMD GPU detected (AMD workarounds active; NVIDIA unaffected)"
+            );
+        }
+        if let Some(programs) = clancy_shader::emit::no_live_quads_key() {
+            tracing::info!(
+                programs,
+                "shader translation: killed pixels leave at the kill, not with their quad (CLANCY_NO_LIVE_QUADS; 0 turns it off)"
+            );
+        }
+        let unread = clancy_shader::emit::no_live_quads_unread();
+        if !unread.is_empty() {
+            tracing::warn!(
+                ?unread,
+                "CLANCY_NO_LIVE_QUADS: entries that are no 16-digit shader hash (nor all); the value is read as unset unless all is in it"
+            );
+        }
         if native {
             set_windows_identity(adapter.as_ref().and_then(|adapter| windows_pipeline_identity(adapter, pix)));
         }
@@ -14265,7 +14292,7 @@ impl Meter {
             self.caption = Some(buffer);
         }
         let Some(caption) = &self.caption else { return };
-        let text = format!(" | clancy {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame");
+        let text = format!(" | ClancyCity {} {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame", build_name());
         let mut text: Vec<u16> = caption.iter().copied().chain(text.encode_utf16()).collect();
         text.push(0);
         // Setting the text waits for the window's thread (a title thread,
@@ -14293,9 +14320,26 @@ impl Meter {
     }
 }
 
+/// The release this executable was built as, for the window's caption and the log: what
+/// `CLANCY_BUILD` said when it was compiled (a release build sets it, as `v1.2.4-amd`), or
+/// "dev" for any other build.
+pub fn build_name() -> &'static str {
+    match option_env!("CLANCY_BUILD") {
+        Some(name) if !name.trim().is_empty() => name.trim(),
+        _ => "dev",
+    }
+}
+
 #[cfg(test)]
 mod headline_tests {
     use super::*;
+
+    #[test]
+    fn the_build_name_is_never_empty() {
+        let name = super::build_name();
+        assert!(!name.is_empty());
+        assert_eq!(name, name.trim());
+    }
 
     #[test]
     fn the_logged_line_is_of_every_second_since_the_last_and_not_the_last_alone() {
@@ -15611,6 +15655,13 @@ impl Host {
         })
     }
 
+    /// Converts the UMD version returned by DXGI to NVIDIA's public driver version.
+    fn nvidia_driver_version_from_umd(umd: u64) -> u32 {
+        let build = ((umd >> 16) & 0xffff) as u32;
+        let revision = (umd & 0xffff) as u32;
+        (build % 10) * 10_000 + revision
+    }
+
     /// NVIDIA display driver version (e.g. `61664` for `616.64`) on native
     /// Windows (`VendorId == 0x10de` and `!on_wine()`), via `IDXGIAdapter::CheckInterfaceSupport`.
     pub(crate) fn nvidia_driver_version(&self) -> Option<u32> {
@@ -15627,9 +15678,7 @@ impl Host {
             }
             // SAFETY: queries the UMD version for IDXGIDevice on this adapter.
             let umd = unsafe { adapter.CheckInterfaceSupport(&IDXGIDevice::IID) }.ok()? as u64;
-            let c = ((umd >> 16) & 0xffff) as u32;
-            let d = (umd & 0xffff) as u32;
-            Some((c % 10) * 10_000 + d)
+            Some(Self::nvidia_driver_version_from_umd(umd))
         })
     }
 
@@ -17207,5 +17256,29 @@ pub(crate) mod pix_test_support {
 
         crate::query::reset(&host_list);
         assert!(host_list.skippable_after_steps());
+    }
+}
+
+#[cfg(test)]
+mod nvidia_driver_version_tests {
+    use super::Host;
+
+    #[test]
+    fn decodes_the_public_version_from_the_umd_build_components() {
+        // UMD 32.0.15.7628 is NVIDIA public driver version 576.28.
+        assert_eq!(
+            Host::nvidia_driver_version_from_umd(0x0020_0000_000f_1dcc),
+            57_628
+        );
+        // UMD 31.0.15.4617 is NVIDIA public driver version 546.17.
+        assert_eq!(
+            Host::nvidia_driver_version_from_umd(0x001f_0000_000f_1209),
+            54_617
+        );
+        // UMD 32.0.16.1664 is NVIDIA public driver version 616.64 (pins the build digit).
+        assert_eq!(
+            Host::nvidia_driver_version_from_umd(0x0020_0000_0010_0680),
+            61_664
+        );
     }
 }

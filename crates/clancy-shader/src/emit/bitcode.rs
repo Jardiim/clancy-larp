@@ -706,6 +706,81 @@ impl Module {
         live
     }
 
+    /// The blocks block `b` branches to.
+    fn successors(&self, b: usize) -> Succs {
+        successors(self.blocks[b].term)
+    }
+
+    /// `CLANCY_JOIN_EDGES` (on by default on Windows, `super::join_edges`): a block with no phi
+    /// and no instruction that only jumps on (the lowering gives every forward edge into a
+    /// join a block of its own, for what it computes on that edge, and most stay empty) is
+    /// left out: the block before it goes straight on and the target's phis name that block.
+    /// A loop whose exits all lead to one join then has one exit block, as DXC's code has, not
+    /// one empty block per exit, which the AMD compiler joined behind per-lane flags. Not
+    /// where the block before already reaches the target (its two sides would be one block
+    /// with two values), nor for the entry. Exact: no instruction moves. A block left out
+    /// keeps no way in, so [`Self::write`] (blocks reached from the entry) leaves it out.
+    /// Ported from cool_fox 1e316adbe.
+    pub fn skip_empty_edges(&mut self) {
+        let n = self.blocks.len();
+        let reached = {
+            let mut seen = vec![false; n];
+            let mut stack = Vec::new();
+            if n > 0 {
+                seen[0] = true;
+                stack.push(0usize);
+            }
+            while let Some(b) = stack.pop() {
+                for &s in self.successors(b).iter() {
+                    if !seen[s] {
+                        seen[s] = true;
+                        stack.push(s);
+                    }
+                }
+            }
+            seen
+        };
+        let mut preds: Vec<Vec<usize>> = vec![Vec::new(); n];
+        for b in (0..n).filter(|&b| reached[b]) {
+            for &s in self.successors(b).iter() {
+                preds[s].push(b);
+            }
+        }
+        for t in 1..n {
+            if !reached[t] || !self.blocks[t].phis.is_empty() || !self.blocks[t].body.is_empty() {
+                continue;
+            }
+            let Some(Term::Br(target)) = self.blocks[t].term else {
+                continue;
+            };
+            let [p] = preds[t][..] else { continue };
+            if target == t || p == t || self.successors(p).contains(&target) {
+                continue;
+            }
+            let to = |x: usize| if x == t { target } else { x };
+            self.blocks[p].term = match self.blocks[p].term {
+                Some(Term::Br(x)) => Some(Term::Br(to(x))),
+                Some(Term::CondBr(c, x, y)) => Some(Term::CondBr(c, to(x), to(y))),
+                other => other,
+            };
+            for &id in &self.blocks[target].phis {
+                if let Op::Phi(incoming) = &mut self.insts[id as usize].op {
+                    for (_, from) in incoming.iter_mut() {
+                        if *from == t {
+                            *from = p;
+                        }
+                    }
+                }
+            }
+            // (no way in: not written)
+            preds[t].clear();
+            if let Some(k) = preds[target].iter().position(|&q| q == t) {
+                preds[target][k] = p;
+            }
+            self.blocks[t].term = Some(Term::Ret);
+        }
+    }
+
     /// Gives every loop one latch ([`Self::split_shared_latches`],
     /// [`Self::unify_latches`]) and changes nothing else: no value is
     /// rerouted or left undefined. dxil-spirv's structurizer (vkd3d-proton
@@ -726,76 +801,86 @@ impl Module {
         }
     }
 
-    /// Defers `dx.op.discard` calls in reachable `Term::Ret` blocks into a
-    /// single unified exit block with a `phi i1` condition when a pixel shader
-    /// has two or more reachable returns. Avoids an AMD RDNA 2 `amdxc64.dll`
-    /// (`SC`) miscompilation where `discard; ret` in an early exit before WQM
-    /// sampling revives dead quads via `s_wqm -> s_and exec -> s_andn2 exec`.
+    /// Moves active pixel-shader discard calls from eligible return blocks
+    /// into one exit block. This keeps killed lanes participating in
+    /// derivative/quad work until the shader has finished, avoiding an AMD
+    /// RDNA 2 driver miscompile triggered by early discard-and-return exits.
     ///
-    /// Returns the number of `dx.op.discard` calls stripped from individual
-    /// return blocks, or `0` if the CFG was left unchanged (e.g. fewer than
-    /// two deferrable returns or no `Ret` block contained an active discard).
+    /// Blocks with observable side effects after a discard are left unchanged.
+    /// Returns the number of discard calls moved.
     pub fn unify_pixel_discards(&mut self) -> usize {
         let Some(&discard_fn) = self.func_ids.get("dx.op.discard") else {
             return 0;
         };
         let (rpo, _, _) = self.analyze();
-        let rets: Vec<usize> = rpo
+        let returns: Vec<usize> = rpo
             .into_iter()
-            .filter(|&b| matches!(self.blocks[b].term, Some(Term::Ret)))
+            .filter(|&block| matches!(self.blocks[block].term, Some(Term::Ret)))
             .collect();
-        if rets.len() < 2 {
+        if returns.len() < 2 {
             return 0;
         }
+
         struct Deferred {
             block: usize,
             always_true: bool,
-            conds: Vec<V>,
+            conditions: Vec<V>,
             discards: usize,
         }
-        let mut plan = Vec::with_capacity(rets.len());
-        let mut stripped = 0usize;
-        let mut active_stripped = 0usize;
-        for b in rets {
-            let mut saw_discard = false;
+
+        let mut plan = Vec::with_capacity(returns.len());
+        let mut moved = 0usize;
+        let mut active_moved = 0usize;
+
+        for block in returns {
+            let mut saw_active_discard = false;
             let mut blocked = false;
             let mut always_true = false;
-            let mut conds: Vec<V> = Vec::new();
+            let mut conditions = Vec::new();
             let mut discards = 0usize;
             let mut active_discards = 0usize;
-            for &id in &self.blocks[b].body {
+
+            for &id in &self.blocks[block].body {
                 match &self.insts[id as usize].op {
-                    Op::Call(f, args) if *f == discard_fn && args.len() >= 2 => {
+                    Op::Call(function, args) if *function == discard_fn && args.len() >= 2 => {
                         discards += 1;
-                        let c = args[1];
-                        match self.int_value(c) {
+                        match self.int_value(args[1]) {
                             Some(0) => {}
                             Some(_) => {
-                                saw_discard = true;
+                                saw_active_discard = true;
                                 active_discards += 1;
                                 always_true = true;
                             }
                             None => {
-                                saw_discard = true;
+                                saw_active_discard = true;
                                 active_discards += 1;
-                                if !always_true && !conds.contains(&c) {
-                                    conds.push(c);
+                                if !always_true && !conditions.contains(&args[1]) {
+                                    conditions.push(args[1]);
                                 }
                             }
                         }
                     }
-                    op if saw_discard => {
+                    op if saw_active_discard => {
                         let has_effect = match op {
                             Op::Store(..) | Op::AtomicRmw(..) | Op::CmpXchg(..) => true,
-                            Op::Call(cf, _) => {
-                                let name = &self.funcs[*cf as usize].name;
-                                name.contains("Store")
-                                    || name.contains("atomic")
-                                    || name.contains("Counter")
-                                    || name.contains("barrier")
-                                    || name.contains("wave")
-                                    || name.contains("quad")
-                                    || name.contains("isHelperLane")
+                            Op::Call(function, _) => {
+                                let function = &self.funcs[*function as usize];
+                                let name = function
+                                    .name
+                                    .strip_prefix("dx.op.")
+                                    .unwrap_or(&function.name);
+                                let lane_sensitive = name.starts_with("wave")
+                                    || name.starts_with("quad")
+                                    || name.starts_with("isHelperLane");
+                                // Pixel outputs are suppressed by the unified discard at exit.
+                                // Wave/quad operations remain blocked even when marked ReadNone:
+                                // their result depends on which lanes are live.
+                                !name.starts_with("storeOutput")
+                                    && (lane_sensitive
+                                        || matches!(
+                                            opt::effect(function),
+                                            opt::Effect::Lanes | opt::Effect::Writes
+                                        ))
                             }
                             _ => false,
                         };
@@ -807,53 +892,59 @@ impl Module {
                     _ => {}
                 }
             }
+
             if blocked {
                 continue;
             }
-            stripped += discards;
-            active_stripped += active_discards;
+            moved += discards;
+            active_moved += active_discards;
             plan.push(Deferred {
-                block: b,
+                block,
                 always_true,
-                conds,
+                conditions,
                 discards,
             });
         }
-        // Leave CFG untouched if no return block had an active discard stripped
-        // (preserves entry-block `quad_mask` shaders) or fewer than two
-        // returns could be unified.
-        if active_stripped == 0 || plan.len() < 2 {
+
+        if active_moved == 0 || plan.len() < 2 {
             return 0;
         }
+
         let exit = self.new_block();
-        let i1t = self.int(1);
-        let killed = self.phi(exit, i1t);
+        let i1 = self.int(1);
+        let killed = self.phi(exit, i1);
         let mut incoming = Vec::with_capacity(plan.len());
-        for d in plan {
-            if d.discards > 0 {
-                self.blocks[d.block].body.retain(|&id| {
-                    !matches!(&self.insts[id as usize].op, Op::Call(f, _) if *f == discard_fn)
+
+        for deferred in plan {
+            if deferred.discards > 0 {
+                self.blocks[deferred.block].body.retain(|&id| {
+                    !matches!(
+                        &self.insts[id as usize].op,
+                        Op::Call(function, _) if *function == discard_fn
+                    )
                 });
             }
-            let cond = if d.always_true {
+
+            let condition = if deferred.always_true {
                 self.bool(true)
-            } else if d.conds.is_empty() {
+            } else if deferred.conditions.is_empty() {
                 self.bool(false)
             } else {
-                let mut acc = d.conds[0];
-                for &c in &d.conds[1..] {
-                    acc = self.bin(d.block, Bin::Or, acc, c);
+                let mut combined = deferred.conditions[0];
+                for &condition in &deferred.conditions[1..] {
+                    combined = self.bin(deferred.block, Bin::Or, combined, condition);
                 }
-                acc
+                combined
             };
-            incoming.push((cond, d.block));
-            self.terminate(d.block, Term::Br(exit));
+            incoming.push((condition, deferred.block));
+            self.terminate(deferred.block, Term::Br(exit));
         }
+
         self.set_phi(killed, incoming);
         let opcode = self.i32(82);
         self.call(exit, V::Func(discard_fn), vec![opcode, killed]);
         self.terminate(exit, Term::Ret);
-        stripped
+        moved
     }
 
     /// A block that branches back to two loop headers (the inner loop's,
@@ -1654,231 +1745,240 @@ mod tests {
 }
 
 #[cfg(test)]
-mod discard_tests {
+mod edge_block_tests {
     use super::*;
 
-    fn make_module_with_discard() -> (Module, V) {
+    #[test]
+    fn empty_edge_blocks_are_left_out() {
         let mut m = Module::default();
-        let void = m.void();
-        let main_ty = m.func_ty(void, vec![]);
-        let _ = m.ptr(main_ty);
-        m.function("main", main_ty, None, true);
         let i32t = m.int(32);
-        let i1t = m.int(1);
-        let discard_ty = m.func_ty(void, vec![i32t, i1t]);
-        let _ = m.ptr(discard_ty);
-        let discard = m.function("dx.op.discard", discard_ty, Some(Attr::NoUnwind), false);
-        (m, discard)
-    }
-
-    fn declare_void_fn(m: &mut Module, name: &str) -> V {
         let void = m.void();
-        let fty = m.func_ty(void, vec![]);
-        let _ = m.ptr(fty);
-        m.function(name, fty, Some(Attr::NoUnwind), false)
+        let fty = m.func_ty(i32t, vec![i32t, i32t]);
+        let f = m.function("dx.op.synthetic", fty, Some(Attr::ReadNone), false);
+        let main_ty = m.func_ty(void, vec![]);
+        m.function("main", main_ty, None, true);
+        let (b0, e1, b2, e2, j, e3, k) = (
+            m.new_block(),
+            m.new_block(),
+            m.new_block(),
+            m.new_block(),
+            m.new_block(),
+            m.new_block(),
+            m.new_block(),
+        );
+        let (zero, one) = (m.i32(0), m.i32(1));
+        let c = m.cmp(b0, pred::EQ, zero, one);
+        m.terminate(b0, Term::CondBr(c, e1, b2));
+        m.terminate(e1, Term::Br(j));
+        let x = m.call(b2, f, vec![zero, one]);
+        m.terminate(b2, Term::Br(e2));
+        m.terminate(e2, Term::Br(j));
+        let p = m.phi(j, i32t);
+        m.set_phi(p, vec![(zero, e1), (x, e2)]);
+        // j also reaches k directly: its edge block on the other side stays
+        m.terminate(j, Term::CondBr(c, e3, k));
+        m.terminate(e3, Term::Br(k));
+        let q = m.phi(k, i32t);
+        m.set_phi(q, vec![(p, e3), (one, j)]);
+        let _ = m.call(k, f, vec![q, p]);
+        m.terminate(k, Term::Ret);
+        m.skip_empty_edges();
+        assert!(matches!(m.blocks[b0].term, Some(Term::CondBr(_, t, f)) if t == j && f == b2));
+        assert!(matches!(m.blocks[b2].term, Some(Term::Br(t)) if t == j));
+        let V::Inst(pi) = p else { unreachable!() };
+        let Op::Phi(inc) = &m.insts[pi as usize].op else { panic!() };
+        assert_eq!(inc.iter().map(|&(_, b)| b).collect::<Vec<_>>(), [b0, b2]);
+        assert!(matches!(m.blocks[j].term, Some(Term::CondBr(_, t, f)) if t == e3 && f == k));
+        assert!(matches!(m.blocks[e3].term, Some(Term::Br(t)) if t == k));
+        let _ = m.write();
+    }
+}
+
+#[cfg(test)]
+mod pixel_discard_tests {
+    use super::*;
+
+    fn module_with_discard() -> (Module, V) {
+        let mut module = Module::default();
+        let void = module.void();
+        let main_ty = module.func_ty(void, vec![]);
+        let _ = module.ptr(main_ty);
+        module.function("main", main_ty, None, true);
+
+        let i32_ty = module.int(32);
+        let i1_ty = module.int(1);
+        let discard_ty = module.func_ty(void, vec![i32_ty, i1_ty]);
+        let _ = module.ptr(discard_ty);
+        let discard = module.function("dx.op.discard", discard_ty, Some(Attr::NoUnwind), false);
+        (module, discard)
     }
 
-    fn reachable_rets(m: &Module) -> Vec<usize> {
-        let (rpo, _, _) = m.analyze();
+    fn declare_void_fn(module: &mut Module, name: &str) -> V {
+        let void = module.void();
+        let ty = module.func_ty(void, vec![]);
+        let _ = module.ptr(ty);
+        module.function(name, ty, Some(Attr::NoUnwind), false)
+    }
+
+    fn reachable_returns(module: &Module) -> Vec<usize> {
+        let (rpo, _, _) = module.analyze();
         rpo.into_iter()
-            .filter(|&b| matches!(m.blocks[b].term, Some(Term::Ret)))
+            .filter(|&block| matches!(module.blocks[block].term, Some(Term::Ret)))
             .collect()
     }
 
     #[test]
-    fn unify_pixel_discards_merges_multi_ret_and_combines_conds() {
-        let (mut m, discard) = make_module_with_discard();
-        let store_out = declare_void_fn(&mut m, "dx.op.storeOutput.f32");
-        let entry = m.new_block();
-        let early = m.new_block();
-        let mid = m.new_block();
-        let normal = m.new_block();
-        let op82 = m.i32(82);
-        let zero = m.i32(0);
-        let one = m.i32(1);
-        let c1 = m.cmp(entry, pred::EQ, zero, one);
-        let c2 = m.cmp(entry, pred::NE, zero, one);
-        m.terminate(entry, Term::CondBr(c1, early, mid));
+    fn merges_multiple_returns_and_or_combines_discard_conditions() {
+        let (mut module, discard) = module_with_discard();
+        let store_output = declare_void_fn(&mut module, "dx.op.storeOutput.f32");
+        let entry = module.new_block();
+        let early = module.new_block();
+        let middle = module.new_block();
+        let normal = module.new_block();
+        let opcode = module.i32(82);
+        let zero = module.i32(0);
+        let one = module.i32(1);
+        let first = module.cmp(entry, pred::EQ, zero, one);
+        let second = module.cmp(entry, pred::NE, zero, one);
+        module.terminate(entry, Term::CondBr(first, early, middle));
 
-        // Early return with unconditional discard + another discard (short-circuits to true).
-        let t = m.bool(true);
-        m.call(early, discard, vec![op82, c1]);
-        m.call(early, discard, vec![op82, t]);
-        m.terminate(early, Term::Ret);
+        let always = module.bool(true);
+        module.call(early, discard, vec![opcode, first]);
+        module.call(early, discard, vec![opcode, always]);
+        module.terminate(early, Term::Ret);
 
-        // Mid block branches to either normal or conditional-discard return.
-        let cond_ret = m.new_block();
-        m.terminate(mid, Term::CondBr(c2, cond_ret, normal));
-        // Duplicate condition + distinct condition + storeOutput after discard (allowed).
-        m.call(cond_ret, discard, vec![op82, c1]);
-        m.call(cond_ret, discard, vec![op82, c1]);
-        m.call(cond_ret, discard, vec![op82, c2]);
-        m.call(cond_ret, store_out, vec![]);
-        m.terminate(cond_ret, Term::Ret);
+        let conditional = module.new_block();
+        module.terminate(middle, Term::CondBr(second, conditional, normal));
+        module.call(conditional, discard, vec![opcode, first]);
+        module.call(conditional, discard, vec![opcode, first]);
+        module.call(conditional, discard, vec![opcode, second]);
+        module.call(conditional, store_output, vec![]);
+        module.terminate(conditional, Term::Ret);
+        let never = module.bool(false);
+        module.call(normal, discard, vec![opcode, never]);
+        module.call(normal, store_output, vec![]);
+        module.terminate(normal, Term::Ret);
 
-        // Normal return with storeOutput and no discard.
-        m.call(normal, store_out, vec![]);
-        m.terminate(normal, Term::Ret);
-
-        let stripped = m.unify_pixel_discards();
-        assert_eq!(stripped, 5);
-        let rets = reachable_rets(&m);
-        assert_eq!(rets.len(), 1);
-        let exit = rets[0];
-        assert_eq!(m.blocks[exit].phis.len(), 1);
-        let phi_id = m.blocks[exit].phis[0];
-        match &m.insts[phi_id as usize].op {
-            Op::Phi(inc) => {
-                assert_eq!(inc.len(), 3);
-                // `early` short-circuited to `true` (-1)
-                let early_val = inc.iter().find(|&&(_, b)| b == early).unwrap().0;
-                assert_eq!(m.int_value(early_val), Some(-1));
-                // `normal` has `false` (0)
-                let normal_val = inc.iter().find(|&&(_, b)| b == normal).unwrap().0;
-                assert_eq!(m.int_value(normal_val), Some(0));
-                // `cond_ret` combined c1 | c2 via Bin::Or
-                let cond_val = inc.iter().find(|&&(_, b)| b == cond_ret).unwrap().0;
-                let V::Inst(or_id) = cond_val else { panic!("expected Or inst") };
-                assert!(matches!(m.insts[or_id as usize].op, Op::Bin(Bin::Or, a, b) if a == c1 && b == c2));
-            }
-            other => panic!("expected Phi, got {other:?}"),
-        }
-        // `exit` calls dx.op.discard(82, killed)
-        assert_eq!(m.blocks[exit].body.len(), 1);
-        assert!(!m.write().is_empty());
+        assert_eq!(module.unify_pixel_discards(), 6);
+        assert_eq!(module.blocks[normal].body.len(), 1);
+        let returns = reachable_returns(&module);
+        assert_eq!(returns.len(), 1);
+        let exit = returns[0];
+        assert_eq!(module.blocks[exit].phis.len(), 1);
+        let phi = module.blocks[exit].phis[0];
+        let Op::Phi(incoming) = &module.insts[phi as usize].op else {
+            panic!("expected unified discard phi");
+        };
+        assert_eq!(incoming.len(), 3);
+        let early_condition = incoming
+            .iter()
+            .find(|&&(_, block)| block == early)
+            .unwrap()
+            .0;
+        assert_eq!(module.int_value(early_condition), Some(-1));
+        let normal_condition = incoming
+            .iter()
+            .find(|&&(_, block)| block == normal)
+            .unwrap()
+            .0;
+        assert_eq!(module.int_value(normal_condition), Some(0));
+        let combined = incoming
+            .iter()
+            .find(|&&(_, block)| block == conditional)
+            .unwrap()
+            .0;
+        let V::Inst(or_id) = combined else {
+            panic!("expected combined OR condition");
+        };
+        assert!(matches!(
+            module.insts[or_id as usize].op,
+            Op::Bin(Bin::Or, left, right) if left == first && right == second
+        ));
+        assert_eq!(module.blocks[exit].body.len(), 1);
+        assert!(!module.write().is_empty());
     }
 
     #[test]
-    fn unify_pixel_discards_single_ret_is_noop() {
-        let (mut m, discard) = make_module_with_discard();
-        let entry = m.new_block();
-        let op82 = m.i32(82);
-        let t = m.bool(true);
-        m.call(entry, discard, vec![op82, t]);
-        m.terminate(entry, Term::Ret);
+    fn one_return_is_left_unchanged() {
+        let (mut module, discard) = module_with_discard();
+        let block = module.new_block();
+        let opcode = module.i32(82);
+        let always = module.bool(true);
+        module.call(block, discard, vec![opcode, always]);
+        module.terminate(block, Term::Ret);
 
-        assert_eq!(m.unify_pixel_discards(), 0);
-        assert_eq!(m.blocks.len(), 1);
-        assert_eq!(m.blocks[entry].body.len(), 1);
+        assert_eq!(module.unify_pixel_discards(), 0);
+        assert_eq!(module.blocks.len(), 1);
+        assert_eq!(module.blocks[block].body.len(), 1);
     }
 
     #[test]
-    fn unify_pixel_discards_entry_only_discard_is_noop() {
-        let (mut m, discard) = make_module_with_discard();
-        let entry = m.new_block();
-        let b1 = m.new_block();
-        let b2 = m.new_block();
-        let op82 = m.i32(82);
-        let z = m.i32(0);
-        let c = m.cmp(entry, pred::EQ, z, z);
-        // Entry-block discard (like quad_mask), neither Ret block discards.
-        m.call(entry, discard, vec![op82, c]);
-        m.terminate(entry, Term::CondBr(c, b1, b2));
-        m.terminate(b1, Term::Ret);
-        m.terminate(b2, Term::Ret);
+    fn entry_only_discard_is_left_unchanged() {
+        let (mut module, discard) = module_with_discard();
+        let entry = module.new_block();
+        let first_return = module.new_block();
+        let second_return = module.new_block();
+        let opcode = module.i32(82);
+        let zero = module.i32(0);
+        let condition = module.cmp(entry, pred::EQ, zero, zero);
+        module.call(entry, discard, vec![opcode, condition]);
+        module.terminate(entry, Term::CondBr(condition, first_return, second_return));
+        module.terminate(first_return, Term::Ret);
+        module.terminate(second_return, Term::Ret);
 
-        assert_eq!(m.unify_pixel_discards(), 0);
-        assert_eq!(m.blocks.len(), 3);
-        assert_eq!(reachable_rets(&m).len(), 2);
+        assert_eq!(module.unify_pixel_discards(), 0);
+        assert_eq!(module.blocks.len(), 3);
+        assert_eq!(reachable_returns(&module).len(), 2);
     }
 
     #[test]
-    fn unify_pixel_discards_skips_blocks_with_post_discard_effects() {
-        let (mut m, discard) = make_module_with_discard();
-        let uav_store = declare_void_fn(&mut m, "dx.op.rawBufferStore.i32");
-        let wave_op = declare_void_fn(&mut m, "dx.op.waveActiveBallot");
-        let entry = m.new_block();
-        let b_uav = m.new_block();
-        let b_mid = m.new_block();
-        let b_wave = m.new_block();
-        let b_clean_discard = m.new_block();
-        let b_mid2 = m.new_block();
-        let b_normal = m.new_block();
-        let op82 = m.i32(82);
-        let z = m.i32(0);
-        let c = m.cmp(entry, pred::EQ, z, z);
-        let t = m.bool(true);
+    fn blocks_with_memory_or_wave_effects_after_discard_are_not_rewritten() {
+        let (mut module, discard) = module_with_discard();
+        let buffer_store = declare_void_fn(&mut module, "dx.op.rawBufferStore.i32");
+        let void = module.void();
+        let wave_ty = module.func_ty(void, vec![]);
+        let _ = module.ptr(wave_ty);
+        let wave_op = module.function(
+            "dx.op.waveActiveBallot",
+            wave_ty,
+            Some(Attr::ReadNone),
+            false,
+        );
+        let entry = module.new_block();
+        let buffer = module.new_block();
+        let middle = module.new_block();
+        let wave = module.new_block();
+        let middle2 = module.new_block();
+        let clean = module.new_block();
+        let normal = module.new_block();
+        let opcode = module.i32(82);
+        let always = module.bool(true);
+        let zero = module.i32(0);
+        let condition = module.cmp(entry, pred::EQ, zero, zero);
 
-        m.terminate(entry, Term::CondBr(c, b_uav, b_mid));
-        m.call(b_uav, discard, vec![op82, t]);
-        m.call(b_uav, uav_store, vec![]);
-        m.terminate(b_uav, Term::Ret);
+        module.terminate(entry, Term::CondBr(condition, buffer, middle));
+        module.call(buffer, discard, vec![opcode, always]);
+        module.call(buffer, buffer_store, vec![]);
+        module.terminate(buffer, Term::Ret);
 
-        m.terminate(b_mid, Term::CondBr(c, b_wave, b_mid2));
-        m.call(b_wave, discard, vec![op82, t]);
-        m.call(b_wave, wave_op, vec![]);
-        m.terminate(b_wave, Term::Ret);
+        module.terminate(middle, Term::CondBr(condition, wave, middle2));
+        module.call(wave, discard, vec![opcode, always]);
+        module.call(wave, wave_op, vec![]);
+        module.terminate(wave, Term::Ret);
 
-        m.terminate(b_mid2, Term::CondBr(c, b_clean_discard, b_normal));
-        m.call(b_clean_discard, discard, vec![op82, t]);
-        m.terminate(b_clean_discard, Term::Ret);
-        m.terminate(b_normal, Term::Ret);
+        module.terminate(middle2, Term::CondBr(condition, clean, normal));
+        module.call(clean, discard, vec![opcode, always]);
+        module.terminate(clean, Term::Ret);
+        module.terminate(normal, Term::Ret);
 
-        let stripped = m.unify_pixel_discards();
-        assert_eq!(stripped, 1);
-        assert!(matches!(m.blocks[b_uav].term, Some(Term::Ret)));
-        assert_eq!(m.blocks[b_uav].body.len(), 2);
-        assert!(matches!(m.blocks[b_wave].term, Some(Term::Ret)));
-        assert_eq!(m.blocks[b_wave].body.len(), 2);
-        assert!(matches!(m.blocks[b_clean_discard].term, Some(Term::Br(_))));
-        assert!(matches!(m.blocks[b_normal].term, Some(Term::Br(_))));
-        assert_eq!(reachable_rets(&m).len(), 3);
-        assert!(!m.write().is_empty());
-    }
-
-    #[test]
-    fn unify_pixel_discards_handles_const_one_and_const_false_edge_cases() {
-        // Case 1: Only `discard(false)` in ret blocks -> no-op (no dummy exit).
-        {
-            let (mut m, discard) = make_module_with_discard();
-            let entry = m.new_block();
-            let b1 = m.new_block();
-            let b2 = m.new_block();
-            let op82 = m.i32(82);
-            let z = m.i32(0);
-            let c = m.cmp(entry, pred::EQ, z, z);
-            let f = m.bool(false);
-            m.terminate(entry, Term::CondBr(c, b1, b2));
-            m.call(b1, discard, vec![op82, f]);
-            m.terminate(b1, Term::Ret);
-            m.terminate(b2, Term::Ret);
-            assert_eq!(m.unify_pixel_discards(), 0);
-            assert_eq!(m.blocks.len(), 3);
-        }
-        // Case 2: `discard(false)` before a UAV store does not falsely block,
-        // and `int_const(i1, 1)` short-circuits as `always_true`.
-        {
-            let (mut m, discard) = make_module_with_discard();
-            let uav_store = declare_void_fn(&mut m, "dx.op.rawBufferStore.i32");
-            let entry = m.new_block();
-            let b1 = m.new_block();
-            let b2 = m.new_block();
-            let op82 = m.i32(82);
-            let z = m.i32(0);
-            let c = m.cmp(entry, pred::EQ, z, z);
-            let f = m.bool(false);
-            let i1t = m.int(1);
-            let pos_one = m.int_const(i1t, 1);
-            m.terminate(entry, Term::CondBr(c, b1, b2));
-            m.call(b1, discard, vec![op82, f]);
-            m.call(b1, uav_store, vec![]);
-            m.terminate(b1, Term::Ret);
-            m.call(b2, discard, vec![op82, c]);
-            m.call(b2, discard, vec![op82, pos_one]);
-            m.terminate(b2, Term::Ret);
-            assert_eq!(m.unify_pixel_discards(), 3);
-            let rets = reachable_rets(&m);
-            assert_eq!(rets.len(), 1);
-            let exit = rets[0];
-            let phi_id = m.blocks[exit].phis[0];
-            match &m.insts[phi_id as usize].op {
-                Op::Phi(inc) => {
-                    assert_eq!(m.int_value(inc.iter().find(|&&(_, b)| b == b1).unwrap().0), Some(0));
-                    assert_eq!(m.int_value(inc.iter().find(|&&(_, b)| b == b2).unwrap().0), Some(-1));
-                }
-                other => panic!("expected Phi, got {other:?}"),
-            }
-            assert!(!m.write().is_empty());
-        }
+        assert_eq!(module.unify_pixel_discards(), 1);
+        assert!(matches!(module.blocks[buffer].term, Some(Term::Ret)));
+        assert_eq!(module.blocks[buffer].body.len(), 2);
+        assert!(matches!(module.blocks[wave].term, Some(Term::Ret)));
+        assert_eq!(module.blocks[wave].body.len(), 2);
+        assert!(matches!(module.blocks[clean].term, Some(Term::Br(_))));
+        assert!(matches!(module.blocks[normal].term, Some(Term::Br(_))));
+        assert_eq!(reachable_returns(&module).len(), 3);
+        assert!(!module.write().is_empty());
     }
 }

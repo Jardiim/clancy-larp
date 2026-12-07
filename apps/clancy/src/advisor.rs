@@ -8,17 +8,13 @@
 //! Set `CLANCY_NO_ADVISOR=1` to silence.
 
 #[cfg(windows)]
-pub fn check() {
+pub fn check(heap: Option<Option<u32>>) {
     if std::env::var("CLANCY_NO_ADVISOR").is_ok_and(|v| v.trim() == "1") {
         return;
     }
 
     // 1. NVIDIA shader heap check
-    let own = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-        .unwrap_or_else(|| "clancy.exe".to_owned());
-    if let Some(heap_mb) = crate::nvprofile::query_heap_mb(&own)
+    if let Some(heap_mb) = heap
         && heap_mb.is_none_or(|mb| mb < 1024) {
             eprintln!("{}", clancy_core::i18n::text("advisor.nv_heap_warn"));
             eprintln!("{}", clancy_core::i18n::text("advisor.nv_heap_fix"));
@@ -31,7 +27,7 @@ pub fn check() {
 }
 
 #[cfg(not(windows))]
-pub fn check() {}
+pub fn check(_heap: Option<Option<u32>>) {}
 
 /// Reads SMBIOS Type 17 (Memory Device) tables via `GetSystemFirmwareTable('RSMB', 0)`.
 /// Returns `Some((configured_mts, rated_mts))` if any populated DIMM is running

@@ -189,7 +189,7 @@
         "look.text.medium": "Mittel",
         "look.text.small": "Klein",
         "look.text.xlarge": "Sehr groß",
-        "look.title": "CLANCY EINSTELLUNGEN",
+        "look.title": "CLANCYCITY EINSTELLUNGEN",
         "menu.choice.1_level_down": "1 Stufe tiefer",
         "menu.choice.2_levels_down": "2 Stufen tiefer",
         "menu.choice.auto": "auto",
@@ -262,6 +262,8 @@
         "pool.upload": "Upload/Staging",
         "setting.alpha_transmission.about": "Qualität des Lichts durch dünne Oberflächen (Blätter, Stoff).",
         "setting.alpha_transmission.label": "Lichtdurchlässigkeit",
+        "setting.antilag2.about": "Startet jeden Frame-Tick so spät wie möglich für geringere Eingabelatenz. Aus, solange die Frame-Erzeugung läuft (AMD).",
+        "setting.antilag2.label": "AMD Anti-Lag 2",
         "setting.async_compute_enabled.about": "Erlaubt dem Titel Aufgaben auf der asynchronen Compute-Queue.",
         "setting.async_compute_enabled.label": "Asynchrones Compute",
         "setting.bvh_quality.about": "Qualität der Raytracing-Strukturen.",
@@ -476,6 +478,8 @@
         "share.import_failed": "Nicht importiert: {0}",
         "share.imported": "Importiert: {0} angewendet, {1} übersprungen, {2} ignoriert.",
         "share.restart": "Einiges braucht einen Neustart.",
+        "status.antilag2_frame_generation": "Aus, solange die Frame-Erzeugung läuft.",
+        "status.antilag2_next_tick": "Wird beim nächsten Spiel-Tick an den Treiber übergeben.",
         "status.ditto_answers": "DittoSR antwortet.",
         "status.ditto_version_answers": "{0} antwortet.",
         "status.dlss_answers": "DLSS aktiv.",
@@ -507,8 +511,6 @@
         "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
         "look.output.sdr": "SDR (Gamma 2,4)",
         "look.start.output.about": "SDR (Gamma 2,4) oder HDR10 (Rec.2100 PQ; Windows-HDR muss an sein). Gilt beim nächsten Start.",
-        "look.start.output.label": "Ausgabe",
-        "setting.antilag2.about": "Startet jeden Frame-Tick so spät wie möglich für geringere Eingabelatenz. Aus, solange die Frame-Erzeugung läuft (AMD).",
-        "setting.antilag2.label": "AMD Anti-Lag 2"
+        "look.start.output.label": "Ausgabe"
     }
 }

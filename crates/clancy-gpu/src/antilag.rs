@@ -122,7 +122,7 @@ static PACED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0
 
 /// How Anti-Lag 2 stands, for the F9 panel: `None` while it is not asked for; else whether
 /// the driver runs it now (off while frame generation paces the queue) and the frames it paced.
-pub fn status() -> Option<(bool, u64)> {
+pub fn panel_status() -> Option<(bool, u64)> {
     WANTED.load(Relaxed).then(|| (GIVEN.load(Relaxed) == MODE_ON, PACED.load(Relaxed)))
 }
 const NONE: u32 = u32::MAX;
@@ -134,6 +134,25 @@ static GIVING: Mutex<()> = Mutex::new(());
 /// driver hears it at the next game tick; while off, nothing is loaded.
 pub fn set(on: bool) {
     WANTED.store(on, Relaxed);
+}
+
+/// For the settings menu: how Anti-Lag 2 stands now. Empty while it runs;
+/// otherwise why it cannot, or where the last change went.
+pub fn status() -> String {
+    if !wanted() {
+        return String::new();
+    }
+    // The driver's absence first: frame generation stopping would not help.
+    if let Some(Err(why)) = API.get() {
+        return clancy_core::i18n::format("status.not_there", &[why]);
+    }
+    if fg_enabled() {
+        return clancy_core::i18n::text("status.antilag2_frame_generation").to_owned();
+    }
+    match API.get() {
+        Some(Ok(_)) if GIVEN.load(Relaxed) == MODE_ON => String::new(),
+        _ => clancy_core::i18n::text("status.antilag2_next_tick").to_owned(),
+    }
 }
 
 pub(crate) fn should_run(wanted: bool, fg_enabled: bool) -> bool {
@@ -155,6 +174,7 @@ fn wanted() -> bool {
 ///   generates at each present without a count of ours.
 fn fg_enabled() -> bool {
     crate::dlssfg::generated_each() != 0
+        || (crate::slfg::live() && crate::dlssfg::asked_count() != 0)
 }
 
 /// The driver's interface, or why there is none; looked for at the first

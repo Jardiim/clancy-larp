@@ -92,10 +92,13 @@ pub fn sources() -> &'static [&'static str] {
 /// what a kept translation was made with.
 pub const SWITCHES: &[&str] = &[
     "CLANCY_BVH_FENCES",
+    "CLANCY_COHERENT_VIEWS",
     "CLANCY_DEFER_DISCARDS",
     "CLANCY_HEAP_FIRST_LANE",
     "CLANCY_HEAP_NONUNIFORM",
     "CLANCY_HOST_WAVE",
+    "CLANCY_JOIN_EDGES",
+    "CLANCY_LOOP_EXIT",
     "CLANCY_LOOP_REPORT",
     "CLANCY_MESH_COUNTS",
     "CLANCY_MESH_EDGE_FLAGS",

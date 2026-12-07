@@ -75,12 +75,18 @@ fn build() -> &'static [u8; 32] {
         hash.update(&clancy_shader::emit::view_heap_limit().to_le_bytes());
         hash.update(&clancy_shader::emit::view_title_limit().to_le_bytes());
         // And whether the host runs waves of 32 (wave64 programs are made
-        // for them then) and whether AMD BVH atomic fences are active.
+        // for them then), whether AMD BVH atomic fences are active, and the
+        // switches whose default differs under Wine (`CLANCY_LOOP_EXIT`,
+        // `CLANCY_JOIN_EDGES`): their names in `SWITCHES` below see only what
+        // the environment says.
         hash.update(&[
             u8::from(clancy_shader::emit::host_uses_wave32()),
             u8::from(clancy_shader::emit::bvh_fences_enabled()),
             u8::from(clancy_shader::emit::heap_first_lane()),
             u8::from(clancy_shader::emit::quad_live_on()),
+            u8::from(clancy_shader::emit::coherent_views_enabled()),
+            u8::from(clancy_shader::emit::loop_exit()),
+            u8::from(clancy_shader::emit::join_edges()),
         ]);
         // And the programs whose heap indices are marked non-uniform: their default list
         // depends on the host (RDNA 2), not only on CLANCY_HEAP_NONUNIFORM.
