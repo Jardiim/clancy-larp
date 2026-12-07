@@ -58,16 +58,19 @@ card. Where the code came from is in [NOTICE](NOTICE).
 | Disk | Room for the game plus ~2 GB of shader cache | NVMe SSD, 512 GB (game and cache on the same drive) |
 | Game | Your own copy of the Xbox Series title (the folder with `game_scarlett_master.exe`) | As the minimum |
 
-Two sets of third-party DLLs are not in this repository or in the release
-zip; `install-deps.cmd` fetches them from Microsoft and AMD for you
+Third-party DLLs are not in this repository or in the release zip;
+`install-deps.cmd` fetches them from Microsoft, AMD and (on NVIDIA cards)
+NVIDIA for you
 ([Install and play](#install-and-play)):
 
 | Folder | What | Where from |
 |---|---|---|
 | `bin\D3D12\` | `D3D12Core.dll`, `d3d12SDKLayers.dll` (Agility SDK 1.620.2), **required** | [`Microsoft.Direct3D.D3D12` on nuget.org](https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.620.2), `build/native/bin/x64` |
 | `bin\fsr\` | AMD FidelityFX DLLs (`amd_fidelityfx_loader_dx12.dll` and the others), optional | [FidelityFX SDK, `signedbin`](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/main/Kits/FidelityFX/signedbin) |
+| `bin\dlss\` | NVIDIA DLSS 310.9.16 (`nvngx_dlss.dll`, `nvngx_dlssg.dll`), optional, NVIDIA RTX cards only | [NVIDIA/DLSS on GitHub](https://github.com/NVIDIA/DLSS/tree/v310.9.16/lib/Windows_x86_64/rel) |
 
-Without the FSR DLLs the game's own anti-aliasing is used.
+Without the FSR DLLs the game's own anti-aliasing is used; without the DLSS
+DLLs a DLSS choice falls back to the same FSR mode.
 
 ## Install and play
 
@@ -97,13 +100,14 @@ example **`D:\Clancy`**.
 ### Step 3 - Get the DirectX and FSR files
 
 Inside the folder, double-click **`install-deps.cmd`**. A window opens and
-downloads two things straight from their makers, then checks that each file
+downloads the files straight from their makers, then checks that each file
 is the genuine one (its digital signature and its fingerprint):
 
 | What | From | Needed? |
 |---|---|---|
 | DirectX 12 Agility SDK | Microsoft (nuget.org) | **Yes** |
 | AMD FSR (sharper picture) | AMD (GitHub) | Recommended |
+| NVIDIA DLSS (NVIDIA RTX cards only; skipped on other cards) | NVIDIA (GitHub) | Recommended on RTX |
 
 When it says **`Done.`**, press any key to close it. (About 95 MB. You only do
 this once.)

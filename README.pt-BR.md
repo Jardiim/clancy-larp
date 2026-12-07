@@ -33,13 +33,14 @@ para ele, por exemplo **`D:\Clancy`**.
 ### Passo 3 - Baixe os arquivos do DirectX e do FSR
 
 Dentro da pasta, dê dois cliques em **`install-deps.cmd`**. Abre uma janela que
-baixa duas coisas direto de quem as fez e confere se cada arquivo é o original
+baixa os arquivos direto de quem os fez e confere se cada arquivo é o original
 (pela assinatura digital e pela impressão digital do arquivo):
 
 | O quê | De onde | Precisa? |
 |---|---|---|
 | DirectX 12 Agility SDK | Microsoft (nuget.org) | **Sim** |
 | AMD FSR (imagem mais nítida) | AMD (GitHub) | Recomendado |
+| NVIDIA DLSS (só placas NVIDIA RTX; nas outras é pulado) | NVIDIA (GitHub) | Recomendado em RTX |
 
 Quando aparecer **`Done.`**, aperte qualquer tecla para fechar. (Uns 95 MB.
 Só precisa fazer isso uma vez.)
