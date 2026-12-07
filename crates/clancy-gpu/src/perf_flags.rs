@@ -57,18 +57,40 @@ pub(crate) fn opt_release_held() -> bool {
     )
 }
 
+/// Off by default (`CLANCY_OPT_SKIP_UNTOUCHED_LISTS=1` turns it on): on the
+/// standard script on an RX 7800 XT, the first two minutes in the world ran at
+/// 39.1 to 40.6 ms a frame with it and 35.5 to 36.4 ms without, in the same
+/// scene (6,200 to 6,900 draws a frame); 1.3.2 ran at 36.0 to 38.4 ms there.
 #[inline]
 pub(crate) fn opt_skip_untouched_lists() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    env_bool(
-        &ON,
-        "CLANCY_OPT_SKIP_UNTOUCHED_LISTS",
-        "skip submitting untouched title command lists",
-    )
+    *ON.get_or_init(|| {
+        let on = skip_untouched_asked(std::env::var_os("CLANCY_OPT_SKIP_UNTOUCHED_LISTS").as_deref());
+        tracing::info!(on, "perf: skip submitting untouched title command lists (CLANCY_OPT_SKIP_UNTOUCHED_LISTS)");
+        on
+    })
+}
+
+/// `CLANCY_OPT_SKIP_UNTOUCHED_LISTS`: on only with `1` or `on`.
+fn skip_untouched_asked(value: Option<&std::ffi::OsStr>) -> bool {
+    value.and_then(|v| v.to_str()).map(str::trim).is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("on"))
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn skipping_untouched_lists_is_off_unless_asked() {
+        use super::skip_untouched_asked;
+        use std::ffi::OsStr;
+        assert!(!skip_untouched_asked(None));
+        for v in ["", "0", "off", "yes", "2"] {
+            assert!(!skip_untouched_asked(Some(OsStr::new(v))), "{v:?}");
+        }
+        for v in ["1", " on ", "ON"] {
+            assert!(skip_untouched_asked(Some(OsStr::new(v))), "{v:?}");
+        }
+    }
+
     use super::flag_on;
     use std::ffi::OsStr;
 
