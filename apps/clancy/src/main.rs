@@ -313,8 +313,7 @@ enum Command {
     /// Show the paths the environment gives (`CLANCY_GAME_DIR`,
     /// `CLANCY_CACHE_DIR`, `CLANCY_DATA_DIR`) and check them.
     Config,
-    /// Bundle the latest logs and settings into a `.zip` with the Windows
-    /// username stripped out for safe bug reports.
+    /// Bundle the latest logs and settings into a ZIP. Review it for personal information before sharing.
     ZipLogs,
     /// Print the graphics card the layer runs on, as it chooses it (the
     /// high-performance one on a PC with two): its name, its own memory in
