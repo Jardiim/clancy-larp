@@ -114,8 +114,14 @@ at the render size as anti-aliasing alone, 60 fps cap.
   1.5 ms behind a copy-queue wait, lists of one submission 0.9 ms; then
   FSR 2.2 ms, compute 6697dff15287e544 2.2, 915ed81ea580a276 1.7,
   39f0e9aeb156a61c 1.6, f8425d3c03df62a0 1.3, 71883e40620a567a 1.2. The
-  gaps (part of them may be the timestamps' own cost) are now the largest
-  target, ahead of the bloated programs.
+  gaps are mostly the measurement's own: a timing run waits for every
+  submission and takes timestamps at every list boundary. Without either
+  (`list_boundary_bench`, hardware queue, fence times, median of 15): a list
+  boundary costs ~3.3 us with work in the lists (258 lists of one 64 KiB
+  copy 1.09 ms, one list of 258 copies 0.24 ms), ~0 for empty lists. The
+  title's ~258 lists a frame cost < 1 ms: merging lists is not worth its
+  risk. The target stays the programs' own time (the bloated compute
+  programs, FSR).
 - AMD shader compiler, first start after a translation change (RX 7800 XT):
   three forms make it take minutes a pipeline: the live-quads form
   (`CLANCY_NO_LIVE_QUADS`, upstream's default `all` on AMD; 3,000 of 94,000
