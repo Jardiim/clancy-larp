@@ -2406,11 +2406,15 @@ pub fn set_host_rdna2(on: bool) {
 /// An index without the non-uniform mark is the same in every lane by D3D12's rules, so this
 /// changes no result where the rules hold.
 pub fn heap_first_lane() -> bool {
-    match std::env::var("CLANCY_HEAP_FIRST_LANE").ok().as_deref().map(str::trim) {
-        Some("1") => true,
-        Some("0") => false,
-        _ => HOST_IS_AMD.load(std::sync::atomic::Ordering::Relaxed),
-    }
+    // Read once: this runs for every heap handle of every program, and each read of the
+    // environment takes the process's lock on it (12 translation workers queued on it).
+    static ASKED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+    let asked = ASKED.get_or_init(|| match std::env::var("CLANCY_HEAP_FIRST_LANE").ok().as_deref().map(str::trim) {
+        Some("1") => Some(true),
+        Some("0") => Some(false),
+        _ => None,
+    });
+    asked.unwrap_or_else(|| HOST_IS_AMD.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// Whether a pixel program's live-quad test (`quad_live`: helper lanes and quad reads ahead of a
@@ -2438,7 +2442,8 @@ pub fn quad_live_on() -> bool {
 /// more than one discard exit ahead of whole-quad sampling. An alternative to
 /// `CLANCY_NO_LIVE_QUADS`, whose form makes the driver's compiler very slow on AMD.
 pub fn defer_pixel_discards() -> bool {
-    matches!(std::env::var("CLANCY_DEFER_DISCARDS").ok().as_deref().map(str::trim), Some("1"))
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| matches!(std::env::var("CLANCY_DEFER_DISCARDS").ok().as_deref().map(str::trim), Some("1")))
 }
 
 /// Programs whose every non-constant heap index is marked non-uniform (`NonUniformResourceIndex`)
@@ -2461,18 +2466,16 @@ pub fn defer_pixel_discards() -> bool {
 /// none of these keeps the default. Marking every index of non-pixel programs made amdxc64 crash
 /// on an RX 7800 XT, so it stays a short list.
 pub fn heap_nonuniform_programs() -> Vec<u64> {
-    const RDNA2: &[u64] = &[0x3e28_ebd6_128b_d351];
     let host = || {
         if HOST_IS_AMD.load(std::sync::atomic::Ordering::Relaxed)
             && HOST_RDNA2.load(std::sync::atomic::Ordering::Relaxed)
         {
-            RDNA2.to_vec()
+            HEAP_NONUNIFORM_RDNA2.to_vec()
         } else {
             Vec::new()
         }
     };
-    let value = std::env::var("CLANCY_HEAP_NONUNIFORM").unwrap_or_default();
-    parse_heap_nonuniform(&value, host(), RDNA2)
+    parse_heap_nonuniform(heap_nonuniform_asked(), host(), HEAP_NONUNIFORM_RDNA2)
 }
 
 /// [`heap_nonuniform_programs`] of the value `value`, with `host` the host's default list and
@@ -2539,7 +2542,25 @@ mod heap_nonuniform_tests {
 /// [`heap_nonuniform_programs`].
 pub(super) fn heap_nonuniform_here() -> bool {
     let hash = super::by_hash::current_hash();
-    hash != 0 && heap_nonuniform_programs().contains(&hash)
+    if hash == 0 {
+        return false;
+    }
+    // The common case without a list or allocation: this runs for every heap handle.
+    if heap_nonuniform_asked().trim().is_empty() {
+        return HOST_IS_AMD.load(std::sync::atomic::Ordering::Relaxed)
+            && HOST_RDNA2.load(std::sync::atomic::Ordering::Relaxed)
+            && HEAP_NONUNIFORM_RDNA2.contains(&hash);
+    }
+    heap_nonuniform_programs().contains(&hash)
+}
+
+/// [`heap_nonuniform_programs`]'s default list on RDNA 2 hosts.
+const HEAP_NONUNIFORM_RDNA2: &[u64] = &[0x3e28_ebd6_128b_d351];
+
+/// `CLANCY_HEAP_NONUNIFORM` as the process started with it (read once: every heap handle asks).
+fn heap_nonuniform_asked() -> &'static str {
+    static ASKED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    ASKED.get_or_init(|| std::env::var("CLANCY_HEAP_NONUNIFORM").unwrap_or_default())
 }
 
 /// Whether the program is being lowered with console lanes in pairs ([`with_lane_pairs`]),

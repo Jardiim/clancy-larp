@@ -483,6 +483,8 @@ fn parse_no_live_quads(value: Option<&str>) -> NoLiveQuads {
         "" => NoLiveQuads::ByHost,
         "0" | "off" | "none" => NoLiveQuads::None,
         "1" | "on" | "all" => NoLiveQuads::All,
+        // The three programs device-removed reports named on AMD (off by default: see `takes`).
+        "reports" => NoLiveQuads::Named(DEFAULT_NO_LIVE_QUADS.to_vec()),
         list => {
             let hash = |h: &str| (h.len() == 16).then(|| u64::from_str_radix(h, 16).ok()).flatten();
             let named: Option<Vec<u64>> = list.split(',').map(str::trim).filter(|h| !h.is_empty()).map(hash).collect();
@@ -503,7 +505,15 @@ impl NoLiveQuads {
     /// Whether the pixel program `hash` is translated with its killed lanes leaving at the kill.
     fn takes(&self, host_amd: bool, hash: u64) -> bool {
         match self {
-            NoLiveQuads::ByHost => host_amd && DEFAULT_NO_LIVE_QUADS.binary_search(&hash).is_ok(),
+            // Off by default: the form makes AMD's driver compiler very slow, and each of the
+            // three programs is in thousands of pipelines. On an RX 7800 XT the first start after
+            // a translation change made 3,000 of 94,000 pipelines in 9 minutes with them, all in
+            // about 3 minutes without. Testers name them (`all`, or hashes).
+            NoLiveQuads::ByHost => {
+                let _ = host_amd;
+                let _ = hash;
+                false
+            }
             NoLiveQuads::None => false,
             NoLiveQuads::All => true,
             NoLiveQuads::Named(named) => named.binary_search(&hash).is_ok(),
@@ -514,9 +524,10 @@ impl NoLiveQuads {
     /// the hosts and runs it changes nothing for stay as they were.
     fn key(&self, host_amd: bool) -> Option<String> {
         match self {
-            NoLiveQuads::ByHost => host_amd.then(|| {
-                DEFAULT_NO_LIVE_QUADS.iter().map(|h| format!("{h:016x}")).collect::<Vec<_>>().join(",")
-            }),
+            NoLiveQuads::ByHost => {
+                let _ = host_amd;
+                None
+            }
             NoLiveQuads::None => None,
             NoLiveQuads::All => Some("all".to_owned()),
             NoLiveQuads::Named(named) => {
@@ -1382,17 +1393,21 @@ mod no_live_quads_tests {
     const B: u64 = 0x43fc_2af1_f709_20f1;
 
     #[test]
-    fn unset_takes_the_default_list_on_an_amd_host_and_none_on_another() {
-        assert!(DEFAULT_NO_LIVE_QUADS.windows(2).all(|w| w[0] < w[1]), "the default list is searched: keep it in order");
+    fn unset_takes_none_and_reports_takes_the_three_named_programs() {
+        assert!(DEFAULT_NO_LIVE_QUADS.windows(2).all(|w| w[0] < w[1]), "the list is searched: keep it in order");
         for unset in [None, Some(""), Some("  ")] {
             let asked = parse_no_live_quads(unset);
             assert_eq!(asked, NoLiveQuads::ByHost);
             for program in DEFAULT_NO_LIVE_QUADS {
-                assert!(asked.takes(true, program));
-                assert!(!asked.takes(false, program));
+                assert!(!asked.takes(true, program) && !asked.takes(false, program));
             }
-            assert!(!asked.takes(true, A + 1));
+            assert_eq!(asked.key(true), None);
         }
+        let asked = parse_no_live_quads(Some(" Reports "));
+        for program in DEFAULT_NO_LIVE_QUADS {
+            assert!(asked.takes(true, program) && asked.takes(false, program));
+        }
+        assert!(!asked.takes(true, A + 1));
     }
 
     #[test]
@@ -1436,11 +1451,13 @@ mod no_live_quads_tests {
         assert_eq!(key(None, false), None);
         assert_eq!(key(Some("0"), false), None);
         assert_eq!(key(Some("0"), true), None);
-        // An AMD host's default is its list, keyed as that list asked for is; `all` is another key.
-        assert_eq!(key(None, true).as_deref(), Some("43fc2af1f70920f1,59b1ba494f18c894,c10e7d95d8266d2a"));
-        assert_eq!(key(Some("c10e7d95d8266d2a,59b1ba494f18c894,43fc2af1f70920f1"), false), key(None, true));
+        // Unset is off on every host (as before the switch); `reports` is its list, keyed as that
+        // list asked for is; `all` is another key.
+        assert_eq!(key(None, true), None);
+        assert_eq!(key(Some("reports"), true).as_deref(), Some("43fc2af1f70920f1,59b1ba494f18c894,c10e7d95d8266d2a"));
+        assert_eq!(key(Some("c10e7d95d8266d2a,59b1ba494f18c894,43fc2af1f70920f1"), false), key(Some("reports"), true));
         assert_eq!(key(Some("ALL"), false).as_deref(), Some("all"));
-        assert_ne!(key(Some("1"), true), key(None, true));
+        assert_ne!(key(Some("1"), true), key(Some("reports"), true));
         // A list is keyed by its programs, however it is written.
         let list = key(Some("c10e7d95d8266d2a,43fc2af1f70920f1"), true);
         assert_eq!(list.as_deref(), Some("43fc2af1f70920f1,c10e7d95d8266d2a"));
