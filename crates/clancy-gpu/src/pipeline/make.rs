@@ -1276,10 +1276,11 @@ fn wait_lasting(p: &Arc<Pending>, frame: u64) {
         frame_spent: Duration::ZERO,
         bank: None,
     });
-    let left = {
+    let (charged, left) = {
         let mut spent = SPENT.lock().unwrap_or_else(|e| e.into_inner());
-        if spent.frame != frame {
-            (spent.frame, spent.frame_spent) = (frame, Duration::ZERO);
+        let charged = charged_frame(spent.frame, frame, shared_budget());
+        if spent.frame != charged {
+            (spent.frame, spent.frame_spent) = (charged, Duration::ZERO);
         }
         let now = Instant::now();
         let (banked, at) = spent.bank.unwrap_or((LASTING_BANK, now));
@@ -1290,7 +1291,7 @@ fn wait_lasting(p: &Arc<Pending>, frame: u64) {
         if let Some((banked, _)) = spent.bank.as_mut() {
             *banked = banked.saturating_sub(left);
         }
-        left
+        (charged, left)
     };
     if left.is_zero() {
         return;
@@ -1307,7 +1308,7 @@ fn wait_lasting(p: &Arc<Pending>, frame: u64) {
     let waited = whole.min(left);
     {
         let mut spent = SPENT.lock().unwrap_or_else(|e| e.into_inner());
-        if spent.frame == frame {
+        if spent.frame == charged {
             spent.frame_spent = spent.frame_spent.saturating_sub(left - waited);
         }
         if let Some((banked, _)) = spent.bank.as_mut() {
@@ -1736,6 +1737,33 @@ fn progress_panel(made: u64, of: u64, loading_cache: bool) -> crate::overlay::Pa
 /// Title pipelines created (with shaders): graphics and mesh, compute.
 static CREATED: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 
+/// The frame a wait of `frame` is charged to, `current` being the frame the
+/// budget is of now (`u64::MAX`: none yet). A newer frame begins a budget
+/// of its own. An older one (a recording thread still on a frame another
+/// thread has left) began one too, until now: five recording threads on
+/// two frames handed the budget back and forth, each turn a whole budget
+/// again. With `shared` it takes what is left of the newer frame's
+/// instead, never nothing more than that (a wait of zero drops a draw for
+/// a frame).
+fn charged_frame(current: u64, frame: u64, shared: bool) -> u64 {
+    if current == u64::MAX || frame >= current || !shared { frame } else { current }
+}
+
+/// `CLANCY_WAIT_BUDGET_SHARED=1`: a wait of a frame older than the
+/// budget's takes the newer frame's budget ([`charged_frame`]). Off by
+/// default until measured. (An idea from Ocean Drive's monotonic wait
+/// budgets, GPL-3.0-or-later; written here anew.)
+fn shared_budget() -> bool {
+    static ON: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+        let on = std::env::var("CLANCY_WAIT_BUDGET_SHARED").is_ok_and(|v| v.trim() == "1");
+        if on {
+            tracing::info!("pipeline: a wait of an older frame takes the newer frame's budget (CLANCY_WAIT_BUDGET_SHARED)");
+        }
+        on
+    });
+    *ON
+}
+
 /// Waits for `p` while frame `frame` has budget left ([`WAIT_BUDGET`]).
 ///
 /// The frame's budget is one for all threads together: a thread that
@@ -1751,14 +1779,15 @@ fn run_with_frame_budget(
     frame: u64,
     f: impl FnOnce(Duration),
 ) {
-    let left = {
+    let (charged, left) = {
         let mut spent = spent_lock.lock().unwrap_or_else(|e| e.into_inner());
-        if spent.0 != frame {
-            *spent = (frame, Duration::ZERO);
+        let charged = charged_frame(spent.0, frame, shared_budget());
+        if spent.0 != charged {
+            *spent = (charged, Duration::ZERO);
         }
         let left = budget.saturating_sub(spent.1);
         spent.1 += left;
-        left
+        (charged, left)
     };
     if left.is_zero() {
         return;
@@ -1771,7 +1800,7 @@ fn run_with_frame_budget(
     {
         let mut spent = spent_lock.lock().unwrap_or_else(|e| e.into_inner());
         // A frame that began meanwhile has its own budget.
-        if spent.0 == frame {
+        if spent.0 == charged {
             spent.1 = spent.1.saturating_sub(left - waited);
         }
     }
@@ -2551,6 +2580,17 @@ mod tests {
             budgeted_wait(false, false, false, b, false),
             BudgetedWait::Wait(Duration::from_millis(8))
         );
+    }
+
+    #[test]
+    fn an_older_frame_takes_the_newer_frames_budget_only_when_shared() {
+        // None yet, and a newer frame: its own.
+        assert_eq!(charged_frame(u64::MAX, 7, true), 7);
+        assert_eq!(charged_frame(7, 8, true), 8);
+        assert_eq!(charged_frame(8, 8, true), 8);
+        // An older frame: the newer one's when shared, its own (as before) when not.
+        assert_eq!(charged_frame(8, 7, true), 8);
+        assert_eq!(charged_frame(8, 7, false), 7);
     }
 
     #[test]
