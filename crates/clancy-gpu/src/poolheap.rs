@@ -148,8 +148,9 @@ static COUNT: [AtomicU64; COUNTS] = [const { AtomicU64::new(0) }; COUNTS];
 /// heaps' bytes.
 static LAST: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 
-/// `CLANCY_ALIAS_REUSE=1`: a layout is laid out in a heap of a layout the
-/// title let go, where one is large enough, instead of a heap made anew.
+/// A layout is laid out in a heap of a layout the title let go, where one
+/// is large enough, instead of a heap made anew; `CLANCY_ALIAS_REUSE=0`
+/// makes every layout's heaps anew, as before.
 ///
 /// The title frees its pool's reservation at a frame reset (an upscaler
 /// mode, a graphics option) and creates every object of the next before it
@@ -161,14 +162,17 @@ static LAST: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 /// budget. Laid out in the old heap, the new pool takes no memory more:
 /// the old objects are the title's no more, and the card is waited for
 /// once before a spare is taken, so nothing in flight still reads them.
+/// Measured (reuse1): four mode changes held the pool at 1.1 GB (the
+/// first native heap taken each time) and the frame came back to 22-26
+/// fps after each, where without it native came back at 4 fps.
 /// The memory holds what the old pool left there; the title clears or
 /// writes its targets before it reads them, as its pool shares memory on
 /// the console too.
 fn reuse() -> bool {
     static ON: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
-        let on = std::env::var("CLANCY_ALIAS_REUSE").is_ok_and(|v| v.trim() == "1");
-        if on {
-            tracing::info!("alias pool: a new layout is laid out in a heap of one the title let go (CLANCY_ALIAS_REUSE)");
+        let on = std::env::var("CLANCY_ALIAS_REUSE").as_deref().map(str::trim) != Ok("0");
+        if !on {
+            tracing::info!("alias pool: every layout's heaps made anew (CLANCY_ALIAS_REUSE=0)");
         }
         on
     });
