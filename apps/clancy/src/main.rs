@@ -167,6 +167,19 @@ mod heap_tests {
     }
 
     #[test]
+    fn purge_delay_reads_default_numbers_and_falls_back_to_zero() {
+        use super::purge_delay_asked;
+        assert_eq!(purge_delay_asked(None), Some(0));
+        assert_eq!(purge_delay_asked(Some(" ")), Some(0));
+        assert_eq!(purge_delay_asked(Some("Default")), None);
+        assert_eq!(purge_delay_asked(Some("250")), Some(250));
+        assert_eq!(purge_delay_asked(Some("-1")), Some(-1));
+        assert_eq!(purge_delay_asked(Some("-2")), Some(0));
+        assert_eq!(purge_delay_asked(Some("99999")), Some(0));
+        assert_eq!(purge_delay_asked(Some("soon")), Some(0));
+    }
+
+    #[test]
     fn allocator_word_is_system_in_any_case_only() {
         for v in ["system", "System", " SYSTEM ", "\tsystem"] {
             assert!(is_system_word(&wide(v)), "{v:?}");
@@ -345,7 +358,49 @@ fn parse_budget_mb(value: &str) -> Result<u64, String> {
     }
 }
 
+/// How long mimalloc waits before it gives freed pages back to Windows
+/// (`purge_delay`, in ms): 0, at once, unless `CLANCY_MIMALLOC_PURGE_DELAY`
+/// says otherwise (`default` leaves mimalloc's own, 1000 ms in v3). Two A/B
+/// pairs on the standard script, mimalloc's own against 0: commit peak 25.6 to
+/// 24.4 GB and 23.4 to 23.1 GB, working set 13.2 to 12.3 GB and 12.2 to 11.8
+/// GB, frames over 50 ms 229 to 177 and 696 to 298. `MIMALLOC_PURGE_DELAY`,
+/// mimalloc's own variable, wins when set. Nothing with the system heap.
+/// What it was set to, for the start-up line ([`purge_delay_set`]).
+fn tune_mimalloc() -> Option<i64> {
+    if system_heap() || std::env::var_os("MIMALLOC_PURGE_DELAY").is_some() {
+        return None;
+    }
+    let ms = purge_delay_asked(std::env::var("CLANCY_MIMALLOC_PURGE_DELAY").ok().as_deref())?;
+    // mimalloc v3's `mi_option_purge_delay` (its `mi_option_t`, include/mimalloc.h).
+    const MI_OPTION_PURGE_DELAY: i32 = 15;
+    unsafe extern "C" {
+        fn mi_option_set(option: i32, value: core::ffi::c_long);
+    }
+    // SAFETY: mimalloc's own setter of a plain option, linked in with the
+    // `mimalloc` crate; a value of -1 or more is one it takes.
+    unsafe { mi_option_set(MI_OPTION_PURGE_DELAY, ms as core::ffi::c_long) };
+    Some(ms)
+}
+
+/// `CLANCY_MIMALLOC_PURGE_DELAY`: unset or empty 0; `default` mimalloc's own
+/// (`None`); a number of ms from -1 (never purge) to 10000; else 0.
+fn purge_delay_asked(value: Option<&str>) -> Option<i64> {
+    match value.map(str::trim) {
+        None | Some("") => Some(0),
+        Some(v) if v.eq_ignore_ascii_case("default") => None,
+        Some(v) => Some(v.parse::<i64>().ok().filter(|ms| (-1..=10_000).contains(ms)).unwrap_or(0)),
+    }
+}
+
+/// What [`tune_mimalloc`] set mimalloc's purge delay to at the start.
+static PURGE_DELAY_SET: std::sync::OnceLock<Option<i64>> = std::sync::OnceLock::new();
+
+pub(crate) fn purge_delay_set() -> Option<i64> {
+    PURGE_DELAY_SET.get().copied().flatten()
+}
+
 fn main() -> Result<()> {
+    let _ = PURGE_DELAY_SET.set(tune_mimalloc());
     agility::choose();
     clancy_core::logging::init();
     clancy_tracy::thread_name("clancy-main");

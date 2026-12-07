@@ -31,8 +31,14 @@ pub fn run(
         Some(build) => println!("build          {} ({hash})", build.label),
         None => println!("build          unknown ({hash})"),
     }
-    let heap = if crate::system_heap() { "the system heap (CLANCY_ALLOCATOR=system)" } else { "mimalloc" };
-    println!("allocator      {heap}");
+    if crate::system_heap() {
+        println!("allocator      the system heap (CLANCY_ALLOCATOR=system)");
+    } else {
+        match crate::purge_delay_set() {
+            Some(ms) => println!("allocator      mimalloc, freed pages given back after {ms} ms (CLANCY_MIMALLOC_PURGE_DELAY)"),
+            None => println!("allocator      mimalloc, its own purge delay"),
+        }
+    }
 
     let title_dir = exe.parent().unwrap_or(Path::new("."));
     // A missing manifest leaves id 0 and no storage quota.
