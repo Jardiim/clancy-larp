@@ -207,7 +207,7 @@ checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 
 [[package]]
 name = "clancy"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "blake3",
@@ -228,7 +228,7 @@ dependencies = [
 
 [[package]]
 name = "clancy-core"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "thiserror",
@@ -238,11 +238,11 @@ dependencies = [
 
 [[package]]
 name = "clancy-formats"
-version = "1.1.0"
+version = "1.1.1"
 
 [[package]]
 name = "clancy-game"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "clancy-core",
  "clancy-formats",
@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "clancy-gpu"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "blake3",
@@ -274,7 +274,7 @@ dependencies = [
 
 [[package]]
 name = "clancy-hle"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "blake3",
  "clancy-core",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "clancy-loader"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "blake3",
@@ -308,7 +308,7 @@ dependencies = [
 
 [[package]]
 name = "clancy-pe"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "object",
  "thiserror",
@@ -316,7 +316,7 @@ dependencies = [
 
 [[package]]
 name = "clancy-pipeline"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "blake3",
@@ -327,7 +327,7 @@ dependencies = [
 
 [[package]]
 name = "clancy-shader"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "blake3",
  "clancy-tracy",
@@ -339,7 +339,7 @@ dependencies = [
 
 [[package]]
 name = "clancy-tracy"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "tracy-client",
  "tracy-client-sys",

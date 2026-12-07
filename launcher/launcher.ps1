@@ -1395,6 +1395,7 @@ function Update-Status([switch]$Cache) {
     $statusRows.st_fsr.ShowBtn = -not $fs
     $dir = $gameBox.Text.Trim()
     $ge = Get-GameExe $dir
+    $gd = $ge.State -eq 'ok'
     switch ($ge.State) {
         'ok' { Set-Row 'st_game' 'ok' $T.game_ok $dir }
         'empty' { Set-Row 'st_game' 'bad' ($T.game_empty -f (Format-Bytes $ge.Bytes)) $dir }
