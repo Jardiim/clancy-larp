@@ -2442,6 +2442,12 @@ fn create() -> windows::core::Result<Host> {
                 "host device: AMD GPU detected (AMD workarounds active; NVIDIA unaffected); heap indices read as one value for the wave (CLANCY_HEAP_FIRST_LANE); rdna2: no byte offset views"
             );
         }
+        if let Some(programs) = clancy_shader::emit::no_live_quads_key() {
+            tracing::info!(
+                programs,
+                "shader translation: killed pixels leave at the kill, not with their quad (CLANCY_NO_LIVE_QUADS; 0 turns it off)"
+            );
+        }
         tracing::info!("host device: D3D12 device made");
         Ok(Host {
             device,
