@@ -45,6 +45,8 @@ $texts = @{
         game_ok = 'game_scarlett_master.exe found'; game_wrong = 'no game_scarlett_master.exe'; game_none = 'not chosen'
         game_empty = 'game_scarlett_master.exe is {0}: an incomplete copy of the game'; game_cloud = 'game_scarlett_master.exe is in the cloud, not on this PC'
         m_game_empty = 'game_scarlett_master.exe in this folder is {0}: the game was not copied whole (a copy or an extraction cut short). Copy the game folder again.'
+        m_nv_heap = 'Your NVIDIA card keeps compiled shaders in a heap of 512 MB by default, too small for this game: it can crash with "Device Lost" (0x887A0005) after a while.`n`nClancy will set it to 2048 MB in the NVIDIA driver, for clancy.exe only (a driver profile named "Clancy (shader heap)"). Windows asks for administrator permission once.`n`nSet it now?'
+        m_nv_heap_failed = 'The NVIDIA setting was not changed ({0}). The game starts anyway; you can set it later from an administrator PowerShell in the bin folder: .\clancy.exe nv-profile --mb 2048'
         m_memory = 'Windows can give programs at most about {0:N0} GB of memory on this PC ({1:N0} GB of RAM and the page file{2}). The game commits up to about 30 GB, and Windows and other programs need their share: when it runs out, the game closes (often with "Failed to allocate").`n`nFix: {3}, then restart Windows.`n`nPlay anyway?'
         m_memory_fixed = 'Start, type "View advanced system settings", Performance: Settings, Advanced, Virtual memory: Change; set a page file with a maximum of at least {0:N0} MB (or tick "Automatically manage")'
         m_memory_disk = 'free at least {0:N0} GB on {1}, where Windows grows the page file, or move the page file to a drive with more space (Start, type "View advanced system settings", Performance: Settings, Advanced, Virtual memory: Change)'
@@ -123,6 +125,8 @@ $texts = @{
         game_ok = 'game_scarlett_master.exe encontrado'; game_wrong = 'sem game_scarlett_master.exe'; game_none = 'não escolhida'
         game_empty = 'game_scarlett_master.exe tem {0}: cópia incompleta do jogo'; game_cloud = 'game_scarlett_master.exe está na nuvem, não neste PC'
         m_game_empty = 'O game_scarlett_master.exe desta pasta tem {0}: o jogo não foi copiado inteiro (uma cópia ou extração interrompida). Copie a pasta do jogo de novo.'
+        m_nv_heap = 'A sua placa NVIDIA guarda os shaders compilados num espaço de 512 MB por padrão, pequeno demais para este jogo: ele pode fechar com "Device Lost" (0x887A0005) depois de um tempo.`n`nO Clancy vai ajustar para 2048 MB no driver da NVIDIA, só para o clancy.exe (um perfil do driver chamado "Clancy (shader heap)"). O Windows pede permissão de administrador uma vez.`n`nAjustar agora?'
+        m_nv_heap_failed = 'O ajuste da NVIDIA não foi feito ({0}). O jogo abre mesmo assim; dá para ajustar depois num PowerShell de administrador, na pasta bin: .\clancy.exe nv-profile --mb 2048'
         m_memory = 'O Windows pode dar aos programas no máximo uns {0:N0} GB de memória neste PC ({1:N0} GB de RAM e o arquivo de paginação{2}). O jogo usa até uns 30 GB, e o Windows e os outros programas precisam da parte deles: quando acaba, o jogo fecha (muitas vezes com "Failed to allocate").`n`nComo resolver: {3}, depois reinicie o Windows.`n`nJogar mesmo assim?'
         m_memory_fixed = 'Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar; defina um arquivo de paginação com máximo de pelo menos {0:N0} MB (ou marque "Gerenciar automaticamente")'
         m_memory_disk = 'libere pelo menos {0:N0} GB em {1}, onde o Windows aumenta o arquivo de paginação, ou mude o arquivo de paginação para um disco com mais espaço (Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar)'
@@ -237,6 +241,8 @@ $defaults = [ordered]@{
     extra = ''
     close_on_play = 'on'
     last_tab = 'game'
+    # The NVIDIA shader heap (Set-NvShaderHeap): ask, done, or declined (not asked again).
+    nv_heap = 'ask'
 }
 function Read-Settings {
     $s = [ordered]@{}
@@ -317,6 +323,35 @@ function Get-MemoryWarning {
     $reach = $ramGb + $fixedGb
     if ($reach -ge $needGb) { return $null }
     return $T.m_memory -f $reach, $ramGb, ($T.m_memory_now -f $fixedGb), ($T.m_memory_fixed -f ([Math]::Ceiling($needGb - $ramGb) * 1024))
+}
+# The NVIDIA driver's shader heap for clancy.exe: 512 MB by default, too small for the game (Device
+# Lost, 0x887A0005). On an NVIDIA card whose heap is under 1024 MB, once: says why, then runs
+# `clancy.exe nv-profile --mb 2048` as administrator (Windows' own prompt). Nothing on other cards,
+# nothing once done or declined (launcher.ini nv_heap). The game starts whatever the answer.
+function Set-NvShaderHeap($layer) {
+    if ($settings.nv_heap -ne 'ask' -or -not $layer) { return }
+    try {
+        $nvidia = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -match 'NVIDIA' -or $_.AdapterCompatibility -match 'NVIDIA' })
+    } catch { return }
+    if ($nvidia.Count -eq 0) { return }
+    # The driver's answer: "<exe>: ... shader heap 2048 MiB" or "... not set (the driver's 512 MiB)".
+    $said = & $layer.Exe 'nv-profile' 2>$null
+    if ($LASTEXITCODE -ne 0) { return }
+    $mb = 512
+    if ("$said" -match 'shader heap (\d+) MiB') { $mb = [int]$Matches[1] }
+    if ($mb -ge 1024) { $settings.nv_heap = 'done'; return }
+    if ([Windows.Forms.MessageBox]::Show($T.m_nv_heap.Replace('`n', "`n"), 'Clancy', 'YesNo', 'Information') -ne 'Yes') {
+        $settings.nv_heap = 'declined'
+        return
+    }
+    try {
+        $p = Start-Process -FilePath $layer.Exe -ArgumentList @('nv-profile', '--mb', '2048') -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+        if ($p.ExitCode -eq 0) { $settings.nv_heap = 'done' } else { throw "exit code $($p.ExitCode)" }
+    } catch {
+        # Windows' prompt refused, or the driver did not save.
+        $settings.nv_heap = 'declined'
+        [void][Windows.Forms.MessageBox]::Show(($T.m_nv_heap_failed -f $_.Exception.Message), 'Clancy', 'OK', 'Warning')
+    }
 }
 function Format-Bytes([int64]$n) {
     if ($n -lt 1KB) { return "$n bytes" }
@@ -1636,6 +1671,7 @@ $play.Add_Click({
     if (Get-Process clancy -ErrorAction SilentlyContinue) {
         if ([Windows.Forms.MessageBox]::Show($T.m_running, 'Clancy', 'YesNo', 'Warning') -ne 'Yes') { return }
     }
+    Set-NvShaderHeap $layer
     Collect-Settings
     Write-Settings $settings
     try {

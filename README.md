@@ -350,6 +350,7 @@ files in [docs/launchers](docs/launchers) are ready-made examples.
 |---|---|
 | The first start takes long | It is compiling every shader once; watch the counter. Later starts are quick. |
 | "No device" / closes at once | `bin\D3D12\D3D12Core.dll` is missing (the launcher's Game tab shows it): run `install-deps.cmd`. |
+| NVIDIA: "Device Lost" / 0x887A0005 after a while | The driver's shader heap is at its default 512 MB. The launcher offers to set it to 2048 MB the first time you press PLAY (Windows asks for administrator permission once); or, from an administrator PowerShell in `bin`: `.ancy.exe nv-profile --mb 2048`. |
 | Soft picture on a 1440p or 1080p screen | Turn on *Picture at the size of the screen*; use FSR native if you have the DLLs. |
 | Hitches the first time a place is seen | New pipelines are being made; they are cached for the next time, and those drawn in earlier sessions are kept in memory once made (`CLANCY_KEEP_DRAWN_PIPELINES`, on). *Make every known pipeline at the start* trades a longer start and more memory for fewer hitches. |
 | A PlayStation pad does nothing | Close Steam and DS4Windows, which take the pad. |

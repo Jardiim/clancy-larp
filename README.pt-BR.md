@@ -97,6 +97,7 @@ a ajuda de linha de comando e fecha.
 | O que acontece | O que fazer |
 |---|---|
 | Fecha na hora / "no device" | Rode o `install-deps.cmd` de novo (falta o DirectX). |
+| Placa NVIDIA: fecha com "Device Lost" / 0x887A0005 depois de um tempo | O espaço de shaders do driver está no padrão de 512 MB. Na primeira vez que você aperta **JOGAR**, o launcher oferece ajustar para 2048 MB (o Windows pede permissão de administrador uma vez). Ou, num PowerShell de administrador na pasta `bin`: `.ancy.exe nv-profile --mb 2048`. |
 | A primeira abertura demora muito | É a preparação dos shaders: acompanhe o contador. |
 | Imagem borrada num monitor 1440p ou 1080p | Na página **Tela**, deixe ligado *Imagem no tamanho da tela*; use o FSR nativo. |
 | Pequenos engasgos na primeira vez que vê um lugar | Normal: o Clancy guarda o que foi preparado para as próximas vezes. |
