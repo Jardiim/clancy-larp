@@ -270,6 +270,16 @@ pub fn ask_generator(which: Option<u32>) {
 /// For the settings menu: how frame generation stands against what was
 /// asked for, and which generator generates; empty while none is asked for.
 pub fn status() -> String {
+    // Intel's swap chain generates in this run (`crate::xefg`, chosen at the start): the F10 entries for frame
+    // generation wait until a run without it.
+    if crate::xefg::presents() {
+        return match crate::xefg::status() {
+            Some((version, shown)) => {
+                format!("Intel XeSS {version} {shown}x generates (CLANCY_XESS_FG); these entries count in a run without it.")
+            }
+            None => "Intel XeSS frame generation is on (CLANCY_XESS_FG), waiting for the upscaler's frames; these entries count in a run without it.".to_owned(),
+        };
+    }
     let asked = asked();
     if asked == 0 {
         return String::new();
@@ -885,8 +895,8 @@ pub(crate) const CARD_INPUTS: &str = "layer: frame generation's copies of depth 
 /// `title_list`: the frame's depth and motion vectors are copied where the
 /// dispatch stands, and its camera is read.
 pub(crate) fn dispatched(list: &HostList, title_list: This, d: &Dispatched) {
-    // Streamline's frame generation (`crate::slfg`) tags the same copies.
-    if generated_each() == 0 && !(crate::slfg::live() && asked() != 0) {
+    // Streamline's frame generation (`crate::slfg`) and Intel's (`crate::xefg`) take the same copies.
+    if generated_each() == 0 && !(crate::slfg::live() && asked() != 0) && !crate::xefg::on() {
         return;
     }
     let _zone = clancy_tracy::zone!("frame generation: copy the frame's inputs");
@@ -985,6 +995,44 @@ fn a_discarded_recording_has_no_inputs_when_its_list_is_reused() {
     assert_eq!(take_pending(&mut pending, 1), None);
     assert_eq!(take_pending(&mut pending, 2), Some("another list"));
 }
+
+/// What XeSS frame generation ([`crate::xefg`]) takes of the frame the title presents next: our copies of its depth
+/// and motion vectors (kept by the layer until the next dispatch), the part of the motion vectors used, their scale, the
+/// jitter, a reset, the flags, and the camera as world-to-view and view-to-clip matrices (row vectors, row-major), if
+/// the title's record is its camera. From MrEikka/jaxe.
+pub(crate) struct XefgInputs {
+    pub(crate) depth: ID3D12Resource,
+    pub(crate) vectors: ID3D12Resource,
+    pub(crate) vectors_size: [u32; 2],
+    pub(crate) vectors_scale: [f32; 2],
+    pub(crate) jitter: [f32; 2],
+    pub(crate) reset: bool,
+    pub(crate) depth_inverted: bool,
+    pub(crate) vectors_jittered: bool,
+    pub(crate) vectors_at_output: bool,
+    pub(crate) camera: Option<([[f32; 4]; 4], [[f32; 4]; 4])>,
+}
+
+/// The inputs of the last frame submitted, taken. Our copies rest in [`INPUT_REST`] between lists.
+pub(crate) fn take_for_xefg() -> Option<XefgInputs> {
+    let i = held(&SUBMITTED).take()?;
+    let camera = i.camera.as_ref().and_then(|c| View::of(c, &i)).map(|v| (single(&v.from_world), single(&v.to_clip)));
+    Some(XefgInputs {
+        depth: i.copies.depth.clone(),
+        vectors: i.copies.vectors.clone(),
+        vectors_size: i.vectors_size,
+        vectors_scale: i.vectors_scale,
+        jitter: i.jitter,
+        reset: i.reset,
+        depth_inverted: i.depth_inverted,
+        vectors_jittered: i.vectors_jittered,
+        vectors_at_output: i.vectors_at_output,
+        camera,
+    })
+}
+
+/// The state our input copies rest in between lists.
+pub(crate) const XEFG_INPUT_STATE: D3D12_RESOURCE_STATES = INPUT_REST;
 
 type M4 = [[f64; 4]; 4];
 
@@ -1429,13 +1477,27 @@ impl Presenting {
                     to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
                     list.CopyResource(&back, source);
                 }
-                if !whole || !pictures.over.is_empty() {
+                // Under AMD's swap chain the planes over the picture (the
+                // interface) are drawn by its present callback over every
+                // picture it shows (`crate::fsrfg::set_interface`), so they
+                // go through no generation: here only the picture.
+                let amd_ui = crate::fsrfg::proxy() && running() == Some(Generator::Fsr);
+                if amd_ui {
+                    crate::fsrfg::set_interface(Some(crate::fsrfg::UiPlanes {
+                        planes: pictures.over.clone(),
+                        size,
+                        format,
+                    }));
+                }
+                if !whole || (!amd_ui && !pictures.over.is_empty()) {
                     to(&mut state, D3D12_RESOURCE_STATE_RENDER_TARGET);
                     if !whole {
                         crate::planes::record(host, list, &back, size, format, source, DXGI_FORMAT(pictures.made_for.2), false);
                     }
-                    for (plane, viewed) in &pictures.over {
-                        crate::planes::record(host, list, &back, size, format, plane, *viewed, true);
+                    if !amd_ui {
+                        for (plane, viewed) in &pictures.over {
+                            crate::planes::record(host, list, &back, size, format, plane, *viewed, true);
+                        }
                     }
                 }
                 if crate::overlay::shown() {
@@ -2034,6 +2096,10 @@ pub(crate) fn present(
     // here whether or not this frame is generated: a copy of an earlier
     // frame's composite is never taken for a later one's.
     let hudless = crate::hudless::presented(&shown.texture);
+    if crate::xefg::presents() {
+        // Intel's swap chain generates (`crate::xefg`): one generator at a time.
+        return false;
+    }
     let target = wanted();
     if target.1 == 0 && generated_each() == 0 {
         // Off, and nothing of ours is left.
@@ -2343,6 +2409,13 @@ pub(crate) fn present(
     p.earlier = Some(view);
     RESETS.fetch_add(u64::from(reset), Relaxed);
     GENERATED[generator.index()].fetch_add(u64::from(each), Relaxed);
+    // Under AMD's swap chain (`crate::fsrfg::proxy`) FSR's frame is
+    // generated and shown by it, paced by its own thread: the title's own
+    // picture is presented now and nothing waits for the pacer.
+    if generator == Generator::Fsr && crate::fsrfg::proxy() {
+        p.show(host, Shown::Kept);
+        return true;
+    }
     // The first generated frame now; the others and the title's own at
     // even steps of its frame time.
     p.show(host, Shown::Generated(0));
