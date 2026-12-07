@@ -122,6 +122,9 @@ $texts = @{
         v_mnk = 'Mouse and keyboard'; v_pad = 'Gamepad'
         m_no_layer = 'clancy.exe was not found.'; m_no_zip = 'No zip was made (no logs yet?).'
         m_close_game = 'Close the game first.'
+        m_saves_found = "This Clancy folder has no game saves yet, and another Clancy folder beside it has some:`n`n{0}`n({1} save files, the newest from {2})`n`nCopy its saves and game settings here? The other folder is left as it is."
+        m_saves_copied = 'The saves were copied. Start the game as usual and load your progress.'
+        m_saves_failed = 'The saves could not be copied ({0}). You can copy the data folder from the other Clancy folder by hand.'
         m_clear = 'Delete the shader cache ({0} MB)? The next start compiles every shader again (10 minutes or more).'
         m_folder = 'Choose the folder of your copy of the game (the one with game_scarlett_master.exe).'
         m_agility = 'bin\D3D12 has no D3D12Core.dll: no device can be made. Start anyway?'
@@ -216,6 +219,9 @@ $texts = @{
         v_mnk = 'Mouse e teclado'; v_pad = 'Controle'
         m_no_layer = 'O clancy.exe não foi encontrado.'; m_no_zip = 'Nenhum zip foi gerado (ainda não há logs?).'
         m_close_game = 'Feche o jogo primeiro.'
+        m_saves_found = "Esta pasta do Clancy ainda não tem saves do jogo, e outra pasta do Clancy ao lado dela tem:`n`n{0}`n({1} arquivos de save, o mais novo de {2})`n`nCopiar os saves e as configurações do jogo para cá? A outra pasta fica como está."
+        m_saves_copied = 'Os saves foram copiados. Abra o jogo normalmente e carregue o seu progresso.'
+        m_saves_failed = 'Não foi possível copiar os saves ({0}). Você pode copiar a pasta data da outra pasta do Clancy manualmente.'
         m_clear = 'Apagar o cache de shaders ({0} MB)? A próxima abertura compila todos os shaders de novo (10 minutos ou mais).'
         m_folder = 'Escolha a pasta da sua cópia do jogo (a que tem o game_scarlett_master.exe).'
         m_agility = 'bin\D3D12 não tem o D3D12Core.dll: nenhum dispositivo pode ser criado. Abrir mesmo assim?'
@@ -280,6 +286,8 @@ $defaults = [ordered]@{
     nv_heap = 'ask'
     # Look for a newer release when the launcher opens (Tools > Updates).
     update_check = 'on'
+    # Saves of another Clancy folder beside this one (Find-OtherSaves): ask, or done / declined (not asked again).
+    saves_import = 'ask'
 }
 function Read-Settings {
     $s = [ordered]@{}
@@ -2007,12 +2015,53 @@ $langPick.Tag.OnChange = {
 }
 
 $form.Add_FormClosing({ Collect-Settings; Write-Settings $settings })
+# A new release extracted into a folder of its own starts with no saves: the saves of the Clancy
+# folder beside it with the newest ones are offered (copied, never moved), once.
+function Get-SaveFiles([string]$data) {
+    if (-not (Test-Path -LiteralPath $data)) { return @() }
+    return @(Get-ChildItem -LiteralPath $data -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $saves = Join-Path $_.FullName 'saves'
+        if (Test-Path -LiteralPath $saves) { Get-ChildItem -LiteralPath $saves -Recurse -File -ErrorAction SilentlyContinue }
+    })
+}
+function Find-OtherSaves {
+    if (-not $layer -or $layer.Home -ne $root) { return $null }
+    if ((Get-SaveFiles (Join-Path $root 'data')).Count -gt 0) { return $null }
+    $parent = Split-Path -Parent $root
+    if (-not $parent) { return $null }
+    $best = $null
+    foreach ($d in (Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue)) {
+        if ($d.FullName -eq $root -or -not (Test-Path -LiteralPath (Join-Path $d.FullName 'bin\clancy.exe'))) { continue }
+        $files = Get-SaveFiles (Join-Path $d.FullName 'data')
+        if ($files.Count -eq 0) { continue }
+        $newest = ($files | Sort-Object LastWriteTime -Descending | Select-Object -First 1).LastWriteTime
+        if (-not $best -or $newest -gt $best.Newest) { $best = @{ Folder = $d.FullName; Count = $files.Count; Newest = $newest } }
+    }
+    return $best
+}
+function Offer-OtherSaves {
+    if ($settings.saves_import -ne 'ask') { return }
+    $found = Find-OtherSaves
+    if (-not $found) { return }
+    $text = $T.m_saves_found -f $found.Folder, $found.Count, $found.Newest.ToString('g')
+    if ([Windows.Forms.MessageBox]::Show($text, 'Clancy', 'YesNo', 'Question') -ne 'Yes') { $settings.saves_import = 'declined'; return }
+    if (Get-Process clancy -ErrorAction SilentlyContinue) { [void][Windows.Forms.MessageBox]::Show($T.m_close_game, 'Clancy', 'OK', 'Warning'); return }
+    # The other folder's data (saves, persistent storage, the game's settings), copied over this one's
+    # adding and replacing only.
+    $null = & robocopy (Join-Path $found.Folder 'data') (Join-Path $root 'data') /E /NFL /NDL /NJH /NJS /NP
+    if ($LASTEXITCODE -ge 8) {
+        [void][Windows.Forms.MessageBox]::Show(($T.m_saves_failed -f "robocopy $LASTEXITCODE"), 'Clancy', 'OK', 'Warning'); return
+    }
+    $settings.saves_import = 'done'
+    [void][Windows.Forms.MessageBox]::Show($T.m_saves_copied, 'Clancy', 'OK', 'Information')
+}
 $form.Add_Shown({
     $hw = Get-Hardware
     $recoCard.Desc.Text = $T.reco_note -f $hw.Gpu, ([math]::Round($hw.VramGb)), $hw.ScreenW, $hw.ScreenH, $hw.Hz, ([math]::Round($hw.RamGb))
     Layout-Page $pgGame
     if ($firstOpen) { Show-Recommendation $true }
 })
+$form.Add_Shown({ Offer-OtherSaves })
 $form.Add_Shown({ if ($settings.update_check -eq 'on') { Start-UpdateCheck } elseif (-not $packagedRoot) { Set-UpdateNote $T.upd_dev; $updButton.Enabled = $false } })
 # Controls were added with layout held (faster); let it run once now.
 foreach ($pg in $pages) { foreach ($c in $pg.Panel.Controls) { $c.ResumeLayout($false) }; $pg.Panel.ResumeLayout($false) }
