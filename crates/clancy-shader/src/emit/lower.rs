@@ -2377,11 +2377,13 @@ pub(super) fn host_is_amd() -> bool {
     HOST_IS_AMD.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// `CLANCY_COHERENT_VIEWS` (#1119): `1` on, `0` off; unset, on for an AMD
-/// host only (a WGP's two CUs have separate vector caches; NVIDIA's SM does
-/// not, and pays for globally coherent UAVs for nothing). The variable is
-/// read once; the host is asked at each call (it is told when the device
-/// is made).
+/// `CLANCY_COHERENT_VIEWS` (#1119): `1` on, `0` off; unset, off. On (it
+/// was the default for AMD hosts upstream: a WGP's two CUs have separate
+/// vector caches) it fixes NPC mouths tearing on RDNA, but AMD's shader
+/// compiler then takes minutes on each compute pipeline it marks: on an
+/// RX 7800 XT the first start after a translation change made some 1,500 of
+/// 94,000 pipelines in 10 minutes with it, the whole set in about 5 without.
+/// The variable is read once.
 pub fn coherent_views_enabled() -> bool {
     static ASKED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
     let asked = *ASKED.get_or_init(|| match std::env::var("CLANCY_COHERENT_VIEWS").as_deref().map(str::trim) {
@@ -2389,7 +2391,7 @@ pub fn coherent_views_enabled() -> bool {
         Ok("1") => Some(true),
         _ => None,
     });
-    asked.unwrap_or_else(host_is_amd)
+    asked.unwrap_or(false)
 }
 
 /// Whether BVH builder (`is_spilled`) atomic instructions emit a UAV device
