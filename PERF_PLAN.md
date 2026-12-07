@@ -93,6 +93,37 @@ at the render size as anti-aliasing alone, 60 fps cap.
   days of work with a picture risk; 39f0e9aeb156a61c is 2.8 ms, the other
   bloated programs ~5 ms more.
 
+### 07/12 (1.3.x to 1.4)
+
+- A/B windows: whole runs drift into other scenes after ~2 minutes (a call,
+  a cutscene, an aerial view); a whole-run median once showed a 3 ms
+  difference that was only the scene. Compare the first 120 s in the world
+  (`scratchpad/ab.py` "first 120 s", `windows.py` 30 s windows with draw
+  counts; draws within ~10 % before trusting frame times).
+- Measured and decided on that window:
+  - `CLANCY_OPT_SKIP_UNTOUCHED_LISTS` (upstream d9645637): 39.1-40.6 ms a
+    frame on, 35.5-36.4 off, same scene: off by default.
+  - Fixed-function state dedup (upstream 54bf91a7): CPU preparing 3.3 to
+    3.0 ms a frame: kept.
+  - Allocator, 3 runs each: frame times the same; the system heap 0.7-1.0
+    GB less commit than mimalloc: the system heap is the default again.
+  - mimalloc's purge delay 0: 0.1-0.2 GB less working set only.
+- Card time by what ran (diagnostics, CLANCY_CARD_TIMES, 1440p native,
+  graphics queue 39.9 ms a frame): "between lists" 9.7 ms (271 stretches a
+  frame), "a submission not yet sent" 6.9 ms, sent and not begun 1.9 +
+  1.5 ms behind a copy-queue wait, lists of one submission 0.9 ms; then
+  FSR 2.2 ms, compute 6697dff15287e544 2.2, 915ed81ea580a276 1.7,
+  39f0e9aeb156a61c 1.6, f8425d3c03df62a0 1.3, 71883e40620a567a 1.2. The
+  gaps (part of them may be the timestamps' own cost) are now the largest
+  target, ahead of the bloated programs.
+- AMD shader compiler, first start after a translation change (RX 7800 XT):
+  three forms make it take minutes a pipeline: the live-quads form
+  (`CLANCY_NO_LIVE_QUADS`, upstream's default `all` on AMD; 3,000 of 94,000
+  pipelines in 9 minutes with only three programs in that form) and
+  globally coherent UAVs (`CLANCY_COHERENT_VIEWS`, upstream's default on
+  AMD; ~1,500 in 10 minutes). Both off by default here.
+  `CLANCY_LOOP_EXIT` and `CLANCY_JOIN_EDGES` (fewer VGPRs on AMD) stay on.
+
 ## Next
 
 - Card time: the heaviest programs (replacement shaders, or translator
