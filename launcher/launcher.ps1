@@ -436,7 +436,8 @@ function Get-Hardware {
 
 # The suggestion for $hw, by our own rules: the largest output that fits the screen; the FSR mode
 # by the card's memory and that output (a 16 GB card held about 10 GB at 1440p native in our runs);
-# the frame-rate cap the screen can show; coarser streamed textures only under 7 GB.
+# the frame-rate cap the screen can show; streamed textures one level down on cards of 8 GB or less
+# (an RX 6600 of 8 GB, a budget of 7.2 GB, stood at 99% of it before a GPU hang; issue #3).
 function Get-Recommendation($hw) {
     $r = [ordered]@{}
     $screen = '{0}x{1}' -f $hw.ScreenW, $hw.ScreenH
@@ -461,7 +462,7 @@ function Get-Recommendation($hw) {
         else { 'fsr performance' }
     if ($hw.Gpu -match 'NVIDIA' -and $hw.Gpu -match 'RTX') { $r.upscaler = $r.upscaler -replace '^fsr ', 'dlss ' }
     $r.frame_rate = if ($hw.Hz -ge 59) { '60' } elseif ($hw.Hz -ge 40) { '40' } else { '30' }
-    $r.texture_detail = if ($v -gt 0 -and $v -lt 7) { '1 level down' } else { 'full' }
+    $r.texture_detail = if ($v -gt 0 -and $v -lt 9) { '1 level down' } else { 'full' }
     return $r
 }
 
