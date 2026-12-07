@@ -45,6 +45,12 @@ baixa os arquivos direto de quem os fez e confere se cada arquivo é o original
 Quando aparecer **`Done.`**, aperte qualquer tecla para fechar. (Uns 95 MB.
 Só precisa fazer isso uma vez.)
 
+**Placas NVIDIA:** clique também com o botão direito em
+**`nvidia-shader-heap.cmd`** > **Executar como administrador**, uma vez. Ele
+aumenta o espaço de shaders do driver para o `clancy.exe` de 512 MB para 2048 MB;
+com 512 MB o jogo pode fechar com "Device Lost" depois de um tempo. O launcher
+lembra você se ainda não foi feito.
+
 ### Passo 4 - Abra o Clancy e escolha o jogo
 
 Dê dois cliques em **`Clancy.cmd`**. A janela do Clancy abre.
@@ -112,7 +118,7 @@ a ajuda de linha de comando e fecha.
 | O que acontece | O que fazer |
 |---|---|
 | Fecha na hora / "no device" | Rode o `install-deps.cmd` de novo (falta o DirectX). |
-| Placa NVIDIA: fecha com "Device Lost" / 0x887A0005 depois de um tempo | O espaço de shaders do driver está no padrão de 512 MB. Na primeira vez que você aperta **JOGAR**, o launcher oferece ajustar para 2048 MB (o Windows pede permissão de administrador uma vez). Ou, num PowerShell de administrador na pasta `bin`: `.ancy.exe nv-profile --mb 2048`. |
+| Placa NVIDIA: fecha com "Device Lost" / 0x887A0005 depois de um tempo | O espaço de shaders do driver está no padrão de 512 MB. Clique com o botão direito em **`nvidia-shader-heap.cmd`**, na pasta do Clancy > **Executar como administrador**: ele ajusta para 2048 MB só para o `clancy.exe` (um perfil do driver chamado "Clancy (shader heap)"). Uma vez basta. |
 | A primeira abertura demora muito | É a preparação dos shaders: acompanhe o contador. |
 | Imagem borrada num monitor 1440p ou 1080p | Na página **Tela**, deixe ligado *Imagem no tamanho da tela*; use o FSR nativo. |
 | Pequenos engasgos na primeira vez que vê um lugar | Normal: o Clancy guarda o que foi preparado para as próximas vezes. |

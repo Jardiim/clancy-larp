@@ -65,8 +65,7 @@ $texts = @{
         home_upd = 'New version: v{0}'; home_upd_note = 'Update downloads it from GitHub, checks it and installs it over this folder; your saves, settings and cache stay'
         m_update = 'Update Clancy from v{0} to v{1}?`n`nThe zip (about {2} MB) comes from this project''s GitHub Releases and is checked against its published SHA-256 before anything is replaced. Your saves, settings, shader cache and the DirectX/FSR DLLs stay.'
         m_update_done = 'Clancy is now v{0}. The launcher opens again.'; m_update_bad = 'The update was not installed: {0}'
-        m_nv_heap = 'Your NVIDIA card keeps compiled shaders in a heap of 512 MB by default, too small for this game: it can crash with "Device Lost" (0x887A0005) after a while.`n`nClancy will set it to 2048 MB in the NVIDIA driver, for clancy.exe only (a driver profile named "Clancy (shader heap)"). Windows asks for administrator permission once.`n`nSet it now?'
-        m_nv_heap_failed = 'The NVIDIA setting was not changed ({0}). The game starts anyway; you can set it later from an administrator PowerShell in the bin folder: .\clancy.exe nv-profile --mb 2048'
+        m_nv_heap = 'Your NVIDIA card keeps compiled shaders in a heap of 512 MB by default, too small for this game: it can crash with "Device Lost" (0x887A0005) after a while.`n`nTo set it to 2048 MB (for clancy.exe only), right-click nvidia-shader-heap.cmd in the Clancy folder > Run as administrator. Once is enough.`n`nOpen the folder now? (No: not asked again.)'
         m_memory = 'Windows can give programs at most about {0:N0} GB of memory on this PC ({1:N0} GB of RAM and the page file{2}). The game commits up to about 30 GB, and Windows and other programs need their share: when it runs out, the game closes (often with "Failed to allocate").`n`nFix: {3}, then restart Windows.`n`nPlay anyway?'
         m_memory_fixed = 'Start, type "View advanced system settings", Performance: Settings, Advanced, Virtual memory: Change; set a page file with a maximum of at least {0:N0} MB (or tick "Automatically manage")'
         m_memory_disk = 'free at least {0:N0} GB on {1}, where Windows grows the page file, or move the page file to a drive with more space (Start, type "View advanced system settings", Performance: Settings, Advanced, Virtual memory: Change)'
@@ -160,8 +159,7 @@ $texts = @{
         home_upd = 'Nova versão disponível: v{0}'; home_upd_note = 'Atualizar baixa do GitHub, confere e instala por cima desta pasta; os saves, as configurações e o cache ficam'
         m_update = 'Atualizar o Clancy da v{0} para a v{1}?`n`nO zip (uns {2} MB) vem das Releases deste projeto no GitHub e é conferido pelo SHA-256 publicado antes de qualquer arquivo ser trocado. Os seus saves, configurações, cache de shaders e as DLLs do DirectX/FSR ficam.'
         m_update_done = 'O Clancy agora está na v{0}. O launcher vai abrir de novo.'; m_update_bad = 'A atualização não foi instalada: {0}'
-        m_nv_heap = 'A sua placa NVIDIA guarda os shaders compilados num espaço de 512 MB por padrão, pequeno demais para este jogo: ele pode fechar com "Device Lost" (0x887A0005) depois de um tempo.`n`nO Clancy vai ajustar para 2048 MB no driver da NVIDIA, só para o clancy.exe (um perfil do driver chamado "Clancy (shader heap)"). O Windows pede permissão de administrador uma vez.`n`nAjustar agora?'
-        m_nv_heap_failed = 'O ajuste da NVIDIA não foi feito ({0}). O jogo abre mesmo assim; dá para ajustar depois num PowerShell de administrador, na pasta bin: .\clancy.exe nv-profile --mb 2048'
+        m_nv_heap = 'A sua placa NVIDIA guarda os shaders compilados num espaço de 512 MB por padrão, pequeno demais para este jogo: ele pode fechar com "Device Lost" (0x887A0005) depois de um tempo.`n`nPara ajustar para 2048 MB (só para o clancy.exe), clique com o botão direito em nvidia-shader-heap.cmd, na pasta do Clancy > Executar como administrador. Uma vez basta.`n`nAbrir a pasta agora? (Não: não pergunta de novo.)'
         m_memory = 'O Windows pode dar aos programas no máximo uns {0:N0} GB de memória neste PC ({1:N0} GB de RAM e o arquivo de paginação{2}). O jogo usa até uns 30 GB, e o Windows e os outros programas precisam da parte deles: quando acaba, o jogo fecha (muitas vezes com "Failed to allocate").`n`nComo resolver: {3}, depois reinicie o Windows.`n`nJogar mesmo assim?'
         m_memory_fixed = 'Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar; defina um arquivo de paginação com máximo de pelo menos {0:N0} MB (ou marque "Gerenciar automaticamente")'
         m_memory_disk = 'libere pelo menos {0:N0} GB em {1}, onde o Windows aumenta o arquivo de paginação, ou mude o arquivo de paginação para um disco com mais espaço (Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar)'
@@ -365,8 +363,10 @@ function Get-MemoryWarning {
 }
 # The NVIDIA driver's shader heap for clancy.exe: 512 MB by default, too small for the game (Device
 # Lost, 0x887A0005). On an NVIDIA card whose heap is under 1024 MB, once: says why, then runs
-# `clancy.exe nv-profile --mb 2048` as administrator (Windows' own prompt). Nothing on other cards,
-# nothing once done or declined (launcher.ini nv_heap). The game starts whatever the answer.
+# nvidia-shader-heap.cmd, which the player runs as administrator: the launcher itself never asks for
+# administrator rights (an elevated, hidden start was flagged by antivirus heuristics, issue #4).
+# Nothing on other cards, nothing once done or declined (launcher.ini nv_heap); asked again at the
+# next open while the heap is still small. The game starts whatever the answer.
 function Set-NvShaderHeap($layer) {
     if ($settings.nv_heap -ne 'ask' -or -not $layer) { return }
     try {
@@ -383,14 +383,8 @@ function Set-NvShaderHeap($layer) {
         $settings.nv_heap = 'declined'
         return
     }
-    try {
-        $p = Start-Process -FilePath $layer.Exe -ArgumentList @('nv-profile', '--mb', '2048') -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
-        if ($p.ExitCode -eq 0) { $settings.nv_heap = 'done' } else { throw "exit code $($p.ExitCode)" }
-    } catch {
-        # Windows' prompt refused, or the driver did not save.
-        $settings.nv_heap = 'declined'
-        [void][Windows.Forms.MessageBox]::Show(($T.m_nv_heap_failed -f $_.Exception.Message), 'Clancy', 'OK', 'Warning')
-    }
+    $cmd = Join-Path $root 'nvidia-shader-heap.cmd'
+    if (Test-Path -LiteralPath $cmd) { Start-Process explorer.exe -ArgumentList "/select,`"$cmd`"" } else { Start-Process explorer.exe -ArgumentList "`"$root`"" }
 }
 # This PC, as a suggestion reads it: the graphics card the layer runs on (`clancy.exe adapter`, its
 # own choice: the high-performance card on a PC with an integrated one too, whose shared memory
