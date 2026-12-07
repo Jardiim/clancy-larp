@@ -2493,12 +2493,11 @@ fn parse_heap_nonuniform(value: &str, host: Vec<u64>, forced: &[u64]) -> Vec<u64
                     continue;
                 }
                 let digits = token.strip_prefix("0x").unwrap_or(token);
-                if digits.len() == 16 {
-                    if let Ok(h) = u64::from_str_radix(digits, 16) {
+                if digits.len() == 16
+                    && let Ok(h) = u64::from_str_radix(digits, 16) {
                         programs.push(h);
                         understood = true;
                     }
-                }
             }
             if understood { programs } else { host }
         }

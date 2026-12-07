@@ -1519,10 +1519,11 @@ mod tests {
         use clancy_shader::emit::{live_quad_kills, live_quads_lowered, translate, translate_leaving_at_kills};
         let Some(dir) = std::env::var_os("CLANCY_LIST_BENCH_DIR").map(std::path::PathBuf::from) else { return };
         let bytes = std::fs::read(dir.join(SHADERS_FILE)).unwrap();
-        let stored = ListedShaders::new(&bytes);
+        let (stored, _) = ListedShaders::new(&bytes);
         let [mut programs, mut kills, mut asked, mut went_on, mut changed, mut failed] = [0usize; 6];
         let mut named = Vec::new();
         for (short, (_, container, _)) in &stored.0 {
+            let short = format!("{short:016x}");
             let n = live_quad_kills(container);
             if n == 0 {
                 continue;
@@ -1572,10 +1573,11 @@ mod tests {
         use clancy_shader::emit::{live_quad_kills, live_quads_lowered, translate, translate_leaving_at_kills};
         let Some(dir) = std::env::var_os("CLANCY_LIST_BENCH_DIR").map(std::path::PathBuf::from) else { return };
         let bytes = std::fs::read(dir.join(SHADERS_FILE)).unwrap();
-        let stored = ListedShaders::new(&bytes);
+        let (stored, _) = ListedShaders::new(&bytes);
         let named = ["c10e7d95d8266d2a", "43fc2af1f70920f1", "a686a374bbf863c1", "59b1ba494f18c894"];
         let [mut form, mut bytes_live, mut bytes_left] = [0usize; 3];
         for (short, (_, container, _)) in &stored.0 {
+            let short = format!("{short:016x}");
             let watched = named.contains(&short.as_str());
             let kills = live_quad_kills(container);
             if kills == 0 {
@@ -1605,7 +1607,7 @@ mod tests {
             }
         }
         for short in named {
-            if !stored.0.contains_key(short) {
+            if u64::from_str_radix(short, 16).map_or(true, |k| !stored.0.contains_key(&k)) {
                 println!("{short}: not in this cache");
             }
         }

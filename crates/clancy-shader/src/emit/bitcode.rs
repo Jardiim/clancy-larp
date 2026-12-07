@@ -1654,7 +1654,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod tests {
+mod discard_tests {
     use super::*;
 
     fn make_module_with_discard() -> (Module, V) {
