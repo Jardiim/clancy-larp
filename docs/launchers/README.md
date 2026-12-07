@@ -1,8 +1,8 @@
 # Windows Launcher Templates (KB+M, Xbox, PlayStation)
 
-Ready-to-use, pure-ASCII `.bat` launchers for the root of a ClancyCity `Clancy\` runtime folder (next to `bin\`, `controls.ini`, `cache\`, and `data\`).
+Ready-to-use, pure-ASCII `.bat` launchers for the root of a Clancy runtime folder (next to `bin\`, `controls.ini`, `cache\`, and `data\`).
 
-Each launcher pairs the right input mode (`CLANCY_CONTROLS`) with matching on-screen button prompts (`CLANCY_PROMPTS`) and writes timestamped logs under `logs\`. The console window of each play launcher is titled `ClancyCity - Series S/X (...)`; folder, file and `CLANCY_*` variable names are unchanged.
+Each launcher pairs the right input mode (`CLANCY_CONTROLS`) with matching on-screen button prompts (`CLANCY_PROMPTS`) and writes timestamped logs under `logs\`. The console window of each play launcher is titled `Clancy - Series S/X (...)`; folder, file and `CLANCY_*` variable names are unchanged.
 
 ## Quick Usage
 

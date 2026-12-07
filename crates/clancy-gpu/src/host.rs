@@ -2361,7 +2361,7 @@ pub(crate) fn tier_text(tier: i32) -> String {
 }
 
 /// Where the GPUs clancy supports are listed.
-const SUPPORTED_GPUS: &str = "https://github.com/clancycity/clancy/blob/main/docs/troubleshooting-and-crashes.md";
+const SUPPORTED_GPUS: &str = "https://github.com/ka1qux/clancy-larp#requirements";
 
 /// Under Wine/Proton the tier is vkd3d-proton's answer, which settings can
 /// lower on a capable card.
@@ -2664,7 +2664,7 @@ fn create() -> windows::core::Result<Host> {
         if crate::slfg::backend_streamline() {
             crate::slfg::init();
         }
-        tracing::info!(build = build_name(), "ClancyCity (github.com/clancycity/clancy): clancy build {}", build_name());
+        tracing::info!(build = build_name(), "Clancy (github.com/ka1qux/clancy-larp): build {}", build_name());
         let native = !on_wine();
         // PIX can also launch this process with the GPU capturer already loaded.
         let pix = native
@@ -14611,7 +14611,7 @@ impl Meter {
             self.caption = Some(buffer);
         }
         let Some(caption) = &self.caption else { return };
-        let text = format!(" | ClancyCity {} {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame", build_name());
+        let text = format!(" | Clancy {} {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame", build_name());
         let mut text: Vec<u16> = caption.iter().copied().chain(text.encode_utf16()).collect();
         text.push(0);
         // Setting the text waits for the window's thread (a title thread,
@@ -14641,11 +14641,11 @@ impl Meter {
 
 /// The release this executable was built as, for the window's caption and the log: what
 /// `CLANCY_BUILD` said when it was compiled (a release build sets it, as `v1.2.4-amd`), or
-/// "dev" for any other build.
+/// the version of the sources (`v` and the workspace's version) for any other build.
 pub fn build_name() -> &'static str {
     match option_env!("CLANCY_BUILD") {
         Some(name) if !name.trim().is_empty() => name.trim(),
-        _ => "dev",
+        _ => concat!("v", env!("CARGO_PKG_VERSION")),
     }
 }
 

@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title ClancyCity - Series S (PlayStation DualSense/DS4)
+title Clancy - Series S (PlayStation DualSense/DS4)
 set "CLANCY_ROOT=%~dp0"
 if "%CLANCY_ROOT:~-1%"=="\" set "CLANCY_ROOT=%CLANCY_ROOT:~0,-1%"
 
