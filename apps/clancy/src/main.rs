@@ -21,6 +21,7 @@ mod run;
 mod shader;
 mod subrender;
 mod translate;
+mod ultrawide;
 mod ziplogs;
 
 use std::path::PathBuf;
@@ -206,7 +207,7 @@ static HEAP: clancy_gpu::Counting<Heap> = clancy_gpu::Counting(Heap);
 #[derive(Parser)]
 #[command(
     name = "clancy",
-    version,
+    version = option_env!("CLANCY_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")),
     about = "Run an Xbox Series title natively on Windows"
 )]
 struct Cli {

@@ -69,6 +69,8 @@
         "look.menu_style.label": "菜单样式",
         "look.menu_style.new": "新",
         "look.options": "选项",
+        "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
+        "look.output.sdr": "SDR（伽马 2.4）",
         "look.pending_restart": "部分更改将在游戏重启后生效。",
         "look.perf.medium": "中",
         "look.perf.small": "小",
@@ -147,6 +149,8 @@
         "look.start.invert_y.label": "反转鼠标 Y 轴",
         "look.start.mfg_unlocker.about": "加载多帧生成解锁器（mfg 文件夹中的 winmm.dll），用于不支持 DLSS 多帧生成的显卡。需要在 streamline 文件夹中放入 NVIDIA Streamline 的文件（sl.interposer.dll 及其插件）。",
         "look.start.mfg_unlocker.label": "MFG Unlocker",
+        "look.start.output.about": "SDR（伽马 2.4）或 HDR10（Rec.2100 PQ；需开启 Windows HDR）。下次启动时生效。",
+        "look.start.output.label": "输出",
         "look.start.panel_color.about": "面板背后的背景颜色。立即生效。",
         "look.start.panel_color.label": "面板颜色",
         "look.start.panel_corner.about": "小面板和中面板所在的角落。立即生效。",
@@ -507,10 +511,6 @@
         "status.taken_next_start": "将在下次启动时生效。",
         "status.texture_drop_inactive": "未生效：当前版本未接管游戏的纹理分级选择",
         "status.upscaler_missing": "{0} 不可用：{1}。",
-        "status.waits_frame_reset": "等待游戏帧重置。",
-        "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
-        "look.output.sdr": "SDR（伽马 2.4）",
-        "look.start.output.about": "SDR（伽马 2.4）或 HDR10（Rec.2100 PQ；需开启 Windows HDR）。下次启动时生效。",
-        "look.start.output.label": "输出"
+        "status.waits_frame_reset": "等待游戏帧重置。"
     }
 }

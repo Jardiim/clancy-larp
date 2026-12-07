@@ -123,6 +123,11 @@ use crate::native::{HwStage, NativeProgram, RootType};
 use crate::{ShaderError, io, ir, resource, structure};
 
 pub use sampler::StaticSampler;
+/// Whether the host GPU is AMD, as the device was told when it was made.
+pub fn host_is_amd_now() -> bool {
+    lower::host_is_amd()
+}
+
 pub use lower::{
     bvh_fences_enabled, coherent_views_enabled, heap_first_lane, heap_first_lane_enabled, heap_nonuniform_programs,
     host_float_bits, host_uses_wave32, quad_live_on, set_host_amd, set_host_max_wave, set_host_nvidia, set_host_rdna2,
@@ -532,10 +537,18 @@ pub fn differs_by_diagnostics(container: &[u8]) -> bool {
 /// alpha-tested surface can differ.
 /// The pixel programs an AMD host translates with their killed lanes leaving at the kill
 /// when `CLANCY_NO_LIVE_QUADS` is not set: those device-removed reports name (two from
-/// clancy's issue 353, one from clancy-amd's issue 119 on an RX 6600), in order. Every such
+/// clancy's issue 353, one from clancy-amd's issue 119 on an RX 6600; two each learned on two
+/// players' PCs in 4.5.1: 35dff73759428365 on RX 9000 in clancy-amd issues 476 and 479,
+/// b37565055f2f7d3b on RX 7000 in clancy-amd issues 493 and 526), in order. Every such
 /// program (`all`) protects more, but its form makes AMD's driver compiler take hours on a
 /// first start (measured 6 December 2026: hours for all, under 5 minutes for this list).
-const DEFAULT_NO_LIVE_QUADS: [u64; 3] = [0x43fc_2af1_f709_20f1, 0x59b1_ba49_4f18_c894, 0xc10e_7d95_d826_6d2a];
+const DEFAULT_NO_LIVE_QUADS: [u64; 5] = [
+    0x35df_f737_5942_8365,
+    0x43fc_2af1_f709_20f1,
+    0x59b1_ba49_4f18_c894,
+    0xb375_6505_5f2f_7d3b,
+    0xc10e_7d95_d826_6d2a,
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum NoLiveQuads {
@@ -1227,9 +1240,11 @@ fn corner_index_mask() -> u32 {
 /// `n + 32` of a console wave: a host wave of 32 holds all 64, and a ballot, a reduction, a
 /// first-lane read is the console wave's without anything crossing between host waves.
 ///
-/// For a thread group of whole console waves that uses no group memory (the console waves of
-/// a group then share nothing; each is a host wave of the group's `threads / 2` host
-/// threads).
+/// For a thread group of whole console waves (each is a host wave of the group's
+/// `threads / 2` host threads). Group memory is read and written by each of a thread's two
+/// lanes for itself, first lane first, as the console wave's lanes do at one instruction;
+/// the group's barriers are met by every host thread as often as by every console thread
+/// (none inside a per-lane branch: the rewrite refuses those).
 fn lane_pairs(c: &Container, native: &NativeProgram, p: &ir::Program) -> Result<(HostShader, Option<u32>), ShaderError> {
     let per_lane = structure::structure(p)?;
     let wide: std::collections::HashSet<usize> =
@@ -1609,8 +1624,8 @@ mod no_live_quads_tests {
         // Unset is off on every host (as before the switch); `reports` is its list, keyed as that
         // list asked for is; `all` is another key.
         assert_eq!(key(None, true), None);
-        assert_eq!(key(Some("reports"), true).as_deref(), Some("43fc2af1f70920f1,59b1ba494f18c894,c10e7d95d8266d2a"));
-        assert_eq!(key(Some("c10e7d95d8266d2a,59b1ba494f18c894,43fc2af1f70920f1"), false), key(Some("reports"), true));
+        assert_eq!(key(Some("reports"), true).as_deref(), Some("35dff73759428365,43fc2af1f70920f1,59b1ba494f18c894,b37565055f2f7d3b,c10e7d95d8266d2a"));
+        assert_eq!(key(Some("c10e7d95d8266d2a,b37565055f2f7d3b,59b1ba494f18c894,43fc2af1f70920f1,35dff73759428365"), false), key(Some("reports"), true));
         assert_eq!(key(Some("ALL"), false).as_deref(), Some("all"));
         assert_ne!(key(Some("1"), true), key(Some("reports"), true));
         // A list is keyed by its programs, however it is written.

@@ -69,6 +69,8 @@
         "look.menu_style.label": "Style du menu",
         "look.menu_style.new": "nouveau",
         "look.options": "Options",
+        "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
+        "look.output.sdr": "SDR (gamma 2,4)",
         "look.pending_restart": "Certains changements s’appliquent au redémarrage du jeu.",
         "look.perf.medium": "Moyen",
         "look.perf.small": "Petit",
@@ -147,6 +149,8 @@
         "look.start.invert_y.label": "Inverser l’axe Y de la souris",
         "look.start.mfg_unlocker.about": "Charge le déblocage de génération multi-images (winmm.dll dans le dossier mfg), pour les cartes sans génération multi-images DLSS. Nécessite les fichiers NVIDIA Streamline (sl.interposer.dll et ses plugins) dans le dossier streamline.",
         "look.start.mfg_unlocker.label": "MFG Unlocker",
+        "look.start.output.about": "SDR (gamma 2,4) ou HDR10 (Rec.2100 PQ ; HDR de Windows activé). S’applique au prochain démarrage.",
+        "look.start.output.label": "Sortie",
         "look.start.panel_color.about": "La couleur du fond derrière les panneaux. S’applique immédiatement.",
         "look.start.panel_color.label": "Couleur du panneau",
         "look.start.panel_corner.about": "Le coin où se placent les petit et moyen panneaux. S’applique immédiatement.",
@@ -507,10 +511,6 @@
         "status.taken_next_start": "Pris en compte au prochain démarrage.",
         "status.texture_drop_inactive": "inactif : choix de bande du titre non remplacé dans cette version",
         "status.upscaler_missing": "{0} indisponible : {1}.",
-        "status.waits_frame_reset": "En attente de réinitialisation d'image du titre.",
-        "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
-        "look.output.sdr": "SDR (gamma 2,4)",
-        "look.start.output.about": "SDR (gamma 2,4) ou HDR10 (Rec.2100 PQ ; HDR de Windows activé). S’applique au prochain démarrage.",
-        "look.start.output.label": "Sortie"
+        "status.waits_frame_reset": "En attente de réinitialisation d'image du titre."
     }
 }

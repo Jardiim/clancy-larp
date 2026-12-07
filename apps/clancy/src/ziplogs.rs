@@ -294,7 +294,13 @@ pub fn run() -> Result<()> {
     let bin_dir = exe.parent().unwrap_or_else(|| Path::new("."));
     let root = bin_dir.parent().unwrap_or(bin_dir);
 
-    let mut entries = Vec::new();
+    let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+    // Which build packed the zip, first so a report cannot be read without
+    // one (the same version the `--version` line prints).
+    entries.push((
+        "version.txt".to_owned(),
+        format!("clancy {}\n", env!("CARGO_PKG_VERSION")).into_bytes(),
+    ));
     add_logs(&mut entries, root, bin_dir);
     let mut add_file = |zip_name: String, path: &Path| add_text_file(&mut entries, zip_name, path);
 

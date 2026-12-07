@@ -69,6 +69,8 @@
         "look.menu_style.label": "Menüstil",
         "look.menu_style.new": "neu",
         "look.options": "Optionen",
+        "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
+        "look.output.sdr": "SDR (Gamma 2,4)",
         "look.pending_restart": "Einige Änderungen gelten erst nach einem Neustart des Spiels.",
         "look.perf.medium": "Mittel",
         "look.perf.small": "Klein",
@@ -147,6 +149,8 @@
         "look.start.invert_y.label": "Maus-Y-Achse umkehren",
         "look.start.mfg_unlocker.about": "Lädt den Multi-Frame-Generation-Unlocker (winmm.dll im Ordner mfg), für Karten ohne DLSS-Multi-Frame-Generierung. Benötigt die Dateien von NVIDIA Streamline (sl.interposer.dll und ihre Plugins) im Ordner streamline.",
         "look.start.mfg_unlocker.label": "MFG Unlocker",
+        "look.start.output.about": "SDR (Gamma 2,4) oder HDR10 (Rec.2100 PQ; Windows-HDR muss an sein). Gilt beim nächsten Start.",
+        "look.start.output.label": "Ausgabe",
         "look.start.panel_color.about": "Die Farbe des Hintergrunds hinter den Anzeigen. Wird sofort angewendet.",
         "look.start.panel_color.label": "Anzeigefarbe",
         "look.start.panel_corner.about": "Die Ecke, in der die kleine und die mittlere Anzeige sitzen. Wird sofort angewendet.",
@@ -507,10 +511,6 @@
         "status.taken_next_start": "Wird beim nächsten Start übernommen.",
         "status.texture_drop_inactive": "nicht aktiv: Stufenwahl des Titels in diesem Build nicht ersetzt",
         "status.upscaler_missing": "{0} nicht verfügbar: {1}.",
-        "status.waits_frame_reset": "Wartet auf Frame-Reset des Titels.",
-        "look.output.hdr10": "HDR10 (Rec.2100 PQ)",
-        "look.output.sdr": "SDR (Gamma 2,4)",
-        "look.start.output.about": "SDR (Gamma 2,4) oder HDR10 (Rec.2100 PQ; Windows-HDR muss an sein). Gilt beim nächsten Start.",
-        "look.start.output.label": "Ausgabe"
+        "status.waits_frame_reset": "Wartet auf Frame-Reset des Titels."
     }
 }
