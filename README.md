@@ -145,8 +145,12 @@ repository.
   is back. The game's own graphics options in F10 (global illumination,
   reflections, mirrors...) are still untested: changing them while playing
   can spoil the picture or the frame rate; restart the game after one.
-- Your saves stay in the Clancy folder (`data\`). To update Clancy later,
-  extract the new zip over the old folder.
+- Your saves stay in the Clancy folder (`data\`). **Updates:** the launcher
+  looks for a newer release when it opens; *Tools > Updates* downloads it,
+  checks its SHA-256 and installs it over the folder (saves, settings, cache
+  and the DLLs stay). Releases are numbered (`v1.1.0`, ...); the version is in
+  the window's header and in `VERSION`. (From v1.0.0, the first release,
+  extract the new zip over the old folder once.)
 - Something wrong? On the **Tools** page, *Logs for a bug report* > **Make zip**, and attach
   it to an [issue](https://github.com/ka1qux/clancy-larp/issues).
 

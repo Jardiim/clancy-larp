@@ -95,8 +95,12 @@ a ajuda de linha de comando e fecha.
   jogo.
 - **F9** mostra, além do FPS: a resolução em que o jogo desenha, a de saída,
   o upscaler ativo e a RAM do jogo e do PC.
-- Os seus saves ficam na pasta do Clancy (`data\`). Para atualizar o Clancy
-  depois, extraia o zip novo por cima da pasta antiga.
+- Os seus saves ficam na pasta do Clancy (`data\`). **Atualizações:** o
+  launcher procura uma versão nova ao abrir; em *Ferramentas > Atualizações*
+  ele baixa, confere o SHA-256 e instala por cima da pasta (saves,
+  configurações, cache e DLLs ficam). As versões são numeradas (`v1.1.0`,
+  ...); a sua aparece no topo da janela e no arquivo `VERSION`. (Quem tem a
+  primeira, v1.0.0, extrai o zip novo por cima da pasta uma vez.)
 
 ## Deu problema?
 
