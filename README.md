@@ -137,6 +137,10 @@ repository.
 
 ### Good to know
 
+- **Recommended settings** (Game page): the launcher reads the graphics card's
+  memory, the screen and the RAM and suggests the output resolution, the FSR
+  mode, the frame-rate cap and the texture detail; nothing changes unless you
+  accept. A new folder asks once, at its first open.
 - **F10** in the game opens Clancy's menu (picture, controls, frame rate);
   **F9** shows the performance panel: the frame rate, the size the game
   renders at and the output's, the upscaler and the game's and the PC's RAM.

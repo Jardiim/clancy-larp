@@ -52,6 +52,12 @@ $texts = @{
         game_ok = 'game_scarlett_master.exe found'; game_wrong = 'no game_scarlett_master.exe'; game_none = 'not chosen'
         game_empty = 'game_scarlett_master.exe is {0}: an incomplete copy of the game'; game_cloud = 'game_scarlett_master.exe is in the cloud, not on this PC'
         m_game_empty = 'game_scarlett_master.exe in this folder is {0}: the game was not copied whole (a copy or an extraction cut short). Copy the game folder again.'
+        reco = 'Recommended settings'; reco_wait = 'Reading this PC...'; b_reco = 'See suggestion'
+        reco_note = 'For {0} ({1} GB), a {2}x{3} screen at {4} Hz and {5} GB of RAM'
+        m_reco = 'For this PC ({0}):`n`n{1}`n`nApply these? (A starting point by the card''s memory and the screen; change anything afterwards.)'
+        m_reco_same = 'Your settings already match the suggestion for this PC ({0}).'
+        m_reco_first = 'Clancy can set its options for this PC ({0}):`n`n{1}`n`nApply them now? (The Game page keeps the suggestion: Recommended settings.)'
+        reco_ram = 'Under 16 GB of RAM: close other programs while playing.'
         t_update = 'Updates'; b_check = 'Check now'; b_update = 'Update to v{0}'
         upd_current = 'Installed: v{0}. '; upd_latest = 'This is the newest version.'; upd_new = 'v{0} is out: Update downloads it from GitHub, checks it and installs it over this folder (your saves, settings, cache and the DLLs stay).'
         upd_checking = 'Looking for a newer version...'; upd_failed = 'Could not reach GitHub ({0}).'; upd_dev = 'Updates install into a release folder (from the zip); this one runs from a source tree.'
@@ -139,6 +145,12 @@ $texts = @{
         game_ok = 'game_scarlett_master.exe encontrado'; game_wrong = 'sem game_scarlett_master.exe'; game_none = 'não escolhida'
         game_empty = 'game_scarlett_master.exe tem {0}: cópia incompleta do jogo'; game_cloud = 'game_scarlett_master.exe está na nuvem, não neste PC'
         m_game_empty = 'O game_scarlett_master.exe desta pasta tem {0}: o jogo não foi copiado inteiro (uma cópia ou extração interrompida). Copie a pasta do jogo de novo.'
+        reco = 'Configurações recomendadas'; reco_wait = 'Lendo este PC...'; b_reco = 'Ver sugestão'
+        reco_note = 'Para {0} ({1} GB), tela de {2}x{3} a {4} Hz e {5} GB de RAM'
+        m_reco = 'Para este PC ({0}):`n`n{1}`n`nAplicar? (Um ponto de partida pela memória da placa e pela tela; dá para mudar qualquer coisa depois.)'
+        m_reco_same = 'As suas configurações já são as sugeridas para este PC ({0}).'
+        m_reco_first = 'O Clancy pode ajustar as opções para este PC ({0}):`n`n{1}`n`nAplicar agora? (A sugestão fica na página Jogo: Configurações recomendadas.)'
+        reco_ram = 'Menos de 16 GB de RAM: feche outros programas enquanto joga.'
         t_update = 'Atualizações'; b_check = 'Procurar agora'; b_update = 'Atualizar para v{0}'
         upd_current = 'Instalada: v{0}. '; upd_latest = 'Esta é a versão mais nova.'; upd_new = 'Saiu a v{0}: Atualizar baixa do GitHub, confere e instala por cima desta pasta (os saves, as configurações, o cache e as DLLs ficam).'
         upd_checking = 'Procurando uma versão mais nova...'; upd_failed = 'Não foi possível acessar o GitHub ({0}).'; upd_dev = 'As atualizações se instalam numa pasta de release (do zip); esta roda a partir do código-fonte.'
@@ -376,6 +388,88 @@ function Set-NvShaderHeap($layer) {
         [void][Windows.Forms.MessageBox]::Show(($T.m_nv_heap_failed -f $_.Exception.Message), 'Clancy', 'OK', 'Warning')
     }
 }
+# This PC, as a suggestion reads it: the graphics card with the most memory of its own (the
+# registry's qwMemorySize, which counts past 4 GB; the WMI size where it is missing), the primary
+# screen's size in pixels and the card's refresh rate, the RAM. Nothing vendor-specific.
+function Get-Hardware {
+    $hw = @{ Gpu = '?'; VramGb = 0.0; ScreenW = 1920; ScreenH = 1080; Hz = 60; RamGb = 0.0 }
+    try {
+        $best = 0
+        # (Each adapter's key alone: the class also holds keys a user may not read, Properties.)
+        foreach ($k in Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue) {
+            if ($k.PSChildName -notmatch '^\d{4}$') { continue }
+            $p = Get-ItemProperty $k.PSPath -ErrorAction SilentlyContinue
+            $bytes = [int64]($p.'HardwareInformation.qwMemorySize' -as [int64])
+            if ($bytes -gt $best) { $best = $bytes; $hw.Gpu = [string]$p.DriverDesc }
+        }
+        if ($best -gt 0) { $hw.VramGb = $best / 1GB }
+    } catch { }
+    try {
+        $vc = @(Get-CimInstance Win32_VideoController -ErrorAction Stop)
+        if ($hw.VramGb -eq 0) {
+            $big = $vc | Sort-Object { [int64]$_.AdapterRAM } -Descending | Select-Object -First 1
+            if ($big) { $hw.Gpu = $big.Name; $hw.VramGb = [int64]$big.AdapterRAM / 1GB }
+        }
+        $mine = $vc | Where-Object { $_.Name -eq $hw.Gpu -and $_.CurrentRefreshRate } | Select-Object -First 1
+        if (-not $mine) { $mine = $vc | Where-Object { $_.CurrentRefreshRate } | Sort-Object CurrentRefreshRate -Descending | Select-Object -First 1 }
+        if ($mine) { $hw.Hz = [int]$mine.CurrentRefreshRate }
+        $hw.RamGb = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).TotalPhysicalMemory / 1GB
+    } catch { }
+    $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    if ($b.Width -gt 0) { $hw.ScreenW = $b.Width; $hw.ScreenH = $b.Height }
+    return $hw
+}
+
+# The suggestion for $hw, by our own rules: the largest output that fits the screen; the FSR mode
+# by the card's memory and that output (a 16 GB card held about 10 GB at 1440p native in our runs);
+# the frame-rate cap the screen can show; coarser streamed textures only under 7 GB.
+function Get-Recommendation($hw) {
+    $r = [ordered]@{}
+    $res = '1280x720'
+    foreach ($o in '3840x2160', '2560x1440', '1920x1080', '1664x936', '1280x720') {
+        $w, $h = $o -split 'x' | ForEach-Object { [int]$_ }
+        if ($w -le $hw.ScreenW -and $h -le $hw.ScreenH) { $res = $o; break }
+    }
+    $r.resolution = $res
+    $h = [int](($res -split 'x')[1])
+    $v = $hw.VramGb
+    $r.upscaler = if ($v -ge 15) { if ($h -le 1440) { 'fsr native' } else { 'fsr quality' } }
+        elseif ($v -ge 11) { if ($h -le 1080) { 'fsr native' } elseif ($h -le 1440) { 'fsr quality' } else { 'fsr balanced' } }
+        elseif ($v -ge 7) { if ($h -le 1080) { 'fsr quality' } elseif ($h -le 1440) { 'fsr balanced' } else { 'fsr performance' } }
+        else { 'fsr performance' }
+    $r.frame_rate = if ($hw.Hz -ge 59) { '60' } elseif ($hw.Hz -ge 40) { '40' } else { '30' }
+    $r.texture_detail = if ($v -gt 0 -and $v -lt 7) { '1 level down' } else { 'full' }
+    return $r
+}
+
+# Shows the suggestion against the choices now and applies it if the player says so; $first: the
+# folder's first open (asked once, and only when something would change).
+function Show-Recommendation([bool]$first = $false) {
+    $hw = Get-Hardware
+    $r = Get-Recommendation $hw
+    $pickers = [ordered]@{ resolution = @($cRes, $T.resolution); upscaler = @($cUp, $T.upscaler); frame_rate = @($cRate, $T.rate); texture_detail = @($cTex, $T.texture) }
+    $lines = @(); $changes = @{}
+    foreach ($k in $r.Keys) {
+        $picker, $name = $pickers[$k]
+        $now = Get-Pick $picker
+        if ($now -ne $r[$k]) {
+            $label = $r[$k]
+            for ($i = 0; $i -lt $picker.Tag.Values.Count; $i++) { if ($picker.Tag.Values[$i] -eq $r[$k]) { $label = $picker.Tag.Labels[$i] } }
+            $lines += ('{0}: {1}  ->  {2}' -f $name, $picker.Text, $label)
+            $changes[$k] = $r[$k]
+        }
+    }
+    if ($hw.RamGb -gt 0 -and $hw.RamGb -lt 15.5) { $lines += $T.reco_ram }
+    $pc = '{0}, {1:N0} GB' -f $hw.Gpu, $hw.VramGb
+    if ($changes.Count -eq 0) {
+        if (-not $first) { [void][Windows.Forms.MessageBox]::Show(($T.m_reco_same -f $pc), 'Clancy', 'OK', 'Information') }
+        return
+    }
+    $text = if ($first) { $T.m_reco_first } else { $T.m_reco }
+    if ([Windows.Forms.MessageBox]::Show(($text -f $pc, ($lines -join "`n")).Replace('`n', "`n"), 'Clancy', 'YesNo', 'Question') -ne 'Yes') { return }
+    foreach ($k in $changes.Keys) { Set-Pick $pickers[$k][0] $changes[$k] }
+    Update-Quality
+}
 # A release tag as a version: 'v1.2.3' or '1.2.3'; $null for any other (the date tags before 1.1.0).
 function ConvertTo-ReleaseVersion([string]$tag) {
     if ($tag -match '^v?(\d{1,3})\.(\d{1,3})\.(\d{1,4})$') { return [version]("{0}.{1}.{2}" -f $Matches[1], $Matches[2], $Matches[3]) }
@@ -586,6 +680,7 @@ function Start-Layer($s, $layer) {
         -RedirectStandardError $log -RedirectStandardOutput (Join-Path $layer.Home 'logs\play-out.log') | Out-Null
 }
 
+$firstOpen = -not (Test-Path -LiteralPath $ini)
 $settings = Read-Settings
 $layer = Find-Layer
 
@@ -1316,6 +1411,11 @@ $itFolder.Arrange = {
     $browse.Location = New-Object Drawing.Point(($x + $w - $browse.Width), $y)
     return (Px 32)
 }
+$recoButton = New-OwnerButton 'secondary' $T.b_reco
+$recoButton.Height = Px 32
+$recoButton.Width = (Measure-Width $T.b_reco $FT.Body) + (Px 36)
+$recoCard = Add-Card $pgGame $T.reco $T.reco_wait $recoButton
+$recoButton.Add_Click({ Show-Recommendation })
 $cConsole = New-Picker @('series-x', 'series-s') @($T.v_series_x, $T.v_series_s) $settings.console
 [void](Add-Card $pgGame $T.console $T.console_note $cConsole)
 $cLanguage = New-Picker @('auto', 'en', 'pt-BR', 'es', 'de', 'fr', 'pl', 'tr', 'zh-CN', 'zh-TW') `
@@ -1840,6 +1940,12 @@ $langPick.Tag.OnChange = {
 }
 
 $form.Add_FormClosing({ Collect-Settings; Write-Settings $settings })
+$form.Add_Shown({
+    $hw = Get-Hardware
+    $recoCard.Desc.Text = $T.reco_note -f $hw.Gpu, ([math]::Round($hw.VramGb)), $hw.ScreenW, $hw.ScreenH, $hw.Hz, ([math]::Round($hw.RamGb))
+    Layout-Page $pgGame
+    if ($firstOpen) { Show-Recommendation $true }
+})
 $form.Add_Shown({ if ($settings.update_check -eq 'on') { Start-UpdateCheck } elseif (-not $packagedRoot) { Set-UpdateNote $T.upd_dev; $updButton.Enabled = $false } })
 # Controls were added with layout held (faster); let it run once now.
 foreach ($pg in $pages) { foreach ($c in $pg.Panel.Controls) { $c.ResumeLayout($false) }; $pg.Panel.ResumeLayout($false) }

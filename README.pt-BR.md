@@ -82,6 +82,10 @@ a ajuda de linha de comando e fecha.
 
 ## Bom saber
 
+- **Configurações recomendadas** (página Jogo): o launcher lê a memória da
+  placa de vídeo, a tela e a RAM e sugere a resolução, o modo do FSR, o
+  limite de FPS e o detalhe das texturas; nada muda se você não aceitar. Uma
+  pasta nova pergunta uma vez, na primeira abertura.
 - **F10** no jogo abre o menu do Clancy (imagem, controles, limite de FPS,
   SDR/HDR); **F9** mostra o painel de desempenho.
 - **F6** solta e recaptura o mouse; **[** e **]** mudam a sensibilidade;
