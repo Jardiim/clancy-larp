@@ -11,7 +11,7 @@ Nada de programar nem compilar: uns 10 minutos seus, mais uma espera maior na
 primeira vez que o jogo abre.
 
 **Antes de começar, você precisa de:**
-- Windows 10 ou 11 (64 bits) e uma placa de vídeo com DirectX 12 (8 GB ou mais).
+- Windows 10 ou 11 (64 bits) e uma placa de vídeo **DirectX 12 Ultimate** com 8 GB ou mais: AMD RX 6000 ou mais nova, NVIDIA GTX 16 ou RTX 20 ou mais nova, ou Intel Arc. Placas mais antigas (RX 400/500/5000, GTX 10 e anteriores) não rodam o jogo: ele usa mesh shaders e ray tracing.
 - **A sua cópia do jogo**: a pasta que tem o `game_scarlett_master.exe` dentro.
 - Uns 3 GB livres no disco onde você colocar o Clancy (ele guarda ali o cache
   de shaders).
