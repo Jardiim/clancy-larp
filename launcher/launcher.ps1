@@ -439,10 +439,18 @@ function Get-Hardware {
 # the frame-rate cap the screen can show; coarser streamed textures only under 7 GB.
 function Get-Recommendation($hw) {
     $r = [ordered]@{}
-    $res = '1280x720'
-    foreach ($o in '3840x2160', '2560x1440', '1920x1080', '1664x936', '1280x720') {
-        $w, $h = $o -split 'x' | ForEach-Object { [int]$_ }
-        if ($w -le $hw.ScreenW -and $h -le $hw.ScreenH) { $res = $o; break }
+    $screen = '{0}x{1}' -f $hw.ScreenW, $hw.ScreenH
+    $sizes = @('3840x2160', '2560x1440', '1920x1080', '1664x936', '1600x900', '1280x720',
+        '5120x2160', '3840x1600', '3440x1440', '2560x1080', '5120x1440', '3840x1080')
+    $res = $null
+    if ($sizes -contains $screen) { $res = $screen }
+    else {
+        $aspect = $hw.ScreenW / [double]$hw.ScreenH
+        $fit = $sizes | ForEach-Object { $w, $h = $_ -split 'x' | ForEach-Object { [int]$_ }; [pscustomobject]@{ S = $_; W = $w; H = $h } } |
+            Where-Object { $_.W -le $hw.ScreenW -and $_.H -le $hw.ScreenH }
+        $same = $fit | Where-Object { [math]::Abs($_.W / [double]$_.H - $aspect) -lt 0.05 } | Sort-Object { $_.W * $_.H } -Descending | Select-Object -First 1
+        $wide = $fit | Where-Object { [math]::Abs($_.W / [double]$_.H - 16 / 9.0) -lt 0.05 } | Sort-Object { $_.W * $_.H } -Descending | Select-Object -First 1
+        if ($same) { $res = $same.S } elseif ($wide) { $res = $wide.S } else { $res = '1280x720' }
     }
     $r.resolution = $res
     $h = [int](($res -split 'x')[1])
@@ -1579,8 +1587,13 @@ $pgDisplay = New-Page 'display' $T.tab_display 0xE7F4
 [void](Add-Head $pgDisplay $T.grp_window)
 $cWindow = New-Picker @('borderless', 'fullscreen', 'windowed') @($T.v_borderless, $T.v_fullscreen, $T.v_windowed) $settings.window_mode
 [void](Add-Card $pgDisplay $T.window $T.window_note $cWindow)
-$cRes = New-Picker @('default', '3840x2160', '2560x1440', '1920x1080', '1664x936', '1280x720') `
-    @($T.v_res_default, '3840 × 2160 (4K)', '2560 × 1440', '1920 × 1080', '1664 × 936', '1280 × 720') $settings.resolution
+# The sizes clancy.exe takes (clancy-game's resolution option): 16:9, then wide and 16:10.
+$resSizes = @('3840x2160', '2560x1440', '1920x1080', '1664x936', '1600x900', '1280x720',
+    '5120x2160', '3840x1600', '3440x1440', '2560x1080', '5120x1440', '3840x1080')
+$resNote = @{ '3840x2160' = ' (4K)'; '5120x2160' = ' (21:9)'; '3840x1600' = ' (21:9)'; '3440x1440' = ' (21:9)'; '2560x1080' = ' (21:9)'
+    '5120x1440' = ' (32:9)'; '3840x1080' = ' (32:9)' }
+$resLabels = @($T.v_res_default) + @($resSizes | ForEach-Object { ($_ -replace 'x', ' × ') + $resNote[$_] })
+$cRes = New-Picker (@('default') + $resSizes) $resLabels $settings.resolution
 [void](Add-Card $pgDisplay $T.resolution $T.resolution_note $cRes)
 $cScreen = New-Toggle $settings.screen_size
 [void](Add-Card $pgDisplay $T.screen $T.screen_note $cScreen)

@@ -202,7 +202,11 @@ pub fn run(
     clancy_hle::settings::load(clancy_hle::runtime::title().settings_file());
     if let Some(res) = clancy_hle::settings::requested_resolution() {
         let series_s = matches!(console, Console::SeriesS);
-        if matches!(res, (3440, 1440) | (5120, 1440)) {
+        // Wider than 16:9 (21:9, 32:9): the title's mode and its HUD set up for
+        // that output (`ultrawide_output`); a 16:9 size only resizes the UI pool,
+        // and a wide one through that path stopped at the title's assert
+        // (2560x1080, uw1).
+        if u64::from(res.0) * 9 > u64::from(res.1) * 16 {
             let legacy = if clancy_hle::modules::d3d12x::virtual_hud() {
                 anyhow::ensure!(!series_s, "experimental virtual HUD requires Series X");
                 let size = clancy_hle::modules::d3d12x::selected_virtual_size(res)

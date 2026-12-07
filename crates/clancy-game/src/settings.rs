@@ -262,14 +262,23 @@ pub const SETTINGS: &[Setting] = &[
         // buffers at the config's size, once; nothing makes the back
         // buffers again for a changed size.
         target: Target::OutputSize { width_at: 0x654, height_at: 0x658 },
+        // 16:9 sizes, then wide ones (21:9, 32:9), each family largest
+        // first: a player's screen size is to be one of them. Wide sizes take
+        // the ultrawide output's set-up (`apps/clancy` `run.rs`); nothing sets
+        // the title up for a taller one (16:10).
         choices: &[
             c("3840x2160", size(3840, 2160)),
-            c("5120x1440", size(5120, 1440)),
-            c("3440x1440", size(3440, 1440)),
             c("2560x1440", size(2560, 1440)),
             c("1920x1080", size(1920, 1080)),
             c("1664x936", size(1664, 936)),
+            c("1600x900", size(1600, 900)),
             c("1280x720", size(1280, 720)),
+            c("5120x2160", size(5120, 2160)),
+            c("3840x1600", size(3840, 1600)),
+            c("3440x1440", size(3440, 1440)),
+            c("2560x1080", size(2560, 1080)),
+            c("5120x1440", size(5120, 1440)),
+            c("3840x1080", size(3840, 1080)),
         ],
         when: When::Start("the title makes its window and back buffers at this size once, at start"),
         env: Some("CLANCY_RESOLUTION"),
