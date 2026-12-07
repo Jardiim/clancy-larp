@@ -882,11 +882,56 @@ pub(crate) fn quads() -> HashSet<String> {
     super::blobs::dir().map_or_else(HashSet::new, |dir| read_key_file(dir, QUADS_FILE))
 }
 
-/// The keys of the graphics pipelines draws of earlier runs asked for.
+/// The most drawn pipelines kept resident (`make::drawn_before`): each holds
+/// its driver code in memory for the run (some 150 to 200 KB of the host's and
+/// 70 KB of the card's each, measured on an RX 7800 XT), so a list that grows
+/// over many sessions would grow the memory with it. `CLANCY_DRAWN_CAP`
+/// changes it (0: no cap).
+const DRAWN_CAP: usize = 6000;
+
+/// The keys of the graphics pipelines draws of earlier runs asked for: the
+/// last [`DRAWN_CAP`] of the list, the ones first drawn most recently (the
+/// file is appended to in the order pipelines were first drawn).
 pub(crate) fn drawn() -> HashSet<String> {
     super::blobs::dir()
         .and_then(|dir| std::fs::read(dir.join(DRAWN_FILE)).ok())
-        .map_or_else(HashSet::new, |bytes| drawn_index(&bytes).0)
+        .map_or_else(HashSet::new, |bytes| {
+            let cap = drawn_cap(std::env::var("CLANCY_DRAWN_CAP").ok().as_deref());
+            let latest = latest_drawn(&bytes, cap);
+            if latest.len() < drawn_index(&bytes).0.len() {
+                tracing::info!(
+                    kept = latest.len(),
+                    cap,
+                    "pipelines: the drawn list is longer than its cap; the pipelines first drawn longest ago are not kept resident (CLANCY_DRAWN_CAP)"
+                );
+            }
+            latest
+        })
+}
+
+/// `CLANCY_DRAWN_CAP`: unset or not a number [`DRAWN_CAP`]; 0 no cap.
+fn drawn_cap(value: Option<&str>) -> usize {
+    match value.map(str::trim).and_then(|v| v.parse::<usize>().ok()) {
+        Some(0) => usize::MAX,
+        Some(n) => n,
+        None => DRAWN_CAP,
+    }
+}
+
+/// The last `cap` distinct keys of the drawn list's `bytes` (its whole lines,
+/// as [`drawn_index`] reads them).
+fn latest_drawn(bytes: &[u8], cap: usize) -> HashSet<String> {
+    let whole = drawn_index(bytes).1;
+    let mut latest = HashSet::new();
+    for line in bytes[..whole].split(|&b| b == b'\n').rev() {
+        if latest.len() >= cap {
+            break;
+        }
+        if let Some(key) = std::str::from_utf8(line).ok().map(str::trim).filter(|k| !k.is_empty()) {
+            latest.insert(key.to_owned());
+        }
+    }
+    latest
 }
 
 /// make::key_of emits 32 hex digits. Only a short hex suffix is a torn key.
@@ -1283,6 +1328,20 @@ mod tests {
         let lines: Vec<&str> = raw.lines().collect();
         assert_eq!(lines, vec!["aaa", "bbb", "ccc"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_drawn_list_keeps_its_latest_keys_up_to_its_cap() {
+        let text = b"aaa\nbbb\nccc\nbbb\nddd\n";
+        assert_eq!(latest_drawn(text, 2), HashSet::from(["ddd".to_owned(), "bbb".to_owned()]));
+        assert_eq!(latest_drawn(text, 10).len(), 4);
+        assert!(latest_drawn(b"", 10).is_empty());
+        // A torn last key is not one of them.
+        assert_eq!(latest_drawn(b"aaa\nbb", 10), HashSet::from(["aaa".to_owned()]));
+        assert_eq!(drawn_cap(None), DRAWN_CAP);
+        assert_eq!(drawn_cap(Some(" 300 ")), 300);
+        assert_eq!(drawn_cap(Some("0")), usize::MAX);
+        assert_eq!(drawn_cap(Some("lots")), DRAWN_CAP);
     }
 
     #[test]
