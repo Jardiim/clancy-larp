@@ -2420,6 +2420,15 @@ pub fn coherent_views_enabled() -> bool {
     });
     asked.unwrap_or(false)
 }
+/// Whether a lane-skipped compute program is widened on an AMD host too
+/// (`CLANCY_AMD_WIDEN=1`; off by default: AMD's compiler crashed on the
+/// widened form on an RX 9070 XT, compute c1eee35dbc50a9ef, the AMD fork's
+/// issue 348). Read once; part of the translation cache key.
+pub fn amd_widen() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| matches!(std::env::var("CLANCY_AMD_WIDEN").ok().as_deref().map(str::trim), Some("1")))
+}
+
 
 /// Whether BVH builder (`is_spilled`) atomic instructions emit a UAV device
 /// memory fence (`dx.op.barrier(2)`): on by default on AMD GPUs (port of
@@ -10021,7 +10030,7 @@ impl<'a> Lower<'a> {
             && !(self.x.native.wave64 && host_uses_wave32())
             && !LANE_PAIRS.get()
             && !LOCAL_WAVES.get()
-            && !host_is_amd()
+            && !(host_is_amd() && !amd_widen())
             && whole.is_some();
         if !widenable || SPLIT_JOINS.get() {
             return Ok(true);

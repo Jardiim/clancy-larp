@@ -187,6 +187,15 @@ pub fn run(
         s == "1" || s.eq_ignore_ascii_case("on") || s.eq_ignore_ascii_case("true")
     });
     clancy_shader::emit::set_host_nvidia(nvidia);
+    // `CLANCY_HOST_AMD=1`: translate as for an AMD card (its translation forms and workarounds),
+    // as the runtime does on one.
+    let amd = std::env::var("CLANCY_HOST_AMD").ok().is_some_and(|v| {
+        let s = v.trim();
+        s == "1" || s.eq_ignore_ascii_case("on") || s.eq_ignore_ascii_case("true")
+    });
+    if amd {
+        clancy_shader::emit::set_host_amd(true);
+    }
     let dll = validate.then(Validator::default_path).flatten();
     if validate {
         Validator::load(dll.as_deref()).map_err(anyhow::Error::msg)?;

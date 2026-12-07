@@ -531,6 +531,8 @@ mod sampler {
                 head.push(span(3, "fps", Tone::Dim));
             }
             let mut rows = vec![Row { band: Band::Head, spans: head }];
+            // The build, so a screenshot of the panel says which version a player runs.
+            rows.push(Row { band: Band::Plain, spans: vec![span(0, concat!("Clancy ", env!("CARGO_PKG_VERSION")), Tone::Dim)] });
             // The frames' times, a bar each, the top of the graph the
             // longest (at least 33.3 ms, a frame at 30 fps); one more than
             // half again as long as the median is a hitch.

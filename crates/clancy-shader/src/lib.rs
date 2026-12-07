@@ -92,6 +92,7 @@ pub fn sources() -> &'static [&'static str] {
 /// The switches the translation of a shader reads (`CLANCY_...`): part of
 /// what a kept translation was made with.
 pub const SWITCHES: &[&str] = &[
+    "CLANCY_AMD_WIDEN",
     "CLANCY_BVH_FENCES",
     "CLANCY_COHERENT_VIEWS",
     "CLANCY_DEFER_DISCARDS",
