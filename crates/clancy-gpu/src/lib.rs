@@ -142,6 +142,8 @@ pub mod wcheap;
 pub mod wcdemand;
 #[cfg(feature = "diagnostics")]
 mod writers;
+#[cfg(test)]
+mod list_boundary_bench;
 
 pub use host::{
     WindowMessageHandler, alt_enter, ask_borderless, borderless_status, dispatch_presenter_message, host_adapter,
