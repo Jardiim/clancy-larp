@@ -1,8 +1,14 @@
 //! The Clancy launcher (`Clancy Launcher.exe`): what `launcher.ps1` did, as a native window.
 #![windows_subsystem = "windows"]
 
+mod deps;
+mod paths;
+mod play;
+mod services;
 mod settings;
+mod system;
 mod texts;
+mod update;
 
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
