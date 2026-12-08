@@ -919,7 +919,7 @@ mod tests {
     #[test]
     fn a_bound_key_drives_only_its_binding() {
         // R is B in the stand-in table and bound to nothing in the file: nothing.
-        let pad = stand_in_pad(&held(&[b'R']), VehicleSeat::None);
+        let pad = stand_in_pad(&held(b"R"), VehicleSeat::None);
         assert_eq!(pad.buttons, 0);
         // Space is A in both: A alone.
         let pad = stand_in_pad(&held(&[0x20]), VehicleSeat::None);
