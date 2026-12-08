@@ -945,6 +945,36 @@ fn dump_bytes(frame: u64) {
 /// pixel at ((2 (i mod 8) + 1) width / 16, (2 (i / 8) + 1) height / 12).
 #[cfg(feature = "diagnostics")]
 const CELLS: (u32, u32) = (8, 6);
+/// The points [`probe_cells`] reads in place of the grid: `probe.txt` in the
+/// capture folder, one point a line as fractions of the target's width and
+/// height (`0.5 0.47`, or `x,y`), at most as many as the grid has, read again
+/// for every capture (to aim at a spot while the title runs). `None`: the
+/// grid.
+#[cfg(feature = "diagnostics")]
+fn probe_points() -> Option<Vec<(f32, f32)>> {
+    let text = std::fs::read_to_string(folder()?.join("probe.txt")).ok()?;
+    let points: Vec<(f32, f32)> = text
+        .lines()
+        .filter_map(|l| {
+            let mut it = l.split(|c: char| c == ',' || c.is_whitespace()).filter(|t| !t.is_empty());
+            let x = it.next()?.parse::<f32>().ok()?;
+            let y = it.next()?.parse::<f32>().ok()?;
+            ((0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y)).then_some((x, y))
+        })
+        .take((CELLS.0 * CELLS.1) as usize)
+        .collect();
+    (!points.is_empty()).then_some(points)
+}
+
+/// Point `i` of [`probe_cells`] on a target of `w` x `h`: [`probe_points`]'s, else the grid's.
+#[cfg(feature = "diagnostics")]
+fn probe_point(points: Option<&[(f32, f32)]>, i: u32, w: u32, h: u32) -> (u32, u32) {
+    match points.and_then(|p| p.get(i as usize)) {
+        Some(&(fx, fy)) => (((fx * w as f32) as u32).min(w - 1), ((fy * h as f32) as u32).min(h - 1)),
+        None => ((2 * (i % CELLS.0) + 1) * w / (2 * CELLS.0), (2 * (i / CELLS.0) + 1) * h / (2 * CELLS.1)),
+    }
+}
+
 /// Pixels the readback buffer of [`probe_cells`] holds (512 bytes each).
 #[cfg(feature = "diagnostics")]
 const CELL_SLOTS: u64 = 1 << 20;
@@ -979,7 +1009,7 @@ pub(crate) fn probe_cells(list: &ID3D12GraphicsCommandList, texture: &ID3D12Reso
     }
     // SAFETY: a live resource.
     let d = unsafe { texture.GetDesc() };
-    if !matches!(d.Format.0, 27..=29 | 87 | 90 | 91)
+    if !matches!(d.Format.0, 10 | 26..=29 | 87 | 90 | 91)
         || d.SampleDesc.Count != 1
         || d.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D
         || d.Width < 64
@@ -1034,11 +1064,9 @@ pub(crate) fn probe_cells(list: &ID3D12GraphicsCommandList, texture: &ID3D12Reso
     // SAFETY: an open list; locations naming live resources.
     unsafe {
         crate::barriers::record_textures(list, &[read]);
+        let points = probe_points();
         for i in 0..CELLS.0 * CELLS.1 {
-            let (x, y) = (
-                (2 * (i % CELLS.0) + 1) * d.Width as u32 / (2 * CELLS.0),
-                (2 * (i / CELLS.0) + 1) * d.Height / (2 * CELLS.1),
-            );
+            let (x, y) = probe_point(points.as_deref(), i, d.Width as u32, d.Height);
             let to = D3D12_TEXTURE_COPY_LOCATION {
                 pResource: std::mem::transmute_copy(&buffer),
                 Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
@@ -1106,22 +1134,35 @@ fn dump_cells(frame: u64) {
             return;
         }
         let bytes = std::slice::from_raw_parts(data.cast::<u8>(), (SLOT * used) as usize);
+        // Eight bytes a pixel: an RGBA16F target's whole pixel (its four halves, in the order the
+        // card stores them); a four-byte one's pixel then zeros (each slot is written once).
         let at = |slot: u64| {
             let o = (SLOT * slot) as usize;
-            u32::from_be_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]])
+            u64::from_be_bytes(bytes[o..o + 8].try_into().unwrap_or_default())
         };
-        let _ = writeln!(
-            file,
-            "grid {}x{} of each draw's first target; {} draws read, {} not for want of slots",
-            CELLS.0,
-            CELLS.1,
-            mine.len(),
-            full
-        );
+        let points = probe_points();
+        let _ = match &points {
+            Some(p) => writeln!(
+                file,
+                "points of probe.txt ({}: {:?}) of each draw's first target; {} draws read, {} not for want of slots",
+                p.len(),
+                p,
+                mine.len(),
+                full
+            ),
+            None => writeln!(
+                file,
+                "grid {}x{} of each draw's first target; {} draws read, {} not for want of slots",
+                CELLS.0,
+                CELLS.1,
+                mine.len(),
+                full
+            ),
+        };
         for &(_, op, target, before, after) in &mine {
             let changed: Vec<String> = (0..u64::from(CELLS.0 * CELLS.1))
                 .filter(|&i| at(before + i) != at(after + i))
-                .map(|i| format!("{i}:{:08x}>{:08x}", at(before + i), at(after + i)))
+                .map(|i| format!("{i}:{:016x}>{:016x}", at(before + i), at(after + i)))
                 .collect();
             if !changed.is_empty() {
                 let _ = writeln!(file, "{op} {target:#x} {}", changed.join(" "));
