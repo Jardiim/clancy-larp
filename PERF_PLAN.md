@@ -155,6 +155,29 @@ at the render size as anti-aliasing alone, 60 fps cap.
 - Disk: the debug incremental cache had reached 89 GB and filled C:; tests
   run with CARGO_INCREMENTAL=0 since.
 
+### 08/12 (to 1.5.1)
+
+- The card was 90-94 % busy by Windows' 3D engine counter in the world
+  (31 ms frames), 98-99 % by the layer's own clock (always something
+  queued): the rest was queued work standing at waits. The graphics queue
+  waited for the copy queue 8.6 times a frame, behind ~28 MB in ~3,600
+  copies of the fed graphics heap alone. CLANCY_FED_MAPPED (on): the fed
+  heap in GPU_UPLOAD memory, written at the title's announcements; median
+  the same, P95 37.3-39.2 -> 36.6 ms, P99 45.7-53.6 -> 43.3-44.4 ms,
+  preparing 2.4 -> 1.4 ms, working set -0.4 GB, card memory +70 MB.
+- Heavy compute programs on gfx1101 (RGA): only 39f0e9aeb156a61c spills
+  (49 console VGPRs, 256 here, 2.4 KB scratch); 5cf00dc39042edaf 192,
+  6697dff15287e544 / e71c92f2a86c8760 199; all wave32 on the host already.
+- Title barriers: ~830 groups a frame, passed with the title's own scopes;
+  nothing to trim there.
+- 8 GB cards: a save load crashed in the title's deadlock check; the
+  streaming pause held the budget at the pool's use plus the card's room
+  (0 on a full card): fixed (CLANCY_STREAM_LOAN_PAST_ROOM), reproduced and
+  verified with --card-budget 7275 --stream-budget 2425.
+- Final default runs: median 30.2-31.6 ms in a scene variant of ~2,110
+  draws (29.6-29.9 at ~2,165), preparing 2.0-2.2 ms as before: no
+  regression of the layer's CPU side.
+
 ## Next
 
 - Card time: the heaviest programs (replacement shaders, or translator
