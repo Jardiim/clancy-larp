@@ -222,6 +222,32 @@ at the render size as anti-aliasing alone, 60 fps cap.
   sound still stuttered a little. Not kept; worth trying again once the
   alias pool costs less.
 
+### 08/12 night: where the card's time goes, and two tries
+
+- Card time by what ran (CLANCY_CARD_TIMES, release, the standard start,
+  apartment scene): 26.2 ms a frame on the graphics queue. FSR 4 as
+  native AA 2.2 ms; gaps between lists and submissions about 4.5 ms in all
+  (between the ~211 lists of a submission 0.79 ms, ~3.7 us each; a
+  submission sent and not begun 0.78 + 0.47 ms over ~13 a frame, ~60 us
+  each; a list held and not begun 0.49 ms; list starts before a draw
+  0.47 ms); the heaviest programs: compute 191ecaed66eea3b1 (a replacement
+  shader) 1.1 ms, 39f0e9aeb156a61c 0.94 ms (the one that spills),
+  2dc364df5d3278b8 0.73, 34fb51b8a0312e82 0.56.
+- Most of the gaps come from the title's waits for memory values: a
+  submission's lists are cut at their waits (queue.rs submit_cut,
+  list.rs detach_parts) and the rest is sent once the CPU sees the value,
+  so the card idles from the producer's end to the next send. Waits on the
+  card (fences a queue waits for) instead would take the bubbles out; the
+  values are written by the title's own commands, not by fences, so this
+  is a change of the queue design: the next big FPS item.
+- CLANCY_HOST_FLOAT bits 1-2 (exact legacy product and clamp forms) on
+  AMD: three runs each, alternating: medians 28.6/29.2/27.8 ms against
+  29.1/28.6/27.3, no gain beyond the noise; reverted (612d924).
+- The white window in measuring runs: the title's window before its first
+  present, during the pipeline hold (13 min after a translation change);
+  once presenting, the one window is 2560x1440 with the layer's caption.
+  Not a release issue (a normal start of 1.5.3 shows the picture).
+
 ## Next
 
 - 8 GB cards: the alias pool page by page as the console shares it (the
