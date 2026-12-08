@@ -6,8 +6,8 @@
 //! and the same mouse as there:
 //!
 //! - the mouse turns the title's camera 1:1 (`crate::mousehook`): Windows raw
-//!   input, no pointer speed or acceleration, `CLANCY_MOUSE_SENS` radians per
-//!   count (default 0.0015) times the title's own zoom scale, `[` and `]` a
+//!   input, no pointer speed or acceleration, 0.0015 radians per count times
+//!   `CLANCY_MOUSE_SENS` (a multiplier; under 0.1, radians per count) times the title's own zoom scale, `[` and `]` a
 //!   step of 15% down and up while playing (logged, not saved),
 //!   `CLANCY_MOUSE_INVERT_Y=1` turns up and down around;
 //! - the mouse is captured (hidden, kept in the window) while the world is
@@ -77,11 +77,23 @@ static NATIVE_MOUSE_ALLOWED: LazyLock<bool> = LazyLock::new(|| !var_is("CLANCY_N
 static MOUSE_INVERT_Y: LazyLock<bool> = LazyLock::new(|| var_is("CLANCY_MOUSE_INVERT_Y", "1"));
 static BINDINGS_ONLY: LazyLock<bool> = LazyLock::new(|| var_is("CLANCY_BINDINGS_ONLY", "1"));
 static MOUSE_SENS_BITS: LazyLock<AtomicU32> = LazyLock::new(|| {
-    let sens = var_f32("CLANCY_MOUSE_SENS")
-        .unwrap_or(DEFAULT_MOUSE_SENS)
-        .clamp(MIN_MOUSE_SENS, MAX_MOUSE_SENS);
-    AtomicU32::new(sens.to_bits())
+    // The variable, else `controls.ini`'s `sensitivity` (the stick emulation's multiplier).
+    let asked = var_f32("CLANCY_MOUSE_SENS").or_else(|| Some(super::mouse::look_sensitivity()));
+    AtomicU32::new(camera_sensitivity(asked).to_bits())
 });
+
+/// The 1:1 camera's radians per count from `CLANCY_MOUSE_SENS`. The variable is a multiplier (the
+/// launcher's 0.5 to 2.0, the stick emulation's, the docs'): from 0.1 up it scales the default;
+/// under that it is read as radians per count, as this camera took it before. A multiplier read
+/// as radians was clamped to the most, so every choice but the default turned the camera the same.
+fn camera_sensitivity(var: Option<f32>) -> f32 {
+    let sens = match var {
+        Some(v) if v >= 0.1 => DEFAULT_MOUSE_SENS * v,
+        Some(v) => v,
+        None => DEFAULT_MOUSE_SENS,
+    };
+    sens.clamp(MIN_MOUSE_SENS, MAX_MOUSE_SENS)
+}
 static WHEEL_SENS: LazyLock<f32> = LazyLock::new(|| {
     var_f32("CLANCY_WHEEL_SENS")
         .unwrap_or(DEFAULT_WHEEL_SENS)
@@ -900,6 +912,18 @@ pub(super) fn pad(keys: &[KeyState]) -> PadState {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_launchers_sensitivity_multiplies_the_cameras_default() {
+        use super::{DEFAULT_MOUSE_SENS, camera_sensitivity};
+        assert_eq!(camera_sensitivity(None), DEFAULT_MOUSE_SENS);
+        assert_eq!(camera_sensitivity(Some(1.0)), DEFAULT_MOUSE_SENS);
+        assert_eq!(camera_sensitivity(Some(2.0)), DEFAULT_MOUSE_SENS * 2.0);
+        assert_eq!(camera_sensitivity(Some(0.5)), DEFAULT_MOUSE_SENS * 0.5);
+        assert_ne!(camera_sensitivity(Some(1.5)), camera_sensitivity(Some(2.0)));
+        // Radians per count, as before, under 0.1.
+        assert_eq!(camera_sensitivity(Some(0.003)), 0.003);
+    }
+
     use super::*;
 
     #[test]
