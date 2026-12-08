@@ -65,9 +65,18 @@ function Test-Signed([string]$path, [string]$signer) {
     return $s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -match [regex]::Escape($signer)
 }
 
+# The downloads and the package's files come through clancy.exe (`fetch`, `unzip`): a script
+# that downloads and unpacks by itself is what antivirus heuristics take for a downloader.
+function Get-ClancyExe {
+    $exe = Join-Path $Bin 'clancy.exe'
+    if (-not (Test-Path -LiteralPath $exe)) { throw "clancy.exe is not in $Bin" }
+    return $exe
+}
+
 function Save-Checked([string]$url, [string]$to, [string]$sha) {
     $part = "$to.part"
-    Invoke-WebRequest -Uri $url -OutFile $part -UseBasicParsing
+    $said = & (Get-ClancyExe) 'fetch' $url $part 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "download of $url failed: $said" }
     $got = Get-Sha $part
     if ($got -ne $sha) {
         Remove-Item -LiteralPath $part -Force
@@ -91,20 +100,22 @@ if ($Only -eq '' -or $Only -eq 'agility') {
             Write-Output 'Agility SDK: downloading Microsoft.Direct3D.D3D12 1.620.2 from nuget.org...'
             $pkg = Join-Path $temp 'Microsoft.Direct3D.D3D12.1.620.2.nupkg'
             Save-Checked $agility.Url $pkg $agility.Sha
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            $zip = [IO.Compression.ZipFile]::OpenRead($pkg)
-            try {
-                foreach ($f in $agility.Files) {
-                    $entry = $zip.Entries | Where-Object { $_.FullName -eq "build/native/bin/x64/$($f.Name)" }
-                    if (-not $entry) { throw "$($f.Name) is not in the package" }
-                    $to = Join-Path $dir $f.Name
-                    [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $to, $true)
-                    if ((Get-Sha $to) -ne $f.Sha -or -not (Test-Signed $to $agility.Signer)) {
-                        Remove-Item -LiteralPath $to -Force
-                        throw "$($f.Name) failed its SHA-256 or signature check"
-                    }
+            $x = Join-Path $temp 'agility'
+            Remove-Item -LiteralPath $x -Recurse -Force -ErrorAction SilentlyContinue
+            $members = @($agility.Files | ForEach-Object { "build/native/bin/x64/$($_.Name)" })
+            $said = & (Get-ClancyExe) 'unzip' $pkg $x @members 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "the package could not be opened: $said" }
+            foreach ($f in $agility.Files) {
+                $from = Join-Path $x ("build\native\bin\x64\" + $f.Name)
+                if (-not (Test-Path -LiteralPath $from)) { throw "$($f.Name) is not in the package" }
+                $to = Join-Path $dir $f.Name
+                Copy-Item -LiteralPath $from -Destination $to -Force
+                if ((Get-Sha $to) -ne $f.Sha -or -not (Test-Signed $to $agility.Signer)) {
+                    Remove-Item -LiteralPath $to -Force
+                    throw "$($f.Name) failed its SHA-256 or signature check"
                 }
-            } finally { $zip.Dispose() }
+            }
+            Remove-Item -LiteralPath $x -Recurse -Force -ErrorAction SilentlyContinue
             Write-Output "Agility SDK: installed in $dir (signed by Microsoft, SHA-256 checked)"
         } catch {
             $failed++

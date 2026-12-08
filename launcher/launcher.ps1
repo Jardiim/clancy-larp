@@ -547,11 +547,16 @@ function Get-ReleaseOfTag([string]$tag) {
     $zip = '{0}/{1}/{2}' -f $releaseDownload, $tag, $name
     return @{ Version = $v; Tag = $tag; Zip = $zip; Bytes = [int64]0; Sum = $zip + '.sha256'; Name = $name }
 }
-function New-WebClient {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $w = New-Object Net.WebClient
-    $w.Headers['User-Agent'] = 'Clancy-launcher'
-    return $w
+# Downloads and archives go through clancy.exe (`fetch`, `unzip`): a script that downloads and
+# unpacks by itself is what antivirus heuristics take for a downloader.
+function Invoke-Fetch([string[]]$arguments) {
+    if (-not $layer) { throw 'bin\clancy.exe is missing' }
+    # (Its standard error has a line of its own at every start: only the output is the answer.)
+    $all = @(& $layer.Exe 'fetch' @arguments 2>&1)
+    $out = @($all | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] }) -join "`n"
+    $err = @($all | Where-Object { $_ -is [Management.Automation.ErrorRecord] }) -join ' '
+    if ($LASTEXITCODE -ne 0) { throw $err.Trim() }
+    return $out.Trim()
 }
 # Downloads, checks and installs $release over this folder; $null when done, else why not.
 function Install-Update($release) {
@@ -560,14 +565,16 @@ function Install-Update($release) {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force $work | Out-Null
     try {
-        $w = New-WebClient
         $zip = Join-Path $work $release.Name
-        $w.DownloadFile($release.Zip, $zip)
-        $want = ($w.DownloadString($release.Sum).Trim() -split '\s+')[0].ToUpperInvariant()
+        $sum = $zip + '.sha256'
+        $null = Invoke-Fetch @($release.Zip, $zip)
+        $null = Invoke-Fetch @($release.Sum, $sum)
+        $want = ((Get-Content -LiteralPath $sum -TotalCount 1).Trim() -split '\s+')[0].ToUpperInvariant()
         $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToUpperInvariant()
         if ($want -notmatch '^[0-9A-F]{64}$' -or $got -ne $want) { return "SHA-256 $got, expected $want" }
         $x = Join-Path $work 'x'
-        Expand-Archive -LiteralPath $zip -DestinationPath $x -Force
+        $said = & $layer.Exe 'unzip' $zip $x 2>&1
+        if ($LASTEXITCODE -ne 0) { return "unzip: $said" }
         $newVersion = Join-Path $x 'VERSION'
         if (-not (Test-Path -LiteralPath (Join-Path $x 'bin\clancy.exe')) -or -not (Test-Path -LiteralPath $newVersion)) { return 'the zip is not a Clancy release folder' }
         if ((Get-Content -LiteralPath $newVersion -TotalCount 1).Trim() -ne $release.Version.ToString()) { return 'the zip''s VERSION is not the release''s' }
@@ -1550,8 +1557,9 @@ function New-GetIt([string]$url, [string]$only) {
         if (-not (Test-Path -LiteralPath $script) -or -not $layer) { Start-Process $this.Tag.Url; return }
         $form.Cursor = [Windows.Forms.Cursors]::WaitCursor
         try {
-            $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $script), '-Only', $this.Tag.Only, '-Bin', ('"{0}"' -f $layer.Bin))
-            Start-Process powershell.exe -ArgumentList $arguments -Wait
+            # Through install-deps.cmd beside it (its console shows the progress).
+            $cmd = Join-Path $root 'install-deps.cmd'
+            Start-Process -FilePath $cmd -ArgumentList @('-Only', $this.Tag.Only, '-Bin', ('"{0}"' -f $layer.Bin)) -WorkingDirectory $root -Wait
         } finally { $form.Cursor = [Windows.Forms.Cursors]::Default }
         Update-Status
     })
@@ -1844,16 +1852,19 @@ function Set-UpdateNote([string]$text) {
 $script:updateTask = $null
 function Start-UpdateCheck {
     if (-not $packagedRoot) { Set-UpdateNote $T.upd_dev; $updButton.Enabled = $false; return }
+    if (-not $layer) { Set-UpdateNote ($T.upd_failed -f 'bin\clancy.exe'); return }
     Set-UpdateNote $T.upd_checking
     try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        Add-Type -AssemblyName System.Net.Http
-        $handler = New-Object Net.Http.HttpClientHandler
-        $handler.AllowAutoRedirect = $false
-        $client = New-Object Net.Http.HttpClient($handler)
-        $client.Timeout = [TimeSpan]::FromSeconds(10)
-        $client.DefaultRequestHeaders.Add('User-Agent', 'Clancy-launcher')
-        $script:updateTask = $client.GetAsync($releaseLatest)
+        # clancy.exe asks where the release page redirects to; the window is not held meanwhile.
+        $psi = New-Object Diagnostics.ProcessStartInfo
+        $psi.FileName = $layer.Exe
+        $psi.Arguments = 'fetch --location "{0}"' -f $releaseLatest
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.CreateNoWindow = $true
+        $script:updateTask = [Diagnostics.Process]::Start($psi)
+        $script:updateStarted = Get-Date
         $updTimer.Start()
     } catch { Set-UpdateNote ($T.upd_failed -f $_.Exception.Message) }
 }
@@ -1862,22 +1873,31 @@ $updTimer.Interval = 250
 $updTimer.Add_Tick({
     # (Not $t: names ignore case, and $t is the text table $T.)
     $task = $script:updateTask
-    if (-not $task -or -not $task.IsCompleted) { return }
-    $updTimer.Stop(); $script:updateTask = $null
-    if ($task.IsFaulted -or $task.IsCanceled) {
-        $why = if ($task.Exception) { $task.Exception.GetBaseException().Message } else { 'timeout' }
-        Set-UpdateNote ($T.upd_failed -f $why); return
+    if (-not $task) { $updTimer.Stop(); return }
+    if (-not $task.HasExited) {
+        if (((Get-Date) - $script:updateStarted).TotalSeconds -lt 20) { return }
+        try { $task.Kill() } catch { }
+        $updTimer.Stop(); $script:updateTask = $null
+        Set-UpdateNote ($T.upd_failed -f 'timeout'); return
     }
+    $updTimer.Stop(); $script:updateTask = $null
+    $to = $task.StandardOutput.ReadToEnd().Trim()
+    $err = $task.StandardError.ReadToEnd().Trim()
     $script:latest = $null
-    try {
-        # The redirect's target ends in the tag: .../releases/tag/v1.5.2.
-        $to = $task.Result.Headers.Location
-        if ($to) { $script:latest = Get-ReleaseOfTag ($to.ToString().TrimEnd('/') -split '/')[-1] }
-    } catch { $script:latest = $null }
+    # The redirect's target ends in the tag: .../releases/tag/v1.5.2.
+    if ($task.ExitCode -eq 0 -and $to) {
+        try { $script:latest = Get-ReleaseOfTag ($to.TrimEnd('/') -split '/')[-1] } catch { $script:latest = $null }
+    }
     if (-not $script:latest) {
         # No redirect (GitHub changed the page?): the API, once.
-        try { $script:latest = Read-LatestRelease ((New-WebClient).DownloadString($releaseApi)) } catch {
-            Set-UpdateNote ($T.upd_failed -f $_.Exception.Message); return
+        try {
+            $json = Join-Path $env:TEMP 'clancy-latest.json'
+            $null = Invoke-Fetch @($releaseApi, $json)
+            $script:latest = Read-LatestRelease ([IO.File]::ReadAllText($json))
+            Remove-Item -LiteralPath $json -ErrorAction SilentlyContinue
+        } catch {
+            $why = if ($err) { $err } else { $_.Exception.Message }
+            Set-UpdateNote ($T.upd_failed -f $why); return
         }
     }
     $mine = ConvertTo-ReleaseVersion $version
@@ -1901,14 +1921,7 @@ $onUpdate = {
     if (-not ($script:latest -and $mine -and $script:latest.Version -gt $mine)) { Start-UpdateCheck; return }
     if ($script:latest.Bytes -le 0) {
         # The zip's size, for the question (the redirect gave the tag only); about 18 MB if not said.
-        try {
-            $req = [Net.WebRequest]::Create($script:latest.Zip)
-            $req.Method = 'HEAD'
-            $req.UserAgent = 'Clancy-launcher'
-            $resp = $req.GetResponse()
-            $script:latest.Bytes = [int64]$resp.ContentLength
-            $resp.Close()
-        } catch { $script:latest.Bytes = 18MB }
+        try { $script:latest.Bytes = [int64](Invoke-Fetch @('--size', $script:latest.Zip)) } catch { $script:latest.Bytes = 18MB }
     }
     $mb = [math]::Max(1, [math]::Round($script:latest.Bytes / 1MB))
     if ([Windows.Forms.MessageBox]::Show(($T.m_update -f $version, $script:latest.Version, $mb).Replace('`n', "`n"), 'Clancy', 'YesNo', 'Question') -ne 'Yes') { return }
@@ -2207,5 +2220,5 @@ if ($Screenshot) {
 }
 [void]$form.ShowDialog()
 if ($script:reopen) {
-    Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', ('"{0}"' -f $MyInvocation.MyCommand.Path)) -WindowStyle Hidden
+    Start-Process -FilePath (Join-Path $root 'Clancy.cmd') -WorkingDirectory $root
 }

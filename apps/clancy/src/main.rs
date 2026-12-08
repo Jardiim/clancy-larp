@@ -7,6 +7,8 @@ mod advisor;
 mod agility;
 mod census;
 mod copyback;
+#[cfg(windows)]
+mod fetch;
 mod heap_events;
 mod hooks;
 mod host_name;
@@ -315,6 +317,23 @@ enum Command {
     Config,
     /// Bundle the latest logs and settings into a ZIP. Review it for personal information before sharing.
     ZipLogs,
+    /// Download an https address to a file (for the launcher's updates and install-deps).
+    #[cfg(windows)]
+    Fetch {
+        url: String,
+        /// The file to write (made as `<file>.part`, renamed when complete).
+        #[arg(required_unless_present_any = ["location", "size"])]
+        out: Option<PathBuf>,
+        /// Print where the address redirects to, without following it.
+        #[arg(long, conflicts_with_all = ["out", "size"])]
+        location: bool,
+        /// Print the length the address gives for a HEAD request.
+        #[arg(long, conflicts_with = "out")]
+        size: bool,
+    },
+    /// Extract a zip archive (or the members named) into a folder, with Windows' tar.
+    #[cfg(windows)]
+    Unzip { archive: PathBuf, dir: PathBuf, members: Vec<String> },
     /// Print the graphics card the layer runs on, as it chooses it (the
     /// high-performance one on a PC with two): its name, its own memory in
     /// MiB and its vendor id, separated by tabs. For the launcher.
@@ -486,6 +505,10 @@ fn main() -> Result<()> {
         }
         Command::Config => show_config(),
         Command::ZipLogs => ziplogs::run(),
+        #[cfg(windows)]
+        Command::Fetch { url, out, location, size } => fetch::run(&url, out.as_deref(), location, size),
+        #[cfg(windows)]
+        Command::Unzip { archive, dir, members } => fetch::unzip(&archive, &dir, &members),
         Command::Adapter => match clancy_hle::host_adapter() {
             Some((name, bytes, vendor)) => {
                 println!("{name}\t{}\t{vendor:#06x}", bytes >> 20);
