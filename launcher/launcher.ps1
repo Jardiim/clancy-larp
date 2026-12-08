@@ -2097,6 +2097,8 @@ function Offer-CrashReport {
     $crash = Get-LastCrash
     if (-not $crash -or [int64]$settings.crash_seen -ge $crash.When) { return }
     $settings.crash_seen = "$($crash.When)"
+    # Kept at once: a launcher closed by force or by a crash would ask about the same crash again.
+    Write-Settings $settings
     $what = $crash.What
     if ($what.Length -gt 300) { $what = $what.Substring(0, 300) + '...' }
     $when = [DateTimeOffset]::FromUnixTimeSeconds($crash.When).ToLocalTime().ToString('g')
