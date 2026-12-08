@@ -81,23 +81,24 @@ static REQUESTED_US: AtomicU64 = AtomicU64::new(0);
 /// menu's or `settings.ini`'s `frame_rate`), 0 before any.
 static SETTING_RATE: AtomicU32 = AtomicU32::new(0);
 
-/// A cap above 60 frames a second, if one is asked for: `CLANCY_FRAME_RATE`
-/// when set (it fixes the setting), else the settings' `frame_rate`.
-fn rate_above_sixty() -> Option<u32> {
+/// A cap other than the title's own 30 or 60 frames a second (40, 120, 240),
+/// if one is asked for: `CLANCY_FRAME_RATE` when set (it fixes the setting),
+/// else the settings' `frame_rate`.
+fn override_rate() -> Option<u32> {
     std::env::var("CLANCY_FRAME_RATE")
         .ok()
         .and_then(|rate| rate.trim().parse::<u32>().ok())
         .or_else(|| Some(SETTING_RATE.load(Ordering::Relaxed)))
-        .filter(|rate| (61..=1000).contains(rate))
+        .filter(|rate| (31..=1000).contains(rate))
 }
 
 /// The clock's interval for a requested one. The title still requests a
-/// 60 Hz device clock with a higher setting; requests for longer intervals,
+/// 60 Hz device clock with a 40, 120 or 240 setting; requests for longer intervals,
 /// such as a 30 Hz sequence, are kept.
 fn selected_interval(interval: Duration) -> Duration {
-    rate_above_sixty()
+    override_rate()
         .filter(|_| interval <= SIXTIETH)
-        .map_or(interval, |rate| interval.min(Duration::from_secs(1) / rate))
+        .map_or(interval, |rate| Duration::from_secs(1) / rate)
 }
 
 /// The clock runs at `interval` from now, after the last tick handed out.
