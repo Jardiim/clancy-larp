@@ -45,7 +45,7 @@ at the render size as anti-aliasing alone, 60 fps cap.
 
 ## Findings
 
-- Card memory, idle in the courtyard (~11.5 GB): texture objects 3.2-3.6
+- Card memory, idle in the apartment (~11.5 GB): texture objects 3.2-3.6
   GB, title memory copies 1.3, streamed textures 1.1-1.6, geometry 1.0,
   ray tracing 0.4-1.1, heaps' free space 0.6-2.5 (fragmentation), and
   ~2.4-2.6 GB outside the layer's pools. That last part jumps by ~1.8 GB
@@ -140,7 +140,7 @@ at the render size as anti-aliasing alone, 60 fps cap.
 - Not widening lane-skipped compute programs on AMD (the AMD fork's fix of
   an RX 9070 XT compiler crash) is the default; `CLANCY_AMD_WIDEN=1` widens
   as before. Translation time the same either way (53 s / 52 s).
-- FSR frame generation 2x, same outdoor courtyard under the building (the standard start of the save template), 5.5 min each: through
+- FSR frame generation 2x, same apartment scene, 5.5 min each: through
   AMD's swap chain (`CLANCY_FSR_FG_PROXY=1`) title 25.2 fps median, 49-54
   pictures shown a second; on the layer's pacer 25.1 fps, 51-60 shown,
   between shown pictures median 19 ms, 95th percentile 21-25 ms. No errors
@@ -251,7 +251,7 @@ at the render size as anti-aliasing alone, 60 fps cap.
 ## Next
 
 - **Waterfall loops in compute 39f0e9aeb156a61c** (0.94 ms a frame at the
-  apartment): RGA gfx1101 gives 256 VGPRs, 2.4 KB scratch, 491 KB of ISA
+  courtyard): RGA gfx1101 gives 256 VGPRs, 2.4 KB scratch, 491 KB of ISA
   with 26,692 v_readfirstlane and 16,459 s_xor: AMD's compiler makes a
   waterfall loop for each of the 27 heap handles the translation marks
   non-uniform (113 are uniform). Those indices are phis at control-flow
