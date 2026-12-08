@@ -637,20 +637,33 @@ fn lay_out(
 /// RX 7800 XT, `cap-water*`, gone with 1 and with `CLANCY_ALIAS_SHARE=0`).
 /// The heap at 1440p native, the same place: 1129 MB at 0, 1219 at 0.5,
 /// 1760 at 0.9, 2045 at 1; 3391 with memory of its own each.
-/// Whether `CLANCY_ALIAS_WHOLE` (DXGI format numbers, by commas or spaces) names `format`: its
-/// members overlap another only where the title shares all of the smaller one's pages.
-/// Diagnostic, for finding which members the title keeps from one frame into the next.
+/// Whether `format` is one of the whole formats ([`whole_formats`]): its members overlap
+/// another only where the title shares all of the smaller one's pages.
 fn whole_format(format: i32) -> bool {
     static NAMED: std::sync::OnceLock<Vec<i32>> = std::sync::OnceLock::new();
-    NAMED
-        .get_or_init(|| {
-            std::env::var("CLANCY_ALIAS_WHOLE")
-                .unwrap_or_default()
-                .split(|c: char| c == ',' || c.is_whitespace())
-                .filter_map(|w| w.trim().parse::<i32>().ok())
-                .collect()
-        })
-        .contains(&format)
+    NAMED.get_or_init(|| whole_formats(std::env::var("CLANCY_ALIAS_WHOLE").ok().as_deref())).contains(&format)
+}
+
+/// The formats whose members are shared only whole: those `CLANCY_ALIAS_WHOLE` names (DXGI
+/// format numbers, by commas or spaces; empty for none), else R11G11B10 (26) on every card. That
+/// is the colour copy of the scene the water reads in the next frame: shared in part with
+/// another member, its edge took that one's texels (dots along waterlines). The pages-shared
+/// rule ([`share_min`]) kept it clean on the RX 7800 XT at 1 but not on every card (RTX 3060
+/// 12 GB, RX 9070 XT 16 GB and RTX 5060 8 GB players still saw them); this keeps the copy whole
+/// wherever the driver puts the other members, for about 166 MB at 1440p.
+fn whole_formats(var: Option<&str>) -> Vec<i32> {
+    match var {
+        None => vec![26],
+        Some(v) => v.split(|c: char| c == ',' || c.is_whitespace()).filter_map(|w| w.trim().parse::<i32>().ok()).collect(),
+    }
+}
+
+#[test]
+fn the_water_copy_is_whole_by_default_and_the_variable_wins() {
+    assert_eq!(whole_formats(None), vec![26]);
+    assert_eq!(whole_formats(Some("")), Vec::<i32>::new());
+    assert_eq!(whole_formats(Some("26, 10 24")), vec![26, 10, 24]);
+    assert_eq!(whole_formats(Some("none")), Vec::<i32>::new());
 }
 
 fn share_min() -> f64 {
