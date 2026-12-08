@@ -12,6 +12,14 @@ card. Where the code came from is in [NOTICE](NOTICE).
 > own copy of the game. The project is not affiliated with or endorsed by the
 > game's developer or publisher.
 
+> [!IMPORTANT]
+> **NVIDIA cards (GeForce GTX / RTX): one required step, once.** In the Clancy
+> folder, right-click **`nvidia-shader-heap.cmd`** > **Run as administrator**.
+> Without it the NVIDIA driver keeps only 512 MB for the game's shaders, and the
+> game **closes after a while with "Device Lost" / `0x887A0005`**. It takes a
+> second and changes only the setting for `clancy.exe`. Details in
+> [Step 4](#step-4---nvidia-cards-only-raise-the-drivers-shader-heap).
+
 <p align="center">
   <img src="docs/images/launcher-en-1.png" width="49%" alt="The launcher: game folder and status">
   <img src="docs/images/launcher-en-3.png" width="49%" alt="The launcher: quality options">
@@ -112,12 +120,26 @@ is the genuine one (its digital signature and its fingerprint):
 When it says **`Done.`**, press any key to close it. (About 95 MB. You only do
 this once.)
 
-**NVIDIA cards:** also right-click **`nvidia-shader-heap.cmd`** > **Run as
-administrator**, once. It raises the driver's shader heap for `clancy.exe` from
-512 MB to 2048 MB; with 512 MB the game can close with "Device Lost" after a
-while. The launcher reminds you if it is not done yet.
+### Step 4 - NVIDIA cards only: raise the driver's shader heap
 
-### Step 4 - Open Clancy and choose the game
+> [!WARNING]
+> **Do not skip this on an NVIDIA card.** It is the most common cause of crashes
+> on NVIDIA ("Device Lost", `0x887A0005`, "the GPU will not respond to more
+> commands").
+
+1. Open the Clancy folder.
+2. Right-click **`nvidia-shader-heap.cmd`** > **Run as administrator**, and
+   answer **Yes** to Windows' question.
+3. The window shows the driver's new setting (2048 MiB); press any key to close it.
+
+It raises the NVIDIA driver's shader heap for `clancy.exe` from 512 MB to
+2048 MB (only for `clancy.exe`; other games are not touched). You do it once;
+do it again if the game starts closing with "Device Lost" after a driver
+update. The launcher also reminds you when it opens if it is not done yet.
+
+AMD and Intel cards skip this step.
+
+### Step 5 - Open Clancy and choose the game
 
 Double-click **`Clancy.cmd`**. The Clancy window opens.
 
@@ -127,7 +149,7 @@ Double-click **`Clancy.cmd`**. The Clancy window opens.
    *Get it* button next to a red line installs what is missing.
 3. Pick the language at the top right if you like (English / Portugues).
 
-### Step 5 - Play
+### Step 6 - Play
 
 Press the big **PLAY** button.
 

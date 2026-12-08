@@ -5,6 +5,15 @@ do jogo. Ele não vem com o jogo: você precisa ter a pasta do jogo.
 
 > 🇺🇸 [Read in English](README.md)
 
+> [!IMPORTANT]
+> **Placa NVIDIA (GeForce GTX / RTX): um passo obrigatório, uma vez só.** Na pasta
+> do Clancy, clique com o botão direito em **`nvidia-shader-heap.cmd`** >
+> **Executar como administrador**. Sem isso o driver da NVIDIA reserva só 512 MB
+> para os shaders do jogo, e o jogo **fecha depois de um tempo com "Device Lost" /
+> `0x887A0005`** ("O GPU não responderá a mais comandos"). Leva um segundo e só
+> mexe na configuração do `clancy.exe`. Detalhes no
+> [Passo 4](#passo-4---só-placas-nvidia-aumente-o-espaço-de-shaders-do-driver).
+
 ## Instalar e jogar
 
 Nada de programar nem compilar: uns 10 minutos seus, mais uma espera maior na
@@ -45,13 +54,25 @@ baixa os arquivos direto de quem os fez e confere se cada arquivo é o original
 Quando aparecer **`Done.`**, aperte qualquer tecla para fechar. (Uns 95 MB.
 Só precisa fazer isso uma vez.)
 
-**Placas NVIDIA:** clique também com o botão direito em
-**`nvidia-shader-heap.cmd`** > **Executar como administrador**, uma vez. Ele
-aumenta o espaço de shaders do driver para o `clancy.exe` de 512 MB para 2048 MB;
-com 512 MB o jogo pode fechar com "Device Lost" depois de um tempo. O launcher
-lembra você se ainda não foi feito.
+### Passo 4 - Só placas NVIDIA: aumente o espaço de shaders do driver
 
-### Passo 4 - Abra o Clancy e escolha o jogo
+> [!WARNING]
+> **Não pule este passo numa placa NVIDIA.** É a causa mais comum de crash na
+> NVIDIA ("Device Lost", `0x887A0005`, "O GPU não responderá a mais comandos").
+
+1. Abra a pasta do Clancy.
+2. Clique com o botão direito em **`nvidia-shader-heap.cmd`** > **Executar como
+   administrador**, e responda **Sim** na pergunta do Windows.
+3. A janela mostra a nova configuração do driver (2048 MiB); aperte qualquer tecla para fechar.
+
+Ele aumenta o espaço de shaders do driver da NVIDIA para o `clancy.exe` de 512 MB
+para 2048 MB (só para o `clancy.exe`; os outros jogos não mudam). É feito uma vez;
+faça de novo se o jogo voltar a fechar com "Device Lost" depois de atualizar o
+driver. O launcher também lembra você ao abrir, se ainda não foi feito.
+
+Placas AMD e Intel pulam este passo.
+
+### Passo 5 - Abra o Clancy e escolha o jogo
 
 Dê dois cliques em **`Clancy.cmd`**. A janela do Clancy abre.
 
@@ -62,7 +83,7 @@ Dê dois cliques em **`Clancy.cmd`**. A janela do Clancy abre.
    falta.
 3. O idioma da janela fica no canto superior direito (English / Português).
 
-### Passo 5 - Jogue
+### Passo 6 - Jogue
 
 Aperte o botão grande **JOGAR**.
 
