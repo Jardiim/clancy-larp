@@ -2600,8 +2600,81 @@ fn wait_for(this: This, address: u64, comparison: u32, reference: u64, mask: Opt
             )
         });
     }
+    #[cfg(feature = "diagnostics")]
+    value_stats::waited(address, comparison, reference);
     // The list is cut here, and the wait stands before what follows.
     cut(this, wait);
+}
+
+/// Diagnostics: whether the title's waits for memory values could be the
+/// card's own (a fence a queue waits for, signalled where the value is
+/// written): the comparisons the waits use, and per address whether the
+/// values written only grow and whether a wait's reference is ever past
+/// the last value written there. Said once a minute.
+#[cfg(feature = "diagnostics")]
+mod value_stats {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    #[derive(Default)]
+    struct Address {
+        writes: u64,
+        fell: u64,
+        last: Option<u64>,
+        waits: u64,
+        ahead: u64,
+    }
+    #[derive(Default)]
+    struct Stats {
+        comparisons: [u64; 9],
+        by_address: HashMap<u64, Address>,
+        since: Option<std::time::Instant>,
+    }
+    static STATS: Mutex<Option<Stats>> = Mutex::new(None);
+    fn with(f: impl FnOnce(&mut Stats)) {
+        let Ok(mut g) = STATS.try_lock() else { return };
+        let s = g.get_or_insert_with(Stats::default);
+        f(s);
+        let since = *s.since.get_or_insert_with(std::time::Instant::now);
+        if since.elapsed() >= std::time::Duration::from_secs(60) {
+            let addresses = s.by_address.len();
+            let waited: Vec<&Address> = s.by_address.values().filter(|a| a.waits > 0).collect();
+            let growing = waited.iter().filter(|a| a.fell == 0 && a.writes > 0).count();
+            let never_written = waited.iter().filter(|a| a.writes == 0).count();
+            let ahead: u64 = waited.iter().map(|a| a.ahead).sum();
+            let waits: u64 = waited.iter().map(|a| a.waits).sum();
+            tracing::debug!(
+                comparisons = ?s.comparisons,
+                addresses,
+                waited = waited.len(),
+                growing,
+                never_written,
+                waits,
+                ahead,
+ "queues: memory value waits in the last minute (comparison codes 1 never .. 8 always; addresses waited for whose written values only grew; waits whose reference was past the last value written when recorded)"
+            );
+            *s = Stats { since: Some(std::time::Instant::now()), ..Stats::default() };
+        }
+    }
+    pub(super) fn waited(address: u64, comparison: u32, reference: u64) {
+        with(|s| {
+            s.comparisons[(comparison as usize).min(8)] += 1;
+            let a = s.by_address.entry(address).or_default();
+            a.waits += 1;
+            if a.last.is_none_or(|last| reference > last) {
+                a.ahead += 1;
+            }
+        });
+    }
+    pub(super) fn written(address: u64, value: u64) {
+        with(|s| {
+            let a = s.by_address.entry(address).or_default();
+            a.writes += 1;
+            if a.last.is_some_and(|last| value < last) {
+                a.fell += 1;
+            }
+            a.last = Some(value);
+        });
+    }
 }
 extern "system" fn wait_value(
     this: This,
@@ -2706,6 +2779,8 @@ fn value_written(this: This, address: u64, value: u64) {
     }
     #[cfg(not(feature = "diagnostics"))]
     let _ = value;
+    #[cfg(feature = "diagnostics")]
+    value_stats::written(address, value);
     #[cfg(feature = "diagnostics")]
     if let Some(host) = host_list(this) {
         crate::capture::op(std::ptr::from_ref(host) as usize, || {

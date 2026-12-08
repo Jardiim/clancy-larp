@@ -250,8 +250,15 @@ at the render size as anti-aliasing alone, 60 fps cap.
 
 ## Next
 
-- **Card-side waits for the title's memory values** (the biggest FPS item
-  found, ~2 ms a frame of idle card at the apartment scene): where a list
+- Measured since (valuestats, 6 min): every wait compares with >= (code
+  7), all on one address, ~1,500-3,500 a minute (under one a frame), and
+  no list's value write writes it (the title's own fence in memory). So
+  the waits explain at most ~0.5 ms a frame; most of the gaps are the
+  ~60 us each of the ~13 submissions a frame and the list boundaries.
+  Next: whether consecutive title submissions with no signal or wait
+  between them can go in one ExecuteCommandLists (count them first).
+- **Card-side waits for the title's memory values** (smaller than first
+  thought, see above): where a list
   writes a value another queue waits for, cut it at that write too and
   signal a D3D12 fence there; the wait becomes the queue's Wait on that
   fence, and the part behind it is sent at once instead of when the CPU
