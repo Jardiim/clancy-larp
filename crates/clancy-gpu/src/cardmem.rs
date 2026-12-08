@@ -324,22 +324,68 @@ fn reserve_placement(placed: &AtomicU64, used: u64, limit: u64, bytes: u64) -> b
 /// 1.1 GB more at 1440p native, less with an upscaler; they went past their budget even shared
 /// (1.5.1): `CLANCY_ALIAS_SHARE=1` turns sharing back on.
 pub(crate) fn share_pool() -> bool {
-    static ON: std::sync::LazyLock<bool> =
-        std::sync::LazyLock::new(|| share_pool_asked(std::env::var("CLANCY_ALIAS_SHARE").ok().as_deref()));
-    *ON
+    sharing() != Sharing::Apart
 }
 
-/// Sharing as `CLANCY_ALIAS_SHARE` asks: unset or `0` off, anything else on.
-fn share_pool_asked(var: Option<&str>) -> bool {
-    var.is_some_and(|v| v.trim() != "0")
+/// How the alias pool's members get card memory (`CLANCY_ALIAS_SHARE`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Sharing {
+    /// `0`: each its own memory.
+    Apart,
+    /// `1`: shared as the title shares pages (`crate::poolheap`).
+    Shared,
+    /// Unset: each its own where that fits ([`apart_fits`]), shared where it does not, chosen
+    /// at each layout (the title's targets made, and made again).
+    Auto,
+}
+
+pub(crate) fn sharing() -> Sharing {
+    static WAY: std::sync::LazyLock<Sharing> =
+        std::sync::LazyLock::new(|| sharing_asked(std::env::var("CLANCY_ALIAS_SHARE").ok().as_deref()));
+    *WAY
+}
+
+fn sharing_asked(var: Option<&str>) -> Sharing {
+    match var.map(str::trim) {
+        None => Sharing::Auto,
+        Some("0") => Sharing::Apart,
+        Some(_) => Sharing::Shared,
+    }
+}
+
+/// The room [`apart_fits`] leaves past the members, the use and the stream: what the world
+/// loads after the targets (its geometry, ray tracing structures, copies of title memory).
+pub(crate) const APART_SLACK: u64 = 3 << 29;
+
+/// Whether `bytes` more of card memory (the members' own, unshared) fit: the use now, them,
+/// what the title may still stream ([`crate::pager::stream_left`]) and [`APART_SLACK`] under
+/// the layer's target. No figures: they do not (shared, the safe side).
+pub(crate) fn apart_fits(bytes: u64) -> bool {
+    figures().is_some_and(|f| fits_apart(f, bytes, crate::pager::stream_left().unwrap_or(0)))
+}
+
+fn fits_apart(f: Figures, bytes: u64, stream_left: u64) -> bool {
+    f.used.saturating_add(bytes).saturating_add(stream_left).saturating_add(APART_SLACK) <= f.target()
 }
 
 #[test]
-fn members_have_memory_of_their_own_unless_sharing_is_asked_for() {
-    assert!(!share_pool_asked(None));
-    assert!(!share_pool_asked(Some("0")));
-    assert!(share_pool_asked(Some("1")));
-    assert!(share_pool_asked(Some(" 1 ")));
+fn sharing_is_chosen_unless_asked_for() {
+    assert_eq!(sharing_asked(None), Sharing::Auto);
+    assert_eq!(sharing_asked(Some("0")), Sharing::Apart);
+    assert_eq!(sharing_asked(Some(" 1 ")), Sharing::Shared);
+}
+
+#[test]
+fn members_go_apart_only_where_the_stream_and_the_slack_still_fit() {
+    const GB: u64 = 1 << 30;
+    // A 16 GB card early on: 2 GB used, 2.2 GB of members, 6 GB to stream.
+    let big = Figures { budget: 15 * GB, system: 15 * GB, used: 2 * GB };
+    assert!(fits_apart(big, 2 * GB + GB / 5, 6 * GB));
+    // An 8 GB card at 1440p: 1 GB used, 2.2 GB of members, 2.4 GB to stream.
+    let small = Figures { budget: 7 * GB + GB / 5, system: 7 * GB + GB / 5, used: GB };
+    assert!(!fits_apart(small, 2 * GB + GB / 5, 2 * GB + 2 * GB / 5));
+    // The same card with an upscaler: 0.6 GB of members.
+    assert!(fits_apart(small, 3 * GB / 5, 2 * GB + 2 * GB / 5));
 }
 
 /// The bytes [`may_place`] allowed since the last look at the system.

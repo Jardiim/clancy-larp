@@ -95,6 +95,8 @@ struct Place {
 
 /// A reservation's layout.
 struct Layout {
+    /// Each member with memory of its own (the automatic way chose it: no heaps, no places).
+    apart: bool,
     range: (usize, usize),
     /// Which placement of the pool it is of
     /// (`crate::regions::pool_placements`).
@@ -347,6 +349,9 @@ fn place(address: usize, desc: &D3D12_RESOURCE_DESC) -> Option<(ID3D12Heap, u64)
         }
     }
     let layout = s.layouts.iter().find(|l| l.range == range && l.placement == placement)?;
+    if layout.apart {
+        return None;
+    }
     let Some(place) = layout.places.get(&address) else {
         COUNT[LATE].fetch_add(1, Relaxed);
         return None;
@@ -561,6 +566,27 @@ fn lay_out(
         }
         tracing::debug!("alias pool: the heaps by CLANCY_ALIAS_SHARE_MIN: {}", said.join(", "));
     }
+    // The automatic way (`CLANCY_ALIAS_SHARE` unset): each member its own memory where that still
+    // fits with the world's streaming and a slack ([`crate::cardmem::apart_fits`]); else shared.
+    let own: u64 = ones.iter().map(|o| o.size).sum();
+    if crate::cardmem::sharing() == crate::cardmem::Sharing::Auto {
+        let shared: u64 = placed.iter().map(|t| t.iter().map(|p| p.1).max().unwrap_or(0)).sum();
+        let apart = crate::cardmem::apart_fits(own);
+        tracing::info!(
+            members = ones.len(),
+            own_mb = own >> 20,
+            shared_mb = shared >> 20,
+            stream_left_mb = crate::pager::stream_left().unwrap_or(0) >> 20,
+            used_mb = crate::cardmem::figures().map_or(0, |f| f.used >> 20),
+            target_mb = crate::cardmem::figures().map_or(0, |f| f.target() >> 20),
+            "alias pool: {} (CLANCY_ALIAS_SHARE unset: memory of their own where it fits with the stream and {} MB more)",
+            if apart { "each member with memory of its own" } else { "members shared, their own does not fit" },
+            crate::cardmem::APART_SLACK >> 20,
+        );
+        if apart {
+            return Ok(Layout { apart: true, range, placement, heaps: Vec::new(), places: HashMap::new() });
+        }
+    }
     let flags: [D3D12_HEAP_FLAGS; 3] = if one_heap {
         [D3D12_HEAP_FLAG_NONE; 3]
     } else {
@@ -611,7 +637,6 @@ fn lay_out(
         held += desc.SizeInBytes;
         heaps.push(heap);
     }
-    let own: u64 = ones.iter().map(|o| o.size).sum();
     COUNT[LAID_OUT].fetch_add(1, Relaxed);
     LAST[0].store(ones.len() as u64, Relaxed);
     LAST[1].store(own, Relaxed);
@@ -632,7 +657,7 @@ fn lay_out(
         .enumerate()
         .map(|(i, o)| (o.address, Place { heap: o.heap, offset: offsets[i], desc: o.desc }))
         .collect();
-    Ok(Layout { range, placement, heaps, places })
+    Ok(Layout { apart: false, range, placement, heaps, places })
 }
 
 /// The part of the smaller one's pages two members of the pool must share on

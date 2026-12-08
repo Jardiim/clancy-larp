@@ -1534,6 +1534,15 @@ static REFUSALS: Mutex<Refusals> = Mutex::new(Refusals::new());
 /// refused and nothing held skips the lock.
 static REFUSALS_HELD: AtomicBool = AtomicBool::new(false);
 
+/// What the title's streamed pool may still take: its budget less its use, in bytes (`None`
+/// before the allocator is installed). For the alias pool's choice (`crate::poolheap`): made
+/// before the world's textures stream in, it leaves them their room.
+pub(crate) fn stream_left() -> Option<u64> {
+    TITLE.get()?;
+    let (used, budget) = title_use();
+    Some(budget.saturating_sub(used))
+}
+
 /// The title's streamed pool's use and budget, in bytes.
 fn title_use() -> (u64, u64) {
     let t = title();
