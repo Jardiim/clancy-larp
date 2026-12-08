@@ -86,7 +86,7 @@ $texts = @{
         sharpening = 'Sharpening'; sharpening_note = 'FSR''s own'
         framegen = 'Frame generation'; framegen_note = 'Smoother, a little more latency. MVFG: the layer''s own, any card'
         texture = 'Texture detail'; texture_note = 'Lower: for cards of 8-10 GB'
-        budget = 'Streaming budget'; budget_note = 'Lower: for small cards'
+        budget = 'Streaming budget'; budget_note = 'Default: sized to your card. Lower values can make loading never end'
         no_fsr = 'No FSR DLLs in bin\fsr: the game''s own anti-aliasing is used (see Game).'
         upscaling_note = 'Upscaling renders below the output size: faster, a little softer.'
         input = 'Input'; input_note = 'Automatic: mouse and keyboard until a pad is used'
@@ -183,7 +183,7 @@ $texts = @{
         sharpening = 'Nitidez'; sharpening_note = 'A do próprio FSR'
         framegen = 'Frame generation'; framegen_note = 'Mais fluido, um pouco mais de atraso. MVFG: o da camada, qualquer placa'
         texture = 'Detalhe de textura'; texture_note = 'Menor: para placas de 8-10 GB'
-        budget = 'Orçamento de streaming'; budget_note = 'Menor: para placas pequenas'
+        budget = 'Orçamento de streaming'; budget_note = 'Padrão: calculado para a sua placa. Valores menores podem deixar o carregamento infinito'
         no_fsr = 'Sem as DLLs do FSR em bin\fsr: usa o antialiasing do próprio jogo (veja Jogo).'
         upscaling_note = 'O upscaling renderiza abaixo da saída: mais rápido, um pouco mais suave.'
         input = 'Entrada'; input_note = 'Automático: mouse e teclado até um controle ser usado'
@@ -716,7 +716,8 @@ function Start-Layer($s, $layer) {
     $e = Get-Environment $s $layer ([bool]$id)
     foreach ($k in $e.Keys) { Set-Item "Env:$k" $e[$k] }
     $arguments = @('run', ('"{0}"' -f (Join-Path $s.game_dir 'game_scarlett_master.exe')), '--execute', '--console', $s.console)
-    if ($s.stream_budget -ne 'default') { $arguments += @('--stream-budget', $s.stream_budget) }
+    # (1500 MB, offered before 1.5.1, left the game loading forever on 8 GB cards: not passed on.)
+    if ($s.stream_budget -in @('3000', '2500', '2000')) { $arguments += @('--stream-budget', $s.stream_budget) }
     $log = Join-Path $layer.Home 'logs\play.log'
     if ($DryRun) {
         foreach ($k in $e.Keys) { "{0}={1}" -f $k, $e[$k] }
@@ -1666,7 +1667,7 @@ $fsrBanner = Add-Banner $pgQuality ''
 [void](Add-Head $pgQuality $T.grp_memory)
 $cTex = New-Picker @('full', '1 level down', '2 levels down') @($T.v_full, $T.v_1down, $T.v_2down) $settings.texture_detail
 [void](Add-Card $pgQuality $T.texture $T.texture_note $cTex)
-$cBudget = New-Picker @('default', '3000', '2500', '2000', '1500') @($T.v_default, '3000 MB', '2500 MB', '2000 MB', '1500 MB') $settings.stream_budget
+$cBudget = New-Picker @('default', '3000', '2500', '2000') @($T.v_default, '3000 MB', '2500 MB', '2000 MB') $settings.stream_budget
 [void](Add-Card $pgQuality $T.budget $T.budget_note $cBudget)
 function Update-Presets {
     $match = (Get-Pick $cFsrV) -eq 'newest' -and (Get-Pick $cSharp) -eq 'default'
