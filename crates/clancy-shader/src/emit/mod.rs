@@ -409,6 +409,12 @@ pub struct UserData {
 /// Translates the vertex, pixel, compute or mesh program of a console
 /// shader container.
 pub fn translate(container: &[u8]) -> Result<HostShader, ShaderError> {
+    // `CLANCY_WAVE32_PROGRAMS`: the programs it names translated with the forms for 32 lanes on a
+    // host of 64-lane waves, as on a host whose waves have 32 (NVIDIA), to find which program's
+    // 32-lane form a fault seen there comes from.
+    if lower::host_runs_wave64() && !host_uses_wave32() && wave32_named(container) {
+        return lower::with_forced_wave32(|| translate_for_host(container));
+    }
     let first = translate_for_host(container);
     // A host whose widest waves are 64 lanes (AMD RDNA) runs waves of 32 too: a program
     // that does not translate for 64 lanes is translated once more with the forms for 32
@@ -418,6 +424,36 @@ pub fn translate(container: &[u8]) -> Result<HostShader, ShaderError> {
             return Ok(shader);
         }
     first
+}
+
+/// The programs `CLANCY_WAVE32_PROGRAMS` names: 16 hex digits each, split by commas or spaces, or
+/// `@<file>` for a file of them (a new file for each new list: the caches key the value, not
+/// the file's contents). Empty or unset: none.
+fn wave32_named(container: &[u8]) -> bool {
+    static NAMED: std::sync::OnceLock<Vec<u64>> = std::sync::OnceLock::new();
+    let named = NAMED.get_or_init(|| {
+        let value = std::env::var("CLANCY_WAVE32_PROGRAMS").unwrap_or_default();
+        let text = match value.trim().strip_prefix('@') {
+            Some(path) => std::fs::read_to_string(path).unwrap_or_default(),
+            None => value,
+        };
+        parse_named(&text)
+    });
+    !named.is_empty() && Container::parse(container).is_ok_and(|c| named.contains(&by_hash::hash(&c)))
+}
+
+fn parse_named(text: &str) -> Vec<u64> {
+    text.split(|c: char| c == ',' || c.is_whitespace())
+        .filter_map(|w| (w.len() == 16).then(|| u64::from_str_radix(w, 16).ok()).flatten())
+        .collect()
+}
+
+#[cfg(test)]
+#[test]
+fn wave32_programs_are_sixteen_hex_digits_by_commas_or_spaces() {
+    assert_eq!(parse_named("191ecaed66eea3b1, 00000000000000ff
+0aa7934094794dbf"), vec![0x191e_caed_66ee_a3b1, 0xff, 0x0aa7_9340_9479_4dbf]);
+    assert_eq!(parse_named("12345 zz 191ecaed66eea3bz"), Vec::<u64>::new());
 }
 
 /// [`translate`] with the forms of the host's wave size (or those [`lower::with_forced_wave32`]

@@ -107,4 +107,5 @@ pub const SWITCHES: &[&str] = &[
     "CLANCY_QUAD_LIVE",
     "CLANCY_SHADER_LOOP_LIMIT",
     "CLANCY_SHADER_OPT",
+    "CLANCY_WAVE32_PROGRAMS",
 ];
