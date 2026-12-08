@@ -30,6 +30,9 @@ code came from:
   GPL-3.0-or-later: DualSense input, button prompts, NVIDIA profile, HDR10,
   exposure, AMD shader-compiler fixes, mouse and keyboard; carried by the
   trees above.
+- port-gellhorn (https://github.com/luannzin/port-gellhorn), by luannzin,
+  GPL-3.0: Opus decoding and rate conversion on threads of their own
+  (CLANCY_AUDIO_DECODE_THREAD, crates/clancy-hle/src/modules/apu.rs).
 - The trees named in the NOTICE of the earlier Clancy (branch
   perf/optimization of this repository), for the work brought over from it.
 
