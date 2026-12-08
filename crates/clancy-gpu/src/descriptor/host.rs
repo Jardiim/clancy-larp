@@ -477,8 +477,14 @@ impl HostHeap {
             let size = null + 1;
             // The title's slots end where the translator was told.
             let end = title_end(size);
+            // The title declares more slots than it writes (the retail game writes below 342,000 of
+            // 1,245,184; slots it writes past the end are said, `make_from`): not a fault by itself.
             if count > end {
-                tracing::warn!(count, end, "host view heap: title slots past {end} read a null slot");
+                tracing::info!(
+                    count,
+                    end,
+                    "host view heap: the title's heap declares {count} slots, the host holds {end}; slots past it read a null                      view (a write there is said as a title slot past its end)"
+                );
             }
             let fitted = count.min(end);
             match make(size) {
