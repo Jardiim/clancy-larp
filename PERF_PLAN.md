@@ -199,9 +199,29 @@ at the render size as anti-aliasing alone, 60 fps cap.
   native: 1129 MB (0) -> 2045 MB (1); 3391 MB with no sharing. Limits
   between were tabled (0.5: 1219, 0.9: 1760) but none below 1 keeps the
   copy apart from all nine.
+- Cheaper rules tried (only some members held to all pages, the rest any
+  page), each with the player at a waterline: mip chains (1274 MB), full-size
+  R11G11B10/RGBA16F (1146), every full-size texture (1382), buffers (1351),
+  half-size textures (1831): dots in all of them. Holding the full-size
+  copy alone did not clean it, so more than one member that keeps content
+  into the next frame is written over; no category is enough, and a split
+  member by member would take ~9 sessions.
+- Decision (08/12, the user): clean water on every card, MIN=1 for all.
+  Cost on 8 GB cards: ~0.9 GB more card memory than 1.5.1 (the layer's
+  card memory reached 7452 MB at a simulated 7275 MB budget with the
+  2425 MB stream budget, 8345 MB with 3000). Open: the pool laid out page
+  by page as the console has it (reserved resources, 64 KiB tiles) instead
+  of one range per member, which would share only what the title shares.
+- 8 GB sound: it stuttered with the automatic stream budget (2425 MB, the
+  pool full, refusals) and not with 3000 MB; the automatic budget needs the
+  memory above to fit (see Next).
 
 ## Next
 
+- 8 GB cards: the alias pool page by page as the console shares it (the
+  0.9 GB MIN=1 costs), then the automatic stream budget near 3000 MB (sound
+  stutters at 2425); device-removed reports on RX 6600/6750 XT and RTX
+  4060 (#13-#25) with the DRED records the next runs bring.
 - Card time: the heaviest programs (replacement shaders, or translator
   forms), the gaps between lists (~1.8 ms a frame).
 - Long frames in motion (streaming, pipelines made at first draw).
