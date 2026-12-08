@@ -2055,10 +2055,34 @@ pub(crate) fn host() -> Option<&'static Host> {
         }
         Err(e) => {
             tracing::error!(error = %e, "host device: no D3D12 device; command lists will not run");
+            // With no device nothing draws, and the run ended later at a read of a texture the card
+            // never made (#20: "no readback buffer ... (WaterTarget)", an RTX 3060 Laptop whose
+            // driver offered no enhanced barriers). End it now with what to do; a test binary goes on.
+            if !cfg!(test)
+                && let Some(report) = ON_FAILURE.get()
+            {
+                report(&no_device_text(&e.to_string(), on_wine()));
+            }
             None
         }
     })
     .as_ref()
+}
+
+/// What a run with no host device ends with (the crash report the launcher
+/// shows): the reason, and for a driver without enhanced barriers (an old
+/// driver on a card that has them with a current one), to update it.
+fn no_device_text(error: &str, wine: bool) -> String {
+    let advice = if error.contains("EnhancedBarriersSupported = false") {
+        if wine {
+            " The graphics driver offers no D3D12 enhanced barriers: update vkd3d-proton and the Vulkan driver."
+        } else {
+            " The graphics driver offers no D3D12 enhanced barriers, which the layer needs: update the graphics driver to the newest one from NVIDIA, AMD or Intel (an RTX, Radeon RX 6000 or newer, or Arc card has them with a current driver)."
+        }
+    } else {
+        ""
+    };
+    format!("host GPU: no D3D12 device ({error}).{advice} Supported GPUs: {SUPPORTED_GPUS}")
 }
 
 /// Whether the device supports `SV_Barycentrics`
@@ -2420,6 +2444,16 @@ fn require_ray_queries(device: &ID3D12Device) {
             std::process::exit(EXIT_UNSUPPORTED_GPU);
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_driver_without_enhanced_barriers_is_told_to_update() {
+    let e = "the adapter reports D3D12_OPTIONS12.EnhancedBarriersSupported = false, which the layer requires (0x887A0004)";
+    let text = no_device_text(e, false);
+    assert!(text.contains("update the graphics driver") && text.contains(SUPPORTED_GPUS));
+    assert!(no_device_text(e, true).contains("vkd3d-proton"));
+    assert!(!no_device_text("no adapter", false).contains("update"));
 }
 
 /// The process' exit code for a GPU without ray tracing (not 3: that is
