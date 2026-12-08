@@ -45,7 +45,7 @@ at the render size as anti-aliasing alone, 60 fps cap.
 
 ## Findings
 
-- Card memory, idle in the apartment (~11.5 GB): texture objects 3.2-3.6
+- Card memory, idle in the courtyard (~11.5 GB): texture objects 3.2-3.6
   GB, title memory copies 1.3, streamed textures 1.1-1.6, geometry 1.0,
   ray tracing 0.4-1.1, heaps' free space 0.6-2.5 (fragmentation), and
   ~2.4-2.6 GB outside the layer's pools. That last part jumps by ~1.8 GB
@@ -140,7 +140,7 @@ at the render size as anti-aliasing alone, 60 fps cap.
 - Not widening lane-skipped compute programs on AMD (the AMD fork's fix of
   an RX 9070 XT compiler crash) is the default; `CLANCY_AMD_WIDEN=1` widens
   as before. Translation time the same either way (53 s / 52 s).
-- FSR frame generation 2x, same apartment scene, 5.5 min each: through
+- FSR frame generation 2x, same outdoor courtyard under the building (the standard start of the save template), 5.5 min each: through
   AMD's swap chain (`CLANCY_FSR_FG_PROXY=1`) title 25.2 fps median, 49-54
   pictures shown a second; on the layer's pacer 25.1 fps, 51-60 shown,
   between shown pictures median 19 ms, 95th percentile 21-25 ms. No errors
@@ -225,7 +225,7 @@ at the render size as anti-aliasing alone, 60 fps cap.
 ### 08/12 night: where the card's time goes, and two tries
 
 - Card time by what ran (CLANCY_CARD_TIMES, release, the standard start,
-  apartment scene): 26.2 ms a frame on the graphics queue. FSR 4 as
+  outdoor courtyard under the building (the standard start of the save template)): 26.2 ms a frame on the graphics queue. FSR 4 as
   native AA 2.2 ms; gaps between lists and submissions about 4.5 ms in all
   (between the ~211 lists of a submission 0.79 ms, ~3.7 us each; a
   submission sent and not begun 0.78 + 0.47 ms over ~13 a frame, ~60 us
