@@ -15,8 +15,17 @@
 
   Usage:  cargo build --release -p clancy -p clancy-launcher
           powershell -ExecutionPolicy Bypass -File tools\package.ps1 -Out C:\Games\Clancy
+
+  -Approved <folder>: a folder of launchers already shipped and found clean by antivirus
+  programs, each named <key>.exe. The key is of the launcher's sources (apps\clancy-launcher,
+  crates\clancy-net at HEAD) and of the versions of the libraries it is built with (Cargo.lock
+  without Clancy's own crates), not of Clancy's version: while they do not change, the approved
+  launcher is shipped as it was (the same file, the same SHA-256, nothing for an antivirus
+  vendor to look at again), else the new build, and the key is printed to file it under once
+  it is found clean. A build of the same sources is not the same file (the crates' version is
+  in its symbols), hence the folder.
 #>
-param([Parameter(Mandatory = $true)][string]$Out)
+param([Parameter(Mandatory = $true)][string]$Out, [string]$Approved)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -26,6 +35,27 @@ $replace = Join-Path $repo 'target\shader-replace'
 if (-not (Test-Path -LiteralPath $exe)) { throw "no ${exe}: run 'cargo build --release -p clancy' first" }
 if (-not (Test-Path -LiteralPath $launcher)) { throw "no ${launcher}: run 'cargo build --release -p clancy-launcher' first" }
 if (-not (Test-Path -LiteralPath $replace)) { throw "no ${replace}: the release build makes it" }
+
+# The launcher's key (see -Approved).
+function Get-LauncherKey {
+    $trees = & git -C $repo rev-parse 'HEAD:apps/clancy-launcher' 'HEAD:crates/clancy-net'
+    if ($LASTEXITCODE -ne 0) { throw 'git could not name the launcher sources' }
+    $lock = [IO.File]::ReadAllText((Join-Path $repo 'Cargo.lock')) -replace "`r", ''
+    $others = ($lock -split "`n`n" | Where-Object { $_ -notmatch '(?m)^name = "clancy' }) -join "`n`n"
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($trees -join "`n") + "`n" + $others)
+    $sha = [Security.Cryptography.SHA256]::Create().ComputeHash($bytes)
+    return (($sha | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 16)
+}
+if ($Approved) {
+    $key = Get-LauncherKey
+    $pinned = Join-Path $Approved "$key.exe"
+    if (Test-Path -LiteralPath $pinned) {
+        $launcher = $pinned
+        "launcher: the approved one ($key)"
+    } else {
+        "launcher: a new build; once it is found clean, copy it to $pinned"
+    }
+}
 
 $bin = Join-Path $Out 'bin'
 New-Item -ItemType Directory -Force $bin, (Join-Path $bin 'D3D12'), (Join-Path $bin 'fsr') | Out-Null
