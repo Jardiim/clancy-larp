@@ -3105,6 +3105,16 @@ fn guard_on() -> bool {
     *ON.get_or_init(|| std::env::var("CLANCY_COMPILER_GUARD").map_or(true, |v| v.trim() != "0"))
 }
 
+/// Whether the guard takes only a fault at one of the first pages (a null
+/// pointer's), as before 1.5.3 (`CLANCY_COMPILER_GUARD=null`), not any access
+/// violation of the compiler's own code. #29 (RX 6600): `amdxc64.dll+0x86ec1a`
+/// read `0x265b3129df8` (reserved, never committed) on a worker and ended the
+/// run, a fault the null-page test let through.
+fn guard_null_only() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("CLANCY_COMPILER_GUARD").is_ok_and(|v| v.trim().eq_ignore_ascii_case("null")))
+}
+
 /// Worker threads that can be told apart by the guard, over the run.
 const MAX_SLOTS: usize = 128;
 /// Per worker slot: its compile crashed (set in the handler), where.
@@ -3226,8 +3236,9 @@ fn amdxc_range() -> Option<(u64, u64)> {
     }
 }
 
-/// The handler: a worker inside a compile read or wrote one of the first
-/// pages, at an instruction of `amdxc64.dll`. See [`guard_start`].
+/// The handler: a worker inside a compile faulted at an instruction of
+/// `amdxc64.dll` (any address it read or wrote; only the first pages with
+/// [`guard_null_only`]). See [`guard_start`].
 unsafe extern "system" fn compiler_crashed(
     info: *mut windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS,
 ) -> i32 {
@@ -3239,7 +3250,7 @@ unsafe extern "system" fn compiler_crashed(
         let record = &*(*info).ExceptionRecord;
         if record.ExceptionCode != EXCEPTION_ACCESS_VIOLATION as NTSTATUS
             || record.NumberParameters < 2
-            || record.ExceptionInformation[1] >= 0x10000
+            || (guard_null_only() && record.ExceptionInformation[1] >= 0x10000)
         {
             return EXCEPTION_CONTINUE_SEARCH;
         }
