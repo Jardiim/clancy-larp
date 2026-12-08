@@ -268,26 +268,33 @@ const AXES: [&str; 10] = [
     "LookUp",
 ];
 
-/// Darner's own `bindings.ini`, for when `CLANCY_MNK_BINDINGS` names none.
+/// The keys when `CLANCY_MNK_BINDINGS` names no file and none is beside the
+/// executable: the original larp's Classic PC profile (`gameinput::mouse`'s
+/// `CLASSIC_PRESET`) in Darner's format, so that the keys are the ones the
+/// button icons show (`clancy_game::prompts` draws them from that profile)
+/// and the mouse turns the camera 1:1. Under the title's Default pad scheme:
+/// A jumps and confirms, X is melee, B crouches and goes back, L3 runs, Y
+/// interacts. (Darner's own file had Space on X and Shift on A: the start
+/// screen asked for Space and Space did nothing.)
 const DEFAULT_BINDINGS: &str = "\
 Sensitivity = 0.135
 MoveUp = W
 MoveDown = S
 MoveLeft = A
 MoveRight = D
-RT = Mouse1
-LT = Mouse2
-A = Shift, Enter
-B = R, Backspace
-X = Space
-Y = F
+RT = Mouse1, X
+LT = Mouse2, Z
+A = Space, Enter
+B = Ctrl, Backspace
+X = B
+Y = F, E
 LB = Tab
-RB = Q
-LS = Ctrl
-RS = Mouse3
-Menu = Esc
-View = V
-DpadUp = Up
+RB = Q, Mouse3
+LS = Shift
+RS = C
+Menu = Esc, P
+View = V, M
+DpadUp = Up, T
 DpadDown = Down
 DpadLeft = Left
 DpadRight = Right
@@ -902,15 +909,21 @@ mod tests {
     #[test]
     fn darners_default_file_parses() {
         let b = parse(DEFAULT_BINDINGS).unwrap();
-        assert!(b.buttons.contains(&(0x20, X)));
+        // The original larp's Classic PC keys: Space jumps (A), B is melee (X), Shift runs (L3).
+        assert!(b.buttons.contains(&(0x20, A)));
+        assert!(b.buttons.contains(&(b'B', X)));
+        assert!(b.buttons.contains(&(16, LEFT_STICK)));
         assert_eq!(b.axes[5], vec![b'W']);
     }
 
     #[test]
     fn a_bound_key_drives_only_its_binding() {
-        // Space is A in the table and X in the file: X alone.
+        // R is B in the stand-in table and bound to nothing in the file: nothing.
+        let pad = stand_in_pad(&held(&[b'R']), VehicleSeat::None);
+        assert_eq!(pad.buttons, 0);
+        // Space is A in both: A alone.
         let pad = stand_in_pad(&held(&[0x20]), VehicleSeat::None);
-        assert_eq!(pad.buttons, X);
+        assert_eq!(pad.buttons, A);
     }
 
     #[test]
