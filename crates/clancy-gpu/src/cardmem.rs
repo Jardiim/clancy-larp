@@ -312,11 +312,30 @@ fn reserve_placement(placed: &AtomicU64, used: u64, limit: u64, bytes: u64) -> b
 /// host copy each a 16 GB card held 11.9 GB in the world at native and
 /// went past its budget when the title made its targets again; shared,
 /// 9.9 GB at the same place (b2t1, share1). `CLANCY_ALIAS_SHARE=0` gives
-/// each its own memory, as before on cards with a budget of 10 GB or more.
+/// each its own memory.
+///
+/// Off by default on every card (the user, 08/12): shared members left the water's edge dotted
+/// on some cards even where the title shares all of their pages (an RX 9070 XT: gone only with
+/// no sharing, and smoother, the player said; an RTX 3060 12 GB and an RTX 5060 8 GB had the
+/// dots too). It costs about 2 GB more at 1440p native; 8 GB cards went past their budget even
+/// shared (1.5.1): `CLANCY_ALIAS_SHARE=1` turns sharing back on.
 pub(crate) fn share_pool() -> bool {
     static ON: std::sync::LazyLock<bool> =
-        std::sync::LazyLock::new(|| std::env::var("CLANCY_ALIAS_SHARE").as_deref().map(str::trim) != Ok("0"));
+        std::sync::LazyLock::new(|| share_pool_asked(std::env::var("CLANCY_ALIAS_SHARE").ok().as_deref()));
     *ON
+}
+
+/// Sharing as `CLANCY_ALIAS_SHARE` asks: unset or `0` off, anything else on.
+fn share_pool_asked(var: Option<&str>) -> bool {
+    var.is_some_and(|v| v.trim() != "0")
+}
+
+#[test]
+fn members_have_memory_of_their_own_unless_sharing_is_asked_for() {
+    assert!(!share_pool_asked(None));
+    assert!(!share_pool_asked(Some("0")));
+    assert!(share_pool_asked(Some("1")));
+    assert!(share_pool_asked(Some(" 1 ")));
 }
 
 /// The bytes [`may_place`] allowed since the last look at the system.
