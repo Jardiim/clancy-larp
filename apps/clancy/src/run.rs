@@ -25,7 +25,7 @@ pub fn run(
     let cfg = clancy_core::Config::load()?;
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
     let prepared = clancy_loader::prepare(&original).with_context(|| format!("reading the game: {}", exe.display()))?;
-    let original_hash = prepared.original_hash.clone();
+    let original_hash = prepared.original_hash;
     let hash = prepared.original_hash.to_hex();
     let build = clancy_game::identify(&hash);
     match build {
@@ -244,6 +244,7 @@ pub fn run(
     bvh_builder(&image, &hash)?;
     crate::hooks::constant_uploads(&hash, image.base());
     crate::hooks::audio_mix_unlock(&hash, image.base());
+    crate::hooks::spatial_audio_init(&hash, image.base());
     crate::hooks::capacities(&hash, image.base());
     crate::hooks::range_allocator(&hash, image.base());
     crate::pieces::install(&hash, image.base()).map_err(anyhow::Error::msg)?;

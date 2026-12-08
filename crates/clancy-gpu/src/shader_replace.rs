@@ -309,8 +309,12 @@ fn file(hash: &str, stage: &str) -> Option<&'static File> {
 
 /// Active replacements that have no wide-heap build (`descriptor::host`'s
 /// `CLANCY_VIEW_HEAP=auto` takes the wide heap only when there are none).
+/// None before the folder is read ([`open`]; tests that probe the view limit).
 pub(super) fn missing_wide_variants() -> usize {
-    files().values().filter(|file| file.wide.is_none()).count()
+    FOLDER
+        .get()
+        .and_then(|f| f.as_ref().ok())
+        .map_or(0, |files| files.values().filter(|file| file.wide.is_none()).count())
 }
 
 /// Reads the folder, once. Called at the start of `clancy run` and
