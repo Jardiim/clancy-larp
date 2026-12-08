@@ -482,6 +482,9 @@ static ZEROED: AtomicU64 = AtomicU64::new(0);
 /// The kinds of [`Op`] logged once, by [`Op::kind`]'s bits.
 #[cfg(windows)]
 static LOGGED: AtomicU32 = AtomicU32::new(0);
+/// The emulated count of each kind, by the bit of [`Op::kind`] (in the report).
+#[cfg(windows)]
+static BY_KIND: [AtomicU64; 10] = [const { AtomicU64::new(0) }; 10];
 /// A thread is replacing a `clwb` (see [`jump_over`]).
 #[cfg(windows)]
 static REPLACING: AtomicBool = AtomicBool::new(false);
@@ -521,12 +524,19 @@ pub(crate) unsafe fn emulate(ctx: &mut CONTEXT) -> i32 {
             "console instruction: emulating {name}"
         );
     }
+    if let Some(n) = BY_KIND.get(bit.trailing_zeros() as usize) {
+        n.fetch_add(1, Relaxed);
+    }
     let count = EMULATED.fetch_add(1, Relaxed) + 1;
     if count >= REPORT_FROM && count.is_power_of_two() {
+        let names = ["clzero", "clzero loop", "rdpru", "rdpid", "monitorx", "mwaitx", "clwb", "extrq", "insertq", "replaced clwb"];
+        let by_kind: Vec<String> =
+            names.iter().zip(&BY_KIND).map(|(n, c)| (n, c.load(Relaxed))).filter(|(_, c)| *c > 0).map(|(n, c)| format!("{n} {c}")).collect();
         tracing::debug!(
             emulated = count,
             memory_queries = QUERIES.load(Relaxed),
             zeroed_mib = ZEROED.load(Relaxed) >> 20,
+            by_kind = by_kind.join(", "),
             "console instructions"
         );
     }
