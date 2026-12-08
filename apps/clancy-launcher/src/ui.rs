@@ -3,6 +3,8 @@
 //! `launcher.ps1` drew them, and the work behind them (the update check, the downloads, the
 //! update) on threads of their own so that the window is never held.
 
+use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 
@@ -198,6 +200,39 @@ struct Task {
     done: Receiver<Result<Vec<String>, String>>,
 }
 
+/// What an answer leads to.
+enum Then {
+    Nothing,
+    /// The DLLs of a new folder.
+    Deps(Vec<deps::Set>),
+    /// The saves of a folder beside, copied in (`Some`) or declined.
+    Saves(Option<PathBuf>),
+    /// The last crash, reported (its crash and its time as shown).
+    Report(services::Crash, String),
+    /// The suggestion's changes, applied.
+    Reco(Vec<(&'static str, String)>),
+    /// PLAY again from its check number `n` (see [`App::play`]).
+    Play(u8),
+    /// NVIDIA's shader heap: its file shown (true) or declined; then PLAY goes on.
+    NvHeap(bool),
+    Update(Release),
+    ClearCache(paths::Layer),
+    Reset,
+    /// The new launcher opened, this one closed (after an update).
+    Relaunch,
+}
+
+/// A question or a note, shown in the launcher's own window. Not Windows' message box:
+/// called inside a frame, its box never showed (it waits for an idle queue the window's paint
+/// never leaves) while it held the window, so that nothing took a click.
+struct Dialog {
+    text: String,
+    kind: Kind,
+    ask: Ask,
+    yes: Then,
+    no: Then,
+}
+
 pub struct App {
     root: Root,
     lang: Lang,
@@ -213,6 +248,10 @@ pub struct App {
     cache_mb: Option<u64>,
     reco_pending_first: bool,
     lang_arg: Option<String>,
+    /// The questions and notes waiting, the first one shown.
+    dialogs: VecDeque<Dialog>,
+    /// The folder picker's answer, while it is open (on a thread of its own).
+    folder_rx: Option<Receiver<Option<PathBuf>>>,
 }
 
 impl App {
@@ -241,6 +280,8 @@ impl App {
             cache_mb: None,
             reco_pending_first: first_open,
             lang_arg,
+            dialogs: VecDeque::new(),
+            folder_rx: None,
             root,
         }
     }
@@ -260,6 +301,127 @@ impl App {
 
     fn t(&self, key: &str) -> &'static str {
         text(self.lang, key)
+    }
+
+    /// A note (OK) shown after the ones before it.
+    fn say(&mut self, text: impl Into<String>, kind: Kind) {
+        self.say_then(text, kind, Then::Nothing);
+    }
+
+    fn say_then(&mut self, text: impl Into<String>, kind: Kind, then: Then) {
+        self.dialogs.push_back(Dialog { text: text.into(), kind, ask: Ask::Ok, yes: then, no: Then::Nothing });
+    }
+
+    /// A question: `yes` follows a Yes, nothing a No.
+    fn ask(&mut self, text: impl Into<String>, kind: Kind, yes: Then) {
+        self.ask_or(text, kind, yes, Then::Nothing);
+    }
+
+    fn ask_or(&mut self, text: impl Into<String>, kind: Kind, yes: Then, no: Then) {
+        self.dialogs.push_back(Dialog { text: text.into(), kind, ask: Ask::YesNo, yes, no });
+    }
+
+    /// The first dialog waiting, over the window (which takes nothing else meanwhile); what
+    /// its answer leads to once answered. Enter is Yes (OK), Escape No, as Windows' box had.
+    fn show_dialog(&mut self, ctx: &egui::Context) -> Option<Then> {
+        let d = self.dialogs.front()?;
+        let (yes_label, no_label) = match d.ask {
+            Ask::Ok => (self.t("b_ok"), None),
+            Ask::YesNo => (self.t("b_yes"), Some(self.t("b_no"))),
+        };
+        let (mark, color) = match d.kind {
+            Kind::Info => ("i", c::SUB),
+            Kind::Question => ("?", c::SUB),
+            Kind::Warning => ("!", Color32::from_rgb(232, 170, 60)),
+            Kind::Error => ("!", c::ACCENT),
+        };
+        let mut answer = None;
+        let frame = egui::Frame::new().fill(c::CARD).stroke(Stroke::new(1.0, c::CARD_LINE)).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::same(20));
+        let shown = egui::Modal::new(egui::Id::unique("dialog")).frame(frame).backdrop_color(Color32::from_black_alpha(150)).show(ctx, |ui| {
+            let w = (ctx.content_rect().width() - 120.0).clamp(280.0, 560.0);
+            ui.set_width(w);
+            ui.horizontal_top(|ui| {
+                ui.label(RichText::new(mark).font(head_font(22.0)).color(color));
+                ui.add_space(10.0);
+                ui.add(egui::Label::new(RichText::new(&d.text).font(body()).color(c::TEXT)).wrap());
+            });
+            ui.add_space(16.0);
+            // As tall as the buttons (a layout of its own would take the height left).
+            ui.allocate_ui_with_layout(vec2(ui.available_width(), 34.0), Layout::right_to_left(Align::Center), |ui| {
+                if let Some(no) = no_label
+                    && button(ui, no, false, 96.0, 32.0).clicked()
+                {
+                    answer = Some(false);
+                }
+                ui.add_space(8.0);
+                if button(ui, yes_label, true, 96.0, 32.0).clicked() {
+                    answer = Some(true);
+                }
+            });
+        });
+        if answer.is_none() {
+            let enter = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
+            if enter {
+                answer = Some(true);
+            } else if shown.should_close() && !shown.backdrop_response.clicked() {
+                // Escape (a click beside the box does not answer it).
+                answer = Some(d.ask == Ask::Ok);
+            }
+        }
+        let yes = answer?;
+        let d = self.dialogs.pop_front()?;
+        Some(if yes { d.yes } else { d.no })
+    }
+
+    /// What an answer leads to.
+    fn run(&mut self, then: Then, ctx: &egui::Context) {
+        match then {
+            Then::Nothing => {}
+            Then::Deps(sets) => self.start_task(Work::Deps(sets)),
+            Then::Saves(None) => self.s.set("saves_import", "declined"),
+            Then::Saves(Some(folder)) => self.import_saves(&folder),
+            Then::Report(crash, when) => self.report(&crash, &when),
+            Then::Reco(changes) => {
+                for (k, v) in changes {
+                    self.s.set(k, v);
+                }
+            }
+            Then::Play(n) => self.play(ctx, n),
+            Then::NvHeap(show) => {
+                if show {
+                    let cmd = self.root.dir.join("nvidia-shader-heap.cmd");
+                    if cmd.is_file() {
+                        paths::show_in_folder(&cmd);
+                    } else {
+                        paths::open(&self.root.dir.display().to_string());
+                    }
+                } else {
+                    self.s.set("nv_heap", "declined");
+                }
+                self.play(ctx, 5);
+            }
+            Then::Update(rel) => {
+                if paths::game_running() {
+                    self.say(fmt(self.t("m_update_bad"), &[self.t("m_close_game")]), Kind::Warning);
+                } else {
+                    self.start_task(Work::Update(rel));
+                }
+            }
+            Then::ClearCache(layer) => {
+                services::clear_cache(&layer);
+                self.cache_mb = None;
+            }
+            Then::Reset => {
+                let dir = self.s.get("game_dir").to_owned();
+                self.s.reset(&dir);
+            }
+            Then::Relaunch => {
+                let _ = self.s.save(&self.root.ini());
+                self.saved = self.s.clone();
+                let _ = std::process::Command::new(self.root.dir.join(paths::LAUNCHER_EXE)).current_dir(&self.root.dir).spawn();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
     }
 
     fn num(&self, v: &str) -> String {
@@ -313,9 +475,6 @@ impl App {
         if layer.is_none() || play::has_agility(layer) {
             return;
         }
-        if !paths::message(self.t("m_deps_first"), Ask::YesNo, Kind::Question) {
-            return;
-        }
         let mut sets = vec![deps::Set::Agility];
         if !play::has_fsr(layer) {
             sets.push(deps::Set::Fsr);
@@ -323,7 +482,7 @@ impl App {
         if self.has_nvidia && !play::has_dlss(layer) {
             sets.push(deps::Set::Dlss);
         }
-        self.start_task(Work::Deps(sets));
+        self.ask(self.t("m_deps_first"), Kind::Question, Then::Deps(sets));
     }
 
     fn offer_saves(&mut self) {
@@ -332,22 +491,22 @@ impl App {
         }
         let Some((folder, count, newest)) = services::other_saves(&self.root) else { return };
         let ask = fmt(self.t("m_saves_found"), &[&folder.display().to_string(), &count.to_string(), &paths::local_time(newest)]);
-        if !paths::message(&ask, Ask::YesNo, Kind::Question) {
-            self.s.set("saves_import", "declined");
-            return;
-        }
+        self.ask_or(ask, Kind::Question, Then::Saves(Some(folder)), Then::Saves(None));
+    }
+
+    fn import_saves(&mut self, folder: &std::path::Path) {
         if paths::game_running() {
-            paths::message(self.t("m_close_game"), Ask::Ok, Kind::Warning);
+            self.say(self.t("m_close_game"), Kind::Warning);
             return;
         }
-        let Some(layer) = &self.root.layer else { return };
+        let Some(layer) = self.root.layer.clone() else { return };
         let code = services::robocopy(&folder.join("data"), &layer.home.join("data"), &["/E"]);
         if code >= 8 {
-            paths::message(&fmt(self.t("m_saves_failed"), &[&format!("robocopy {code}")]), Ask::Ok, Kind::Warning);
+            self.say(fmt(self.t("m_saves_failed"), &[&format!("robocopy {code}")]), Kind::Warning);
             return;
         }
         self.s.set("saves_import", "done");
-        paths::message(self.t("m_saves_copied"), Ask::Ok, Kind::Info);
+        self.say(self.t("m_saves_copied"), Kind::Info);
     }
 
     fn offer_crash(&mut self) {
@@ -364,16 +523,18 @@ impl App {
             what = what.chars().take(300).collect::<String>() + "...";
         }
         let when = paths::local_time(crash.when);
-        if !paths::message(&fmt(self.t("m_crash_found"), &[&when, &what]), Ask::YesNo, Kind::Warning) {
-            return;
-        }
+        let ask = fmt(self.t("m_crash_found"), &[&when, &what]);
+        self.ask(ask, Kind::Warning, Then::Report(crash, when));
+    }
+
+    fn report(&mut self, crash: &services::Crash, when: &str) {
         let Some(layer) = self.root.layer.clone() else { return };
         let zip = services::log_zip(&layer);
         if zip.is_none() {
-            paths::message(self.t("m_no_zip"), Ask::Ok, Kind::Warning);
+            self.say(self.t("m_no_zip"), Kind::Warning);
         }
         let hw = self.hw.clone().unwrap_or_else(|| system::hardware(Some(&layer)));
-        let url = services::report_url(&crash, &self.root.version, &hw.gpu, hw.vram_gb, hw.ram_gb, &when, zip.as_deref());
+        let url = services::report_url(crash, &self.root.version, &hw.gpu, hw.vram_gb, hw.ram_gb, when, zip.as_deref());
         paths::open(&url);
     }
 
@@ -402,16 +563,12 @@ impl App {
         let pc = format!("{}, {:.0} GB", hw.gpu, hw.vram_gb);
         if changes.is_empty() {
             if !first {
-                paths::message(&fmt(self.t("m_reco_same"), &[&pc]), Ask::Ok, Kind::Info);
+                self.say(fmt(self.t("m_reco_same"), &[&pc]), Kind::Info);
             }
             return;
         }
         let key = if first { "m_reco_first" } else { "m_reco" };
-        if paths::message(&fmt(self.t(key), &[&pc, &lines.join("\n")]), Ask::YesNo, Kind::Question) {
-            for (k, v) in changes {
-                self.s.set(k, v);
-            }
-        }
+        self.ask(fmt(self.t(key), &[&pc, &lines.join("\n")]), Kind::Question, Then::Reco(changes));
     }
 
     /// The label a picker shows for `value` of `key`.
@@ -507,36 +664,44 @@ impl App {
 
     // ---- PLAY ----
 
-    fn play(&mut self, ctx: &egui::Context) {
+    /// PLAY from its check `from` on: 0 the game's file, 1 the memory, 2 the Agility SDK, 3
+    /// a game already running, 4 NVIDIA's shader heap, 5 the start. A question stops it; its
+    /// Yes goes on from the next check.
+    fn play(&mut self, ctx: &egui::Context, from: u8) {
         let Some(layer) = self.root.layer.clone() else { return };
-        match self.game_state() {
-            GameExe::Ok => {}
-            other => {
-                self.page = 0;
-                let msg = match other {
-                    GameExe::Empty(n) => fmt(self.t("m_game_empty"), &[&paths::format_bytes(n)]),
-                    GameExe::Cloud => self.t("m_game_cloud").to_owned(),
-                    _ => self.t("m_folder").to_owned(),
-                };
-                paths::message(&msg, Ask::Ok, Kind::Warning);
-                return;
+        if from == 0 {
+            match self.game_state() {
+                GameExe::Ok => {}
+                other => {
+                    self.page = 0;
+                    let msg = match other {
+                        GameExe::Empty(n) => fmt(self.t("m_game_empty"), &[&paths::format_bytes(n)]),
+                        GameExe::Cloud => self.t("m_game_cloud").to_owned(),
+                        _ => self.t("m_folder").to_owned(),
+                    };
+                    self.say(msg, Kind::Warning);
+                    return;
+                }
             }
         }
-        if let Some(w) = system::memory_warning(self.lang)
-            && !paths::message(&w, Ask::YesNo, Kind::Warning)
+        if from <= 1
+            && let Some(w) = system::memory_warning(self.lang)
         {
+            self.ask(w, Kind::Warning, Then::Play(2));
             return;
         }
-        if !play::has_agility(Some(&layer)) {
+        if from <= 2 && !play::has_agility(Some(&layer)) {
             self.page = 0;
-            if !paths::message(self.t("m_agility"), Ask::YesNo, Kind::Warning) {
-                return;
-            }
-        }
-        if paths::game_running() && !paths::message(self.t("m_running"), Ask::YesNo, Kind::Warning) {
+            self.ask(self.t("m_agility"), Kind::Warning, Then::Play(3));
             return;
         }
-        self.nv_heap(&layer);
+        if from <= 3 && paths::game_running() {
+            self.ask(self.t("m_running"), Kind::Warning, Then::Play(4));
+            return;
+        }
+        if from <= 4 && self.nv_heap(&layer) {
+            return;
+        }
         let _ = self.s.save(&self.root.ini());
         self.saved = self.s.clone();
         match play::start(&self.s, &layer) {
@@ -546,14 +711,15 @@ impl App {
                 }
             }
             Err(e) => {
-                paths::message(&fmt(self.t("m_failed"), &[&e.to_string()]), Ask::Ok, Kind::Error);
+                self.say(fmt(self.t("m_failed"), &[&e.to_string()]), Kind::Error);
             }
         }
     }
 
     /// NVIDIA's shader heap for `clancy.exe`: asked about while it is under 1 GB (and once more
-    /// after a crash with the card stopped, where it was declined). Never blocks the start.
-    fn nv_heap(&mut self, layer: &crate::paths::Layer) {
+    /// after a crash with the card stopped, where it was declined). Never blocks the start:
+    /// true when it asks, the start going on from either answer.
+    fn nv_heap(&mut self, layer: &crate::paths::Layer) -> bool {
         let mut again = false;
         if self.s.get("nv_heap") == "declined"
             && let Some(crash) = services::last_crash(Some(layer))
@@ -564,24 +730,16 @@ impl App {
             again = true;
         }
         if (self.s.get("nv_heap") != "ask" && !again) || !self.has_nvidia {
-            return;
+            return false;
         }
-        let Some(mb) = services::nv_heap_mb(layer) else { return };
+        let Some(mb) = services::nv_heap_mb(layer) else { return false };
         if mb >= 1024 {
             self.s.set("nv_heap", "done");
-            return;
+            return false;
         }
         let ask = if again { format!("{}\n\n{}", self.t("m_nv_heap_crash"), self.t("m_nv_heap")) } else { self.t("m_nv_heap").to_owned() };
-        if !paths::message(&ask, Ask::YesNo, Kind::Info) {
-            self.s.set("nv_heap", "declined");
-            return;
-        }
-        let cmd = self.root.dir.join("nvidia-shader-heap.cmd");
-        if cmd.is_file() {
-            paths::show_in_folder(&cmd);
-        } else {
-            paths::open(&self.root.dir.display().to_string());
-        }
+        self.ask_or(ask, Kind::Info, Then::NvHeap(true), Then::NvHeap(false));
+        true
     }
 
     // ---- background work ----
@@ -649,26 +807,30 @@ impl App {
             let task = self.task.take();
             match (task.map(|t| t.work), result) {
                 (Some(Work::Update(rel)), Ok(_)) => {
-                    paths::message(&fmt(self.t("m_update_done"), &[&rel.version_text()]), Ask::Ok, Kind::Info);
-                    let _ = self.s.save(&self.root.ini());
-                    self.saved = self.s.clone();
-                    let _ = std::process::Command::new(self.root.dir.join(paths::LAUNCHER_EXE)).current_dir(&self.root.dir).spawn();
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    self.say_then(fmt(self.t("m_update_done"), &[&rel.version_text()]), Kind::Info, Then::Relaunch);
                 }
                 (Some(Work::Update(_)), Err(e)) => {
-                    paths::message(&fmt(self.t("m_update_bad"), &[&e]), Ask::Ok, Kind::Warning);
+                    self.say(fmt(self.t("m_update_bad"), &[&e]), Kind::Warning);
                 }
                 (Some(Work::Deps(_)), Err(e)) => {
-                    paths::message(&e, Ask::Ok, Kind::Warning);
+                    self.say(e, Kind::Warning);
                 }
                 (Some(Work::Deps(_)), Ok(lines)) => {
-                    paths::message(&fmt(self.t("m_deps_done"), &[&lines.join("
-")]), Ask::Ok, Kind::Info);
+                    self.say(fmt(self.t("m_deps_done"), &[&lines.join("
+")]), Kind::Info);
                 }
                 _ => {}
             }
         }
-        if self.task.is_some() || matches!(self.check, Check::Checking(_)) || self.hw_rx.is_some() {
+        if let Some(rx) = &self.folder_rx
+            && let Ok(picked) = rx.try_recv()
+        {
+            self.folder_rx = None;
+            if let Some(p) = picked {
+                self.s.set("game_dir", p.display().to_string().trim_end_matches('\\'));
+            }
+        }
+        if self.task.is_some() || matches!(self.check, Check::Checking(_)) || self.hw_rx.is_some() || self.folder_rx.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
     }
@@ -682,14 +844,7 @@ impl App {
         let bytes = clancy_net::size(&rel.zip_url()).unwrap_or(18 << 20);
         let mb = ((bytes as f64) / f64::from(1u32 << 20)).round().max(1.0);
         let ask = fmt(self.t("m_update"), &[&self.root.version, &rel.version_text(), &format!("{mb:.0}")]);
-        if !paths::message(&ask, Ask::YesNo, Kind::Question) {
-            return;
-        }
-        if paths::game_running() {
-            paths::message(&fmt(self.t("m_update_bad"), &[self.t("m_close_game")]), Ask::Ok, Kind::Warning);
-            return;
-        }
-        self.start_task(Work::Update(rel));
+        self.ask(ask, Kind::Question, Then::Update(rel));
     }
 
     fn keys(&mut self, ctx: &egui::Context) -> bool {
@@ -712,7 +867,7 @@ impl App {
                 play = true;
             }
         });
-        play && !egui::Popup::is_any_open(ctx) && self.task.is_none()
+        play && !egui::Popup::is_any_open(ctx) && self.task.is_none() && self.dialogs.is_empty() && self.folder_rx.is_none()
     }
 }
 
@@ -1021,7 +1176,7 @@ impl App {
         paint_text(ui, pos2(sw.right() + 12.0, tr.center().y), Align2::LEFT_CENTER, cap, body(), c::TEXT);
         self.s.set("close_on_play", if close { "on" } else { "off" });
         if clicked {
-            self.play(ctx);
+            self.play(ctx, 0);
         }
     }
 
@@ -1058,8 +1213,13 @@ impl App {
             });
         });
         ui.add_space(4.0);
-        if browse && let Some(p) = paths::pick_folder(self.t("browse_desc"), &dir) {
-            dir = p.display().to_string();
+        if browse && self.folder_rx.is_none() {
+            let (tx, rx) = channel();
+            let (title, start) = (self.t("browse_desc"), dir.clone());
+            std::thread::spawn(move || {
+                let _ = tx.send(paths::pick_folder(title, &start));
+            });
+            self.folder_rx = Some(rx);
         }
         self.s.set("game_dir", dir.trim_end_matches('\\'));
         // The suggestion for this PC.
@@ -1297,13 +1457,6 @@ impl App {
         let keys = ["b_open", "b_zip", "b_clear", "b_reset", "b_check"];
         let bw = keys.iter().map(|k| ui.fonts_mut(|f| f.layout_no_wrap(self.t(k).to_owned(), body(), c::TEXT).size().x) + 36.0).fold(120.0, f32::max);
         let layer = self.root.layer.clone();
-        let no_layer = self.t("m_no_layer");
-        let need_layer = || {
-            if layer.is_none() {
-                paths::message(no_layer, Ask::Ok, Kind::Warning);
-            }
-            layer.clone()
-        };
         head(ui, self.t("grp_files"), true);
         let mut act = "";
         card(ui, self.t("t_logs"), self.t("t_logs_note"), true, |ui| {
@@ -1367,37 +1520,36 @@ impl App {
             let p = task.progress.lock().map(|p| p.clone()).unwrap_or_default();
             banner(ui, &format!("… {p}"), false);
         }
+        if matches!(act, "logs" | "saves" | "zip" | "cache") && layer.is_none() {
+            self.say(self.t("m_no_layer"), Kind::Warning);
+            return;
+        }
         match act {
             "logs" | "saves" => {
-                if let Some(l) = need_layer() {
+                if let Some(l) = layer {
                     let d = l.home.join(if act == "logs" { "logs" } else { "data" });
                     let _ = std::fs::create_dir_all(&d);
                     paths::open(&d.display().to_string());
                 }
             }
             "zip" => {
-                if let Some(l) = need_layer()
+                if let Some(l) = layer
                     && services::log_zip(&l).is_none()
                 {
-                    paths::message(self.t("m_no_zip"), Ask::Ok, Kind::Warning);
+                    self.say(self.t("m_no_zip"), Kind::Warning);
                 }
             }
             "cache" => {
-                if let Some(l) = need_layer() {
+                if let Some(l) = layer {
                     if paths::game_running() {
-                        paths::message(self.t("m_close_game"), Ask::Ok, Kind::Warning);
-                    } else if paths::message(&fmt(self.t("m_clear"), &[&paths::folder_mb(&l.home.join("cache")).to_string()]), Ask::YesNo, Kind::Question) {
-                        services::clear_cache(&l);
-                        self.cache_mb = None;
+                        self.say(self.t("m_close_game"), Kind::Warning);
+                    } else {
+                        let ask = fmt(self.t("m_clear"), &[&paths::folder_mb(&l.home.join("cache")).to_string()]);
+                        self.ask(ask, Kind::Question, Then::ClearCache(l));
                     }
                 }
             }
-            "reset" => {
-                if paths::message(self.t("m_reset"), Ask::YesNo, Kind::Question) {
-                    let dir = self.s.get("game_dir").to_owned();
-                    self.s.reset(&dir);
-                }
-            }
+            "reset" => self.ask(self.t("m_reset"), Kind::Question, Then::Reset),
             "page" => paths::open(paths::REPO_URL),
             "update" => self.on_update(),
             _ => {}
@@ -1439,7 +1591,11 @@ impl eframe::App for App {
         });
         self.s.set("last_tab", PAGES[self.page].0);
         if enter && self.root.layer.is_some() {
-            self.play(&ctx);
+            self.play(&ctx, 0);
+        }
+        if let Some(then) = self.show_dialog(&ctx) {
+            self.run(then, &ctx);
+            ctx.request_repaint();
         }
         if self.s != self.saved {
             let _ = self.s.save(&self.root.ini());

@@ -212,7 +212,7 @@ pub enum Ask {
     YesNo,
 }
 
-/// The icon of a message box.
+/// The mark of a dialog (shown in the launcher's window).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Info,
@@ -221,32 +221,12 @@ pub enum Kind {
     Error,
 }
 
-/// A message box captioned "Clancy"; true for Yes (or OK).
-pub fn message(text: &str, ask: Ask, kind: Kind) -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::*;
-    let buttons = match ask {
-        Ask::Ok => MB_OK,
-        Ask::YesNo => MB_YESNO,
-    };
-    let icon = match kind {
-        Kind::Info => MB_ICONINFORMATION,
-        Kind::Question => MB_ICONQUESTION,
-        Kind::Warning => MB_ICONWARNING,
-        Kind::Error => MB_ICONERROR,
-    };
-    let (text, caption) = (wide(text), wide("Clancy"));
-    // SAFETY: terminated strings; a window of the foreground's.
-    let answer = unsafe { MessageBoxW(GetForegroundWindow(), text.as_ptr(), caption.as_ptr(), buttons | icon | MB_SETFOREGROUND) };
-    answer == IDYES || answer == IDOK
-}
-
 /// The folder the user picks (Windows' folder dialog), starting at `start` if it exists.
 pub fn pick_folder(title: &str, start: &str) -> Option<PathBuf> {
     use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
     use windows_sys::Win32::UI::Shell::{
         BIF_NEWDIALOGSTYLE, BIF_NONEWFOLDERBUTTON, BIF_RETURNONLYFSDIRS, BROWSEINFOW, SHBrowseForFolderW, SHGetPathFromIDListW,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     unsafe extern "system" fn callback(hwnd: windows_sys::Win32::Foundation::HWND, msg: u32, _l: isize, data: isize) -> i32 {
         const BFFM_INITIALIZED: u32 = 1;
         const BFFM_SETSELECTIONW: u32 = 0x0400 + 103;
@@ -264,7 +244,8 @@ pub fn pick_folder(title: &str, start: &str) -> Option<PathBuf> {
     unsafe {
         CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32);
         let info = BROWSEINFOW {
-            hwndOwner: GetForegroundWindow(),
+            // No owner: it runs on a thread of its own, the launcher's window going on.
+            hwndOwner: std::ptr::null_mut(),
             pidlRoot: std::ptr::null_mut(),
             pszDisplayName: std::ptr::null_mut(),
             lpszTitle: title.as_ptr(),

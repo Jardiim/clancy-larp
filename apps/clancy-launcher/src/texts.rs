@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 215] = [
+static EN: [(&str, &str); 218] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -15,10 +15,13 @@ static EN: [(&str, &str); 215] = [
     ("audio_lock_note", "For sound that crackles or stutters in long sessions; keeps up to 1 GB of RAM for it. Automatic: on with 24 GB of RAM or more"),
     ("b_check", "Check now"),
     ("b_clear", "Clear..."),
+    ("b_no", "No"),
+    ("b_ok", "OK"),
     ("b_open", "Open"),
     ("b_reco", "See suggestion"),
     ("b_reset", "Reset..."),
     ("b_update", "Update to v{0}"),
+    ("b_yes", "Yes"),
     ("b_zip", "Make zip"),
     ("browse", "Browse..."),
     ("browse_desc", "The folder with game_scarlett_master.exe (your own copy of the game)"),
@@ -225,7 +228,7 @@ static EN: [(&str, &str); 215] = [
     ("window_note", "Alt+Enter switches while playing"),
 ];
 
-static PT: [(&str, &str); 215] = [
+static PT: [(&str, &str); 218] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -233,10 +236,13 @@ static PT: [(&str, &str); 215] = [
     ("audio_lock_note", "Para som que picota ou engasga em sessões longas; reserva até 1 GB de RAM para ele. Automático: ligado com 24 GB de RAM ou mais"),
     ("b_check", "Procurar agora"),
     ("b_clear", "Limpar..."),
+    ("b_no", "Não"),
+    ("b_ok", "OK"),
     ("b_open", "Abrir"),
     ("b_reco", "Ver sugestão"),
     ("b_reset", "Restaurar..."),
     ("b_update", "Atualizar para v{0}"),
+    ("b_yes", "Sim"),
     ("b_zip", "Gerar zip"),
     ("browse", "Procurar..."),
     ("browse_desc", "A pasta com o game_scarlett_master.exe (a sua cópia do jogo)"),
