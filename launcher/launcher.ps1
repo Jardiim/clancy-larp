@@ -639,6 +639,9 @@ function Get-MenuChoices($s, $layer) {
     if ($near -eq 0) { $file.exposure = 'default' } else { $file.exposure = $near.ToString('+0.0#;-0.0#', [Globalization.CultureInfo]::InvariantCulture) }
     $file.texture_detail = $s.texture_detail
     $file.first_person = $s.first_person
+    # The F10 menu's switch is kept in the same file and applied at the start over CLANCY_MNK: the
+    # launcher's choice goes there too, or a darner_mouse = on from the menu would keep the Darner keys.
+    $file.darner_mouse = $s.darner_mouse
 
     if ($s.window_mode -ne 'fullscreen') { $menu.display_mode = $s.window_mode }
     if ($s.hdr -eq 'on') { $menu.output = '1' } else { $menu.output = '0' }
