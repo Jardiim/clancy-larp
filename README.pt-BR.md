@@ -57,7 +57,7 @@ Só precisa fazer isso uma vez.)
 ### Passo 4 - Só placas NVIDIA: aumente o espaço de shaders do driver
 
 > [!WARNING]
-> **Não pule este passo numa placa NVIDIA.** É a causa mais comum de crash na
+> **Não pule este passo numa placa NVIDIA.** É uma causa comum de crash na
 > NVIDIA ("Device Lost", `0x887A0005`, "O GPU não responderá a mais comandos").
 
 1. Abra a pasta do Clancy.

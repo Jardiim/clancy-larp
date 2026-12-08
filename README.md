@@ -123,7 +123,7 @@ this once.)
 ### Step 4 - NVIDIA cards only: raise the driver's shader heap
 
 > [!WARNING]
-> **Do not skip this on an NVIDIA card.** It is the most common cause of crashes
+> **Do not skip this on an NVIDIA card.** It is a common cause of crashes
 > on NVIDIA ("Device Lost", `0x887A0005`, "the GPU will not respond to more
 > commands").
 
