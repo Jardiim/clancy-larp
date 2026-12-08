@@ -543,6 +543,15 @@ mod sampler {
             let mut rows = vec![Row { band: Band::Head, spans: head }];
             // The build, so a screenshot of the panel says which version a player runs.
             rows.push(Row { band: Band::Plain, spans: vec![span(0, concat!("Clancy ", env!("CARGO_PKG_VERSION")), Tone::Dim)] });
+            // The processor and the card, short, so a screenshot says what it was taken on.
+            let (cpu, gpu) = crate::overlay::sensors::hardware();
+            if !cpu.is_empty() || !gpu.is_empty() {
+                let fit = |s: String, n: usize| if s.chars().count() > n { s.chars().take(n).collect() } else { s };
+                let room = usize::from(COLUMNS) - 1;
+                let gpu = fit(gpu, room.saturating_sub(cpu.chars().count().min(room / 2)));
+                let cpu = fit(cpu, room - gpu.chars().count());
+                rows.push(Row { band: Band::Plain, spans: vec![span(0, cpu, Tone::Dim), right(gpu, Tone::Dim)] });
+            }
             // The frames' times, a bar each, the top of the graph the
             // longest (at least 33.3 ms, a frame at 30 fps); one more than
             // half again as long as the median is a hitch.

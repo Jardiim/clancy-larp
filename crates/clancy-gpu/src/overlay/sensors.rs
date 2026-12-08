@@ -48,6 +48,69 @@ pub(super) struct Reading {
     pub power: Option<f32>,
 }
 
+/// The processor's and the card's names, short (`i5-13600KF`, `RX 7800 XT`), for the panel's
+/// line under the build: the processor's from the registry (`ProcessorNameString` of the first
+/// processor), the card's from its driver. Asked once.
+pub(super) fn hardware() -> (String, String) {
+    static NAMES: std::sync::OnceLock<(String, String)> = std::sync::OnceLock::new();
+    NAMES
+        .get_or_init(|| {
+            let gpu = crate::host::host().and_then(|h| h.adapter_name()).map(|n| short_gpu(&n)).unwrap_or_default();
+            (cpu_name().map(|n| short_cpu(&n)).unwrap_or_default(), gpu)
+        })
+        .clone()
+}
+
+fn cpu_name() -> Option<String> {
+    use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
+    let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let (key, value) = (wide(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"), wide("ProcessorNameString"));
+    let mut buf = [0u16; 128];
+    let mut size = size_of_val(&buf) as u32;
+    // SAFETY: terminated names, a buffer of `size` bytes.
+    let ok = unsafe {
+        RegGetValueW(HKEY_LOCAL_MACHINE, key.as_ptr(), value.as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut size)
+    } == 0;
+    ok.then(|| String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(buf.len())]))
+}
+
+/// Words a processor's or a card's name carries that the panel leaves out.
+fn without(name: &str, words: &[&str]) -> String {
+    let mut s = name.replace("(R)", "").replace("(TM)", "").replace("(tm)", "").replace("(r)", "");
+    if let Some(at) = s.find(" @ ") {
+        s.truncate(at);
+    }
+    let kept: Vec<&str> = s
+        .split_whitespace()
+        .filter(|w| !words.iter().any(|x| x.eq_ignore_ascii_case(w)))
+        .filter(|w| !(w.ends_with("-Core") || w.ends_with("th") && w[..w.len() - 2].parse::<u32>().is_ok()))
+        .collect();
+    kept.join(" ")
+}
+
+fn short_cpu(name: &str) -> String {
+    let s = without(name, &["Intel", "AMD", "Core", "Gen", "CPU", "Processor", "with", "Radeon", "Graphics"]);
+    if s.is_empty() { name.trim().to_owned() } else { s }
+}
+
+fn short_gpu(name: &str) -> String {
+    let s = without(name, &["AMD", "NVIDIA", "GeForce", "Radeon", "Intel", "GPU", "Graphics"]);
+    if s.is_empty() { name.trim().to_owned() } else { s }
+}
+
+#[cfg(test)]
+#[test]
+fn hardware_names_are_short() {
+    assert_eq!(short_cpu("13th Gen Intel(R) Core(TM) i5-13600KF"), "i5-13600KF");
+    assert_eq!(short_cpu("AMD Ryzen 7 5700X 8-Core Processor"), "Ryzen 7 5700X");
+    assert_eq!(short_cpu("AMD Ryzen 5 5600G with Radeon Graphics"), "Ryzen 5 5600G");
+    assert_eq!(short_cpu("Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz"), "i7-8700K");
+    assert_eq!(short_gpu("AMD Radeon RX 7800 XT"), "RX 7800 XT");
+    assert_eq!(short_gpu("NVIDIA GeForce RTX 3060 Laptop GPU"), "RTX 3060 Laptop");
+    assert_eq!(short_gpu("Intel(R) Arc(TM) A770 Graphics"), "Arc A770");
+    assert_eq!(short_gpu("Microsoft Basic Render Driver"), "Microsoft Basic Render Driver");
+}
+
 /// How often a reading is made while the panel shows at the medium size.
 const EVERY: Duration = Duration::from_millis(500);
 /// How often the counters are made anew, so that the card's engines of processes started since

@@ -16088,6 +16088,13 @@ impl Host {
             .map_or(0, |d| d.DedicatedVideoMemory as u64)
     }
 
+    /// The host adapter's name as its driver gives it (`DXGI_ADAPTER_DESC1::Description`).
+    pub(crate) fn adapter_name(&self) -> Option<String> {
+        let desc = self.adapter.as_ref().and_then(|a| unsafe { a.GetDesc1() }.ok())?;
+        let end = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
+        Some(String::from_utf16_lossy(&desc.Description[..end]))
+    }
+
     /// The host adapter's LUID (low part, high part), which names it to the system's
     /// performance counters and graphics kernel (`crate::overlay`'s readings of the card).
     pub(crate) fn adapter_luid(&self) -> Option<(u32, i32)> {
