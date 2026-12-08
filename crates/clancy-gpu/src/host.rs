@@ -3665,7 +3665,23 @@ fn record_twin_copy(
 /// the card stood in.
 pub(crate) fn dred_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| clancy_core::switch::on("CLANCY_D3D12_DRED"))
+    *ON.get_or_init(|| {
+        clancy_core::switch::on("CLANCY_D3D12_DRED")
+            || (DRED_AFTER_CRASH.load(Ordering::Relaxed) && std::env::var_os("CLANCY_D3D12_DRED").is_none())
+    })
+}
+
+/// The launch found the run before ended in a host GPU failure
+/// ([`dred_after_crash`]): device-removed data is on for this run unless
+/// `CLANCY_D3D12_DRED` says otherwise, so that a failure again names the
+/// commands the card stood in.
+static DRED_AFTER_CRASH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Device-removed data for this run, the last one having ended in a host GPU
+/// failure (`clancy run`, before the device is made). `CLANCY_D3D12_DRED=0`
+/// keeps it off.
+pub fn dred_after_crash() {
+    DRED_AFTER_CRASH.store(true, Ordering::Relaxed);
 }
 
 /// Indirect mesh dispatches since the last frame line: the largest group

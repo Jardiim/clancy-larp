@@ -146,7 +146,7 @@ mod writers;
 #[cfg(test)]
 mod list_boundary_bench;
 
-pub use host::{
+pub use host::{dred_after_crash, 
     WindowMessageHandler, alt_enter, ask_borderless, borderless_status, dispatch_presenter_message, host_adapter,
     on_alt_enter, on_every_report, on_failure, on_frame_thread, on_presenter_message, on_report, set_borderless,
 };
