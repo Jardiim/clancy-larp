@@ -1027,6 +1027,16 @@ pub(crate) fn report() {
         }
     }
     all.sort_by(|a, b| b.0.total_cmp(&a.0));
+    // Every kind, not the heaviest forty: `CLANCY_CARD_TIMES_CSV=<file>` gets the last report's
+    // whole list (ms a frame, stretches a frame, the longest stretch in ms, what ran), written
+    // anew at each report, for sums by kind.
+    if let Some(path) = std::env::var_os("CLANCY_CARD_TIMES_CSV").filter(|p| !p.is_empty()) {
+        let mut text = String::from("ms_per_frame,stretches_per_frame,longest_ms,what\n");
+        for (ms, n, longest, name) in &all {
+            text.push_str(&format!("{ms:.4},{n:.2},{longest:.4},\"{}\"\n", name.replace('"', "'")));
+        }
+        let _ = std::fs::write(path, text);
+    }
     let heaviest: Vec<String> =
         all.iter().take(40).map(|(ms, n, longest, name)| format!("{name} {ms:.3} ({n:.1}, {longest:.3})")).collect();
     let mut last_stage: Vec<(String, f64)> = last_stage.into_iter().collect();
