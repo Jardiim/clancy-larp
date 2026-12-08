@@ -250,6 +250,17 @@ at the render size as anti-aliasing alone, 60 fps cap.
 
 ## Next
 
+- **Card-side waits for the title's memory values** (the biggest FPS item
+  found, ~2 ms a frame of idle card at the apartment scene): where a list
+  writes a value another queue waits for, cut it at that write too and
+  signal a D3D12 fence there; the wait becomes the queue's Wait on that
+  fence, and the part behind it is sent at once instead of when the CPU
+  sees the value. Works where the title's values are counters that only
+  grow and the waits compare with >= (the usual form between queues).
+  First a diagnostics pass: the comparison codes and whether each
+  address's values only grow, over a few minutes of play; then the switch
+  (CLANCY_FENCE_WAITS), A/B, and the debug layer run (barrier and fence
+  changes need zero errors).
 - 8 GB cards: the alias pool page by page as the console shares it (the
   0.9 GB MIN=1 costs), then the automatic stream budget near 3000 MB (sound
   stutters at 2425); device-removed reports on RX 6600/6750 XT and RTX
