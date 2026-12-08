@@ -317,8 +317,12 @@ fn reserve_placement(placed: &AtomicU64, used: u64, limit: u64, bytes: u64) -> b
 /// Off by default on every card (the user, 08/12): shared members left the water's edge dotted
 /// on some cards even where the title shares all of their pages (an RX 9070 XT: gone only with
 /// no sharing, and smoother, the player said; an RTX 3060 12 GB and an RTX 5060 8 GB had the
-/// dots too). It costs about 2 GB more at 1440p native; 8 GB cards went past their budget even
-/// shared (1.5.1): `CLANCY_ALIAS_SHARE=1` turns sharing back on.
+/// dots too). Against the sharing cards of 10 GB or more had (`CLANCY_ALIAS_SHARE_MIN=1`) it
+/// costs nothing: the members' own memory came to the pool's 2.2 GB (4453 MB of textures and
+/// copies against 4473 with the pool, same total card memory, frame times the same within
+/// noise; sh-off/sh-on, RX 7800 XT, 1440p). Against 8 GB cards' (`0`: any page shared) about
+/// 1.1 GB more at 1440p native, less with an upscaler; they went past their budget even shared
+/// (1.5.1): `CLANCY_ALIAS_SHARE=1` turns sharing back on.
 pub(crate) fn share_pool() -> bool {
     static ON: std::sync::LazyLock<bool> =
         std::sync::LazyLock::new(|| share_pool_asked(std::env::var("CLANCY_ALIAS_SHARE").ok().as_deref()));
