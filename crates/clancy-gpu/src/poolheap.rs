@@ -458,11 +458,15 @@ fn lay_out(
     // lives from one frame into the next) keeps the rest to itself, as on
     // the console, where an overlap here would be the whole of it.
     let min = share_min();
+    // `CLANCY_ALIAS_WHOLE`: a pair with a member of a format named there overlaps here only where
+    // the title shares all of the smaller one's pages, whatever `min` is.
+    let whole_ones: Vec<bool> = ones.iter().map(|o| whole_format(o.desc.Format.0)).collect();
+    let need = |i: usize, j: usize| if whole_ones[i] || whole_ones[j] { 1.0 } else { min };
     let mut shares: Vec<Vec<bool>> = vec![vec![false; ones.len()]; ones.len()];
     let mut partial = Vec::new();
     for (&(i, j), &n) in &common {
         let part = f64::from(n) / f64::from(own_pages[i].min(own_pages[j]).max(1));
-        if part >= min {
+        if part >= need(i, j) {
             shares[i][j] = true;
             shares[j][i] = true;
         }
@@ -486,7 +490,7 @@ fn lay_out(
                 "alias pool: a pair the title shares in part: {} pages of the smaller one's, {:.0}% ({}): {} and {}",
                 n,
                 part * 100.0,
-                if part >= min { "overlapping here" } else { "apart here" },
+                if part >= need(i, j) { "overlapping here" } else { "apart here" },
                 said(i),
                 said(j)
             );
@@ -540,6 +544,9 @@ fn lay_out(
                 }
             }
             said.push(format!("{limit}: {} MB", tops(&pack(&s).1) >> 20));
+        }
+        if whole_ones.iter().any(|&w| w) {
+            said.push(format!("this layout's (CLANCY_ALIAS_WHOLE, {} members): {} MB", whole_ones.iter().filter(|&&w| w).count(), tops(&placed) >> 20));
         }
         tracing::debug!("alias pool: the heaps by CLANCY_ALIAS_SHARE_MIN: {}", said.join(", "));
     }
@@ -630,6 +637,22 @@ fn lay_out(
 /// RX 7800 XT, `cap-water*`, gone with 1 and with `CLANCY_ALIAS_SHARE=0`).
 /// The heap at 1440p native, the same place: 1129 MB at 0, 1219 at 0.5,
 /// 1760 at 0.9, 2045 at 1; 3391 with memory of its own each.
+/// Whether `CLANCY_ALIAS_WHOLE` (DXGI format numbers, by commas or spaces) names `format`: its
+/// members overlap another only where the title shares all of the smaller one's pages.
+/// Diagnostic, for finding which members the title keeps from one frame into the next.
+fn whole_format(format: i32) -> bool {
+    static NAMED: std::sync::OnceLock<Vec<i32>> = std::sync::OnceLock::new();
+    NAMED
+        .get_or_init(|| {
+            std::env::var("CLANCY_ALIAS_WHOLE")
+                .unwrap_or_default()
+                .split(|c: char| c == ',' || c.is_whitespace())
+                .filter_map(|w| w.trim().parse::<i32>().ok())
+                .collect()
+        })
+        .contains(&format)
+}
+
 fn share_min() -> f64 {
     static MIN: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
     *MIN.get_or_init(|| {
