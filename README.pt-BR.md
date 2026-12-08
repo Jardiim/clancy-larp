@@ -39,11 +39,12 @@ para ele, por exemplo **`D:\Clancy`**.
 > grava os saves, os ajustes e o cache ao lado dele, então precisa de uma pasta
 > normal.
 
-### Passo 3 - Baixe os arquivos do DirectX e do FSR
+### Passo 3 - Abra o Clancy Launcher e deixe ele baixar o DirectX e o FSR
 
-Dentro da pasta, dê dois cliques em **`install-deps.cmd`**. Abre uma janela que
-baixa os arquivos direto de quem os fez e confere se cada arquivo é o original
-(pela assinatura digital e pela impressão digital do arquivo):
+Dentro da pasta, dê dois cliques em **`Clancy Launcher.exe`**. Na primeira vez
+ele pergunta se pode baixar estes arquivos direto de quem os fez, e confere se
+cada arquivo é o original (pela assinatura digital e pela impressão digital do
+arquivo):
 
 | O quê | De onde | Precisa? |
 |---|---|---|
@@ -51,8 +52,9 @@ baixa os arquivos direto de quem os fez e confere se cada arquivo é o original
 | AMD FSR (imagem mais nítida) | AMD (GitHub) | Recomendado |
 | NVIDIA DLSS (só placas NVIDIA RTX; nas outras é pulado) | NVIDIA (GitHub) | Recomendado em RTX |
 
-Quando aparecer **`Done.`**, aperte qualquer tecla para fechar. (Uns 95 MB.
-Só precisa fazer isso uma vez.)
+Responda **Sim**: o download roda dentro da janela, que avisa quando terminar
+(uns 95 MB, uma vez só). Os botões **Baixar** do painel **Status** baixam de
+novo um arquivo de cada vez.
 
 ### Passo 4 - Só placas NVIDIA: aumente o espaço de shaders do driver
 
@@ -72,9 +74,10 @@ driver. O launcher também lembra você ao abrir, se ainda não foi feito.
 
 Placas AMD e Intel pulam este passo.
 
-### Passo 5 - Abra o Clancy e escolha o jogo
+### Passo 5 - Escolha o jogo
 
-Dê dois cliques em **`Clancy.cmd`**. A janela do Clancy abre.
+Na janela do Clancy Launcher (`Clancy Launcher.exe`; o `Clancy.cmd` também a
+abre):
 
 1. Na página **Jogo**, clique em **Procurar...** e escolha a pasta da sua
    cópia do jogo (a que tem o `game_scarlett_master.exe`).
@@ -104,7 +107,7 @@ partir do código deste repositório.
 O `clancy.exe` (dentro de `bin\`) é o Clancy em si: o programa que carrega o
 executável do jogo e o roda, respondendo às chamadas que o jogo faz ao sistema
 do Xbox e transformando os gráficos dele em DirectX 12. **Você não precisa
-abri-lo**: o `Clancy.cmd` abre o launcher, e o botão **JOGAR** inicia o
+abri-lo**: o `Clancy Launcher.exe` é o launcher, e o botão **JOGAR** inicia o
 `clancy.exe` com as suas escolhas. Se você der dois cliques nele, ele só mostra
 a ajuda de linha de comando e fecha.
 
@@ -140,7 +143,7 @@ a ajuda de linha de comando e fecha.
 
 | O que acontece | O que fazer |
 |---|---|
-| Fecha na hora / "no device" | Rode o `install-deps.cmd` de novo (falta o DirectX). |
+| Fecha na hora / "no device" | Falta o DirectX: clique em **Baixar** no painel **Status** do launcher. |
 | Placa NVIDIA: fecha com "Device Lost" / 0x887A0005 depois de um tempo | O espaço de shaders do driver está no padrão de 512 MB. Clique com o botão direito em **`nvidia-shader-heap.cmd`**, na pasta do Clancy > **Executar como administrador**: ele ajusta para 2048 MB só para o `clancy.exe` (um perfil do driver chamado "Clancy (shader heap)"). Uma vez basta. |
 | A primeira abertura demora muito | É a preparação dos shaders: acompanhe o contador. |
 | Imagem borrada num monitor 1440p ou 1080p | Na página **Tela**, deixe ligado *Imagem no tamanho da tela*; use o FSR nativo. |

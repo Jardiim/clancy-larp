@@ -67,8 +67,8 @@ card. Where the code came from is in [NOTICE](NOTICE).
 | Game | Your own copy of the Xbox Series title (the folder with `game_scarlett_master.exe`) | As the minimum |
 
 Third-party DLLs are not in this repository or in the release zip;
-`install-deps.cmd` fetches them from Microsoft, AMD and (on NVIDIA cards)
-NVIDIA for you
+the launcher (`Clancy Launcher.exe`) fetches them from Microsoft, AMD and (on
+NVIDIA cards) NVIDIA for you at its first open
 ([Install and play](#install-and-play)):
 
 | Folder | What | Where from |
@@ -105,11 +105,11 @@ example **`D:\Clancy`**.
 > Avoid `Program Files` and the *Downloads* folder's zip view: Clancy writes
 > its saves, settings and cache next to itself, so it needs a normal folder.
 
-### Step 3 - Get the DirectX and FSR files
+### Step 3 - Open Clancy Launcher and let it fetch the DirectX and FSR files
 
-Inside the folder, double-click **`install-deps.cmd`**. A window opens and
-downloads the files straight from their makers, then checks that each file
-is the genuine one (its digital signature and its fingerprint):
+Inside the folder, double-click **`Clancy Launcher.exe`**. The first time, it
+asks to download these files straight from their makers, and checks that each
+file is the genuine one (its digital signature and its fingerprint):
 
 | What | From | Needed? |
 |---|---|---|
@@ -117,8 +117,9 @@ is the genuine one (its digital signature and its fingerprint):
 | AMD FSR (sharper picture) | AMD (GitHub) | Recommended |
 | NVIDIA DLSS (NVIDIA RTX cards only; skipped on other cards) | NVIDIA (GitHub) | Recommended on RTX |
 
-When it says **`Done.`**, press any key to close it. (About 95 MB. You only do
-this once.)
+Answer **Yes**: the download runs inside the window and it tells you when it
+is done (about 95 MB, only once). The *Get it* buttons on the **Status** panel
+fetch a file again one at a time.
 
 ### Step 4 - NVIDIA cards only: raise the driver's shader heap
 
@@ -139,9 +140,10 @@ update. The launcher also reminds you when it opens if it is not done yet.
 
 AMD and Intel cards skip this step.
 
-### Step 5 - Open Clancy and choose the game
+### Step 5 - Choose the game
 
-Double-click **`Clancy.cmd`**. The Clancy window opens.
+In the Clancy Launcher window (`Clancy Launcher.exe`; `Clancy.cmd` opens it
+too):
 
 1. On the **Game** page, press **Browse...** and select the folder of your
    copy of the game (the one with `game_scarlett_master.exe`).
@@ -197,7 +199,7 @@ repository.
 `clancy.exe` (in `bin\`) is the compatibility layer itself: a Windows program
 that loads the game's own executable and runs it, answering its calls to the
 Xbox system and turning its graphics into Direct3D 12. You do not open it
-yourself: **`Clancy.cmd` starts the launcher, and PLAY starts `clancy.exe`
+yourself: **`Clancy Launcher.exe` is the launcher, and PLAY starts `clancy.exe`
 with your choices.** Opened by itself (a double-click) it only prints its
 command-line help and closes. It comes ready in the release zip, or is built
 from this repository ([Building from source](#building-from-source));
@@ -206,7 +208,7 @@ game without the launcher ([Running without the launcher](#running-without-the-l
 
 ## The launcher
 
-`Clancy.cmd` opens a dark window in English or Portuguese (the picker is at
+`Clancy Launcher.exe` (a native Windows program, no script) opens a dark window in English or Portuguese (the picker is at
 the top right) with six pages in a side list (`Ctrl+1` to `Ctrl+6`). Each
 option is a card with a line of help, the lists show plain names (the values
 saved are the layer's own), and the window scales sharply at 125-200 %
@@ -244,7 +246,8 @@ change them while playing; the rest are passed as `CLANCY_*` variables.
 
 Run from a clone of this repository, the launcher uses
 `target\release\clancy.exe` and keeps saves, cache and logs in `target\play`.
-`launcher.ps1 -DryRun` prints the variables and the command it would start.
+`Clancy Launcher.exe --dry-run` (from a command prompt) prints the game's settings,
+the variables and the command PLAY would start, without starting it.
 
 ## In the game
 
@@ -365,12 +368,13 @@ cargo build --locked --release -p clancy
 ```
 
 Beside `target\release\clancy.exe` the program needs `D3D12\` with the Agility
-SDK DLLs: `launcher\install-deps.cmd` puts them (and FSR's) in
+SDK DLLs: the launcher (`cargo build --release -p clancy-launcher`, then
+`target\release\clancy-launcher.exe`) offers to put them (and FSR's) in
 `target\release` when run from a clone. The replacement shaders are
 compiled by the build into `target\shader-replace`; `CLANCY_SHADER_REPLACE`
 names that folder when the program runs elsewhere. `tools\package.ps1 -Out
-<folder>` copies the layer, the replacement shaders, the launcher and
-`install-deps` into a folder ready to play (what the release zip holds).
+<folder>` copies the layer, the replacement shaders and the launcher (as `Clancy Launcher.exe`)
+into a folder ready to play (what the release zip holds).
 
 Tests and lints:
 
@@ -397,7 +401,7 @@ files in [docs/launchers](docs/launchers) are ready-made examples.
 | Problem | What to do |
 |---|---|
 | The first start takes long | It is compiling every shader once; watch the counter. Later starts are quick. |
-| "No device" / closes at once | `bin\D3D12\D3D12Core.dll` is missing (the launcher's Game tab shows it): run `install-deps.cmd`. |
+| "No device" / closes at once | `bin\D3D12\D3D12Core.dll` is missing (the launcher's Game tab shows it): press *Get it* on the launcher's Status panel. |
 | NVIDIA: "Device Lost" / 0x887A0005 after a while | The driver's shader heap is at its default 512 MB. Right-click **`nvidia-shader-heap.cmd`** in the Clancy folder > **Run as administrator**: it sets 2048 MB for `clancy.exe` only (a driver profile named "Clancy (shader heap)"). Once is enough. |
 | Soft picture on a 1440p or 1080p screen | Turn on *Picture at the size of the screen*; use FSR native if you have the DLLs. |
 | Hitches the first time a place is seen | New pipelines are being made; they are cached for the next time, and those drawn in earlier sessions are kept in memory once made (`CLANCY_KEEP_DRAWN_PIPELINES`, on). *Make every known pipeline at the start* trades a longer start and more memory for fewer hitches. |

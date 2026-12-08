@@ -4,9 +4,9 @@ Clancy - como instalar e jogar
 O Clancy roda o jogo de Xbox Series no Windows, usando a SUA cópia do jogo
 (a pasta que tem o game_scarlett_master.exe). O jogo não vem junto.
 
-1. Dê dois cliques em  install-deps.cmd
-   Ele baixa o DirectX 12 (da Microsoft) e o FSR (da AMD) e confere se os
-   arquivos são os originais. Quando aparecer "Done.", aperte uma tecla.
+1. Dê dois cliques em  Clancy Launcher.exe
+   Na primeira vez ele pergunta se pode baixar o DirectX 12 (da Microsoft) e
+   o FSR (da AMD), e confere se os arquivos são os originais. Responda Sim.
    Só precisa fazer isso uma vez.
 
 2. Só placas NVIDIA (GeForce GTX / RTX) - NÃO PULE:
@@ -15,8 +15,7 @@ O Clancy roda o jogo de Xbox Series no Windows, usando a SUA cópia do jogo
    clancy.exe para 2048 MB. Sem isso o jogo fecha depois de um tempo com
    "Device Lost" (0x887A0005). Placas AMD e Intel pulam este passo.
 
-3. Dê dois cliques em  Clancy.cmd
-   Na página "Jogo", clique em "Procurar..." e escolha a pasta da sua cópia
+3. Na janela do Clancy Launcher, na página "Jogo", clique em "Procurar..." e escolha a pasta da sua cópia
    do jogo. No painel "Status", todas as bolinhas devem ficar verdes.
 
 4. Aperte  JOGAR

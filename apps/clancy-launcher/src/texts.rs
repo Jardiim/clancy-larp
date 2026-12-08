@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 213] = [
+static EN: [(&str, &str); 215] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -81,6 +81,8 @@ static EN: [(&str, &str); 213] = [
     ("m_clear", "Delete the shader cache ({0} MB)? The next start compiles every shader again (10 minutes or more)."),
     ("m_close_game", "Close the game first."),
     ("m_crash_found", "The game closed with an error the last time it ran ({0}):\n\n{1}\n\nMake a zip of the logs and report it? A zip is made (your Windows user name taken out) and shown, and a report on GitHub opens in your browser, filled in: drag the zip into it and send."),
+    ("m_deps_done", "Downloaded and checked:\n\n{0}"),
+    ("m_deps_first", "This folder does not have Microsoft's DirectX 12 Agility SDK yet, which Clancy needs to start the game, nor AMD's FSR (and NVIDIA's DLSS on an NVIDIA card), which it uses for a sharper picture.\n\nDownload them now from their official sources? (About 95 MB, once. Each file's SHA-256 and publisher's signature are checked.)"),
     ("m_failed", "Could not start: {0}"),
     ("m_folder", "Choose the folder of your copy of the game (the one with game_scarlett_master.exe)."),
     ("m_game_cloud", "game_scarlett_master.exe in this folder is a cloud file (OneDrive or similar) that is not on this PC. Right-click the game folder > Always keep on this device, or copy it to a folder outside the cloud."),
@@ -223,7 +225,7 @@ static EN: [(&str, &str); 213] = [
     ("window_note", "Alt+Enter switches while playing"),
 ];
 
-static PT: [(&str, &str); 213] = [
+static PT: [(&str, &str); 215] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -297,6 +299,8 @@ static PT: [(&str, &str); 213] = [
     ("m_clear", "Apagar o cache de shaders ({0} MB)? A próxima abertura compila todos os shaders de novo (10 minutos ou mais)."),
     ("m_close_game", "Feche o jogo primeiro."),
     ("m_crash_found", "O jogo fechou com um erro na última vez que rodou ({0}):\n\n{1}\n\nGerar o pacote de logs e relatar? O zip é gerado (sem o seu usuário do Windows) e mostrado, e um relato no GitHub abre no navegador já preenchido: arraste o zip para ele e envie."),
+    ("m_deps_done", "Baixado e conferido:\n\n{0}"),
+    ("m_deps_first", "Esta pasta ainda não tem o DirectX 12 Agility SDK da Microsoft, que o Clancy precisa para abrir o jogo, nem o FSR da AMD (e o DLSS da NVIDIA numa placa NVIDIA), que ele usa para uma imagem mais nítida.\n\nBaixar agora das fontes oficiais? (Uns 95 MB, uma vez só. O SHA-256 e a assinatura de quem publicou cada arquivo são conferidos.)"),
     ("m_failed", "Não foi possível abrir: {0}"),
     ("m_folder", "Escolha a pasta da sua cópia do jogo (a que tem o game_scarlett_master.exe)."),
     ("m_game_cloud", "O game_scarlett_master.exe desta pasta é um arquivo da nuvem (OneDrive ou parecido) que não está neste PC. Clique com o botão direito na pasta do jogo > Sempre manter neste dispositivo, ou copie-a para uma pasta fora da nuvem."),

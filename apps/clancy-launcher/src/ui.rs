@@ -188,7 +188,7 @@ enum Check {
 }
 
 enum Work {
-    Deps(deps::Set),
+    Deps(Vec<deps::Set>),
     Update(Release),
 }
 
@@ -298,12 +298,32 @@ impl App {
         if self.frames != 3 {
             return;
         }
+        self.offer_deps();
         self.offer_saves();
         self.offer_crash();
         if self.s.get("update_check") == "on" {
             self.start_check();
         }
         ctx.request_repaint();
+    }
+
+    /// No Agility SDK in this folder (a new one): the DLLs from their sources, all at once.
+    fn offer_deps(&mut self) {
+        let layer = self.root.layer.as_ref();
+        if layer.is_none() || play::has_agility(layer) {
+            return;
+        }
+        if !paths::message(self.t("m_deps_first"), Ask::YesNo, Kind::Question) {
+            return;
+        }
+        let mut sets = vec![deps::Set::Agility];
+        if !play::has_fsr(layer) {
+            sets.push(deps::Set::Fsr);
+        }
+        if self.has_nvidia && !play::has_dlss(layer) {
+            sets.push(deps::Set::Dlss);
+        }
+        self.start_task(Work::Deps(sets));
     }
 
     fn offer_saves(&mut self) {
@@ -576,10 +596,21 @@ impl App {
         let p = progress.clone();
         let root = self.root.clone();
         match &work {
-            Work::Deps(set) => {
-                let set = *set;
+            Work::Deps(sets) => {
+                let sets = sets.clone();
                 std::thread::spawn(move || {
-                    let _ = tx.send(deps::install(&layer.bin, set, &p).map_err(|e| format!("{e:#}")));
+                    let mut lines = Vec::new();
+                    for set in sets {
+                        match deps::install(&layer.bin, set, &p) {
+                            Ok(mut done) => lines.append(&mut done),
+                            Err(e) => {
+                                let _ = tx.send(Err(format!("{}{e:#}", lines.iter().map(|l| format!("{l}
+")).collect::<String>())));
+                                return;
+                            }
+                        }
+                    }
+                    let _ = tx.send(Ok(lines));
                 });
             }
             Work::Update(release) => {
@@ -629,6 +660,10 @@ impl App {
                 }
                 (Some(Work::Deps(_)), Err(e)) => {
                     paths::message(&e, Ask::Ok, Kind::Warning);
+                }
+                (Some(Work::Deps(_)), Ok(lines)) => {
+                    paths::message(&fmt(self.t("m_deps_done"), &[&lines.join("
+")]), Ask::Ok, Kind::Info);
                 }
                 _ => {}
             }
@@ -1151,7 +1186,7 @@ impl App {
             banner(ui, &format!("… {p}"), false);
         }
         if let Some(set) = get {
-            self.start_task(Work::Deps(set));
+            self.start_task(Work::Deps(vec![set]));
         }
     }
 

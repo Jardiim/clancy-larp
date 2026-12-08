@@ -361,6 +361,7 @@ name = "clancy-launcher"
 version = "1.5.5"
 dependencies = [
  "anyhow",
+ "clancy-net",
  "eframe",
  "windows-sys 0.61.2",
 ]
