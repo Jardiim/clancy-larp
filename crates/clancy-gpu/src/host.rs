@@ -15884,16 +15884,44 @@ fn title_window() -> Option<HWND> {
             if process == windows::Win32::System::Threading::GetCurrentProcessId()
                 && IsWindowVisible(hwnd).as_bool()
             {
-                *(found.0 as *mut Option<HWND>) = Some(hwnd);
-                return false.into();
+                let mut rc = RECT::default();
+                let area = if GetClientRect(hwnd, &mut rc).is_ok() {
+                    i64::from((rc.right - rc.left).max(0)) * i64::from((rc.bottom - rc.top).max(0))
+                } else {
+                    0
+                };
+                (*(found.0 as *mut Vec<(HWND, i64)>)).push((hwnd, area));
             }
         }
         true.into()
     }
-    let mut found: Option<HWND> = None;
+    let mut found: Vec<(HWND, i64)> = Vec::new();
     // SAFETY: the callback only writes `found`, which outlives the call.
     let _ = unsafe { EnumWindows(Some(visit), LPARAM(&raw mut found as isize)) };
+    pick_title_window(&found)
+}
+
+/// Of the process' visible windows `(window, client area)` in the order the system lists them:
+/// the one with the largest client area. The first visible window was taken before, and a run
+/// had a visible window of no size listed ahead of the title's (the picture went there and the
+/// title's window stayed white, measuring runs of 8 December); none with an area: the first.
+fn pick_title_window(found: &[(HWND, i64)]) -> Option<HWND> {
     found
+        .iter()
+        .filter(|w| w.1 > 0)
+        .max_by_key(|w| w.1)
+        .or_else(|| found.first())
+        .map(|w| w.0)
+}
+
+#[cfg(test)]
+#[test]
+fn the_largest_visible_window_is_the_titles() {
+    let w = |n: usize| HWND(n as *mut _);
+    assert_eq!(pick_title_window(&[(w(1), 0), (w(2), 2474 * 1350)]), Some(w(2)));
+    assert_eq!(pick_title_window(&[(w(1), 100), (w(2), 0), (w(3), 5000)]), Some(w(3)));
+    assert_eq!(pick_title_window(&[(w(1), 0), (w(2), 0)]), Some(w(1)));
+    assert_eq!(pick_title_window(&[]), None);
 }
 
 /// The window the swap chain shows the picture in; 0 before there is one.
