@@ -4,7 +4,7 @@
 //! Arguments: `--lang en|pt` (the launcher's language, over `launcher.ini`); `--page 0..5` (the
 //! page it opens on); `--dry-run` (no window: prints what PLAY would write and start, to the
 //! console it was started from); `--update` (no window: what the update button does, told
-//! there).
+//! there); `--get-deps` (no window: the DLLs a new folder is offered, fetched and checked).
 #![windows_subsystem = "windows"]
 
 mod deps;
@@ -27,6 +27,9 @@ fn main() -> eframe::Result<()> {
     }
     if args.iter().any(|a| a == "--update") {
         std::process::exit(update_now(&root));
+    }
+    if args.iter().any(|a| a == "--get-deps") {
+        std::process::exit(get_deps(&root));
     }
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
@@ -119,4 +122,32 @@ fn update_now(root: &paths::Root) -> i32 {
             1
         }
     }
+}
+
+/// `--get-deps`: the Agility SDK, FSR and (with an NVIDIA card) DLSS into the layer's `bin`, as
+/// a new folder is offered them; 0 when every one is in place.
+fn get_deps(root: &paths::Root) -> i32 {
+    use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+    // SAFETY: the parent's console, if it has one.
+    unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+    let Some(layer) = &root.layer else {
+        println!("clancy.exe not found");
+        return 1;
+    };
+    let mut sets = vec![deps::Set::Agility, deps::Set::Fsr];
+    if system::has_nvidia() {
+        sets.push(deps::Set::Dlss);
+    }
+    let progress: update::Progress = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let mut failed = 0;
+    for set in sets {
+        match deps::install(&layer.bin, set, &progress) {
+            Ok(lines) => lines.iter().for_each(|l| println!("{l}")),
+            Err(e) => {
+                failed += 1;
+                println!("{set:?}: FAILED - {e:#}");
+            }
+        }
+    }
+    i32::from(failed > 0)
 }
