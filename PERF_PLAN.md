@@ -248,6 +248,35 @@ at the render size as anti-aliasing alone, 60 fps cap.
   once presenting, the one window is 2560x1440 with the layer's caption.
   Not a release issue (a normal start of 1.5.3 shows the picture).
 
+### 08/12 late: an 8 GB card's report, the panel, DirectStorage reads
+
+- A report from an RX 7600 (8 GB, 16 GB of RAM, Ryzen 5 5500, FSR quality,
+  MVFG 4x): slower since 1.5.5. Not a regression. Its own logs, same PC, same
+  automatic stream budget (2455 MB): 1.5.1 17.1 fps, 1.5.6 17.7 (the title's
+  frames in the world, median). Here, 1.5.1 against 1.5.7 with
+  --card-budget 7365 --stream-budget 2455 and CLANCY_ALIAS_SHARE_MIN=0
+  (ab8-*, first 120 s in the world, two runs each): 28.4/28.2 fps against
+  27.7/28.0, p95/p99 a little better on 1.5.7, about 200 MB less card
+  memory. --card-budget only caps what the layer manages: the total still
+  reached 8.7 GB on the 16 GB card, so this does not reproduce an 8 GB
+  card's pressure. What holds that PC back in both: the card's own memory
+  over the system's budget (6.6 of 8 GB, the rest taken by other programs)
+  and paging to shared memory (~900 MB); MVFG 4x on a card that makes the
+  first generated picture ~19.5 ms after the title's present, past the
+  4x slot (~13 ms): 97% of the pacer's waits end at the cap, the shown
+  steps median 13.9 ms, p95 20.6, p99 36.7. 2x fits.
+- The performance panel at the medium size (its sensors every 500 ms since
+  1.5.5), ov-*: 29.1/26.0 fps against 27.2/25.9 off: no cost beyond the
+  noise between rounds.
+- DirectStorage reads side by side (447b9cb1 ported, CLANCY_DSTORAGE_SIDE_BY_SIDE),
+  diagnostics build, the decompressed store empty at each start, ds-*:
+  archive read per decoded request 0.077 / 0.292 ms on against 0.166 /
+  0.169 off; time to the world and frame times the same. The standard
+  start barely streams (workers busy 5-17%), so it does not exercise the
+  queue this removes (upstream: p99 329 -> 89 ms while streaming hard, on
+  NVMe). Kept on (the user, 08/12): nothing lost here; a driving script
+  would measure it.
+
 ## Next
 
 - **Waterfall loops in compute 39f0e9aeb156a61c** (0.94 ms a frame at the
