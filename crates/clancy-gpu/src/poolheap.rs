@@ -621,7 +621,8 @@ fn lay_out(
 /// the title's side to overlap on the host (`CLANCY_ALIAS_SHARE_MIN`, 0 to 1).
 /// See [`lay_out`].
 ///
-/// 1 by default: all of them. With any page shared (0, before), the colour
+/// By default 1 (all of them) on a card with 10 GiB of its own or more, 0 (any page
+/// shared, as before 1.5.2) under that ([`share_min_for_card`]). With any page shared, the colour
 /// copy of the scene the water reads in the next frame (2560x1440
 /// R11G11B10, six mips) overlapped, as one range of the heap, the whole of
 /// members the title has it share 13 to 99% of its pages with, and the
@@ -636,8 +637,20 @@ fn share_min() -> f64 {
             .ok()
             .and_then(|v| v.trim().parse::<f64>().ok())
             .filter(|v| v.is_finite())
-            .map_or(1.0, |v| v.clamp(0.0, 1.0))
+            .map_or_else(
+                || share_min_for_card(crate::host::host().map_or(0, |h| h.adapter_memory())),
+                |v| v.clamp(0.0, 1.0),
+            )
     })
+}
+
+/// [`share_min`]'s default for a card of `physical` bytes of its own: 1 at 10 GiB or more,
+/// 0 under (and with no figure). All pages shared costs about 0.9 GB of card memory (1129 to
+/// 2045 MB at 1440p), and on 8 GB cards the device-removed reports (#3, #36, #39, RX 6600)
+/// had the card's memory past its budget: there the dots at waterlines are kept as in 1.5.1
+/// rather than that memory (the user's choice, 8 December).
+fn share_min_for_card(physical: u64) -> f64 {
+    if physical >= 10 << 30 { 1.0 } else { 0.0 }
 }
 
 /// The size and alignment of a texture of `desc` made castable to `casts`,
@@ -694,6 +707,19 @@ pub(crate) fn report() {
         c[BUSY],
         c[NO_HEAP],
     );
+}
+
+#[cfg(test)]
+mod share_min_tests {
+    use super::share_min_for_card;
+
+    #[test]
+    fn all_pages_on_cards_of_ten_gib_or_more_any_page_under() {
+        assert_eq!(share_min_for_card(16 << 30), 1.0);
+        assert_eq!(share_min_for_card(10 << 30), 1.0);
+        assert_eq!(share_min_for_card((8 << 30) - (46 << 20)), 0.0);
+        assert_eq!(share_min_for_card(0), 0.0);
+    }
 }
 
 #[cfg(test)]
