@@ -88,6 +88,24 @@
     // of values made of scalars (0x268, 0x670, 0x3d84; be6c 0x64c, 0x1380, 0x13a4, 0x1de0).
     (0x922e1d0ee1e19a85, Rule::LanePairs), // CS_ShadowRenderTiledCascadesAlphaCB
     (0xbe6ce5d849d51127, Rule::LanePairs), // CS_ShadowRenderTiledCascadesCB
+    // The family's other members, each a tile of the tile list in a group of two or four
+    // console waves, lowered for 32-lane waves with each console wave's two halves meeting at
+    // the group's barriers (64 in ab5455fc6abb804f, 46 to 90 in the others): the console waves
+    // of a group branch each for itself on what their 64 lanes hold, so the halves of one
+    // meet the barriers another console wave's halves are at, and read each other's answers
+    // before they are written. On a host of 32-lane waves (NVIDIA) the shadows came out in
+    // blocks of a tile that flicker (#10); found by translating one program at a time with the
+    // 32-lane forms on an AMD card (`CLANCY_WAVE32_PROGRAMS`): ab5455fc6abb804f alone brings
+    // the blocks, in the courtyard and the pool of the opening's hotel in daylight. The other
+    // six have its shape (the same rows of wave-wide decisions, 128 or 256 threads, two to
+    // four console waves): as the console runs them, two console lanes to a host thread.
+    (0xab5455fc6abb804f, Rule::LanePairs),
+    (0x56f3bf2d9388e5a7, Rule::LanePairs),
+    (0x466ec41d3f9d24c0, Rule::LanePairs),
+    (0x1d44a723bdebbf27, Rule::LanePairs),
+    (0x31d703207b51549a, Rule::LanePairs),
+    (0x65de113e23fa4fdd, Rule::LanePairs),
+    (0x240cb516c1af0bc3, Rule::LanePairs),
     // CS_ProjDecalResolve_Vectorized (64 x 1 x 1: an 8 x 8 pixel tile). 0x398: s80 is the
     // number of lanes inside the target (`s_bcnt1_i32_b64` of EXEC after the bounds test).
     // Each round of the decal loop (0x1c30) takes the lowest decal of every lane's own mask
