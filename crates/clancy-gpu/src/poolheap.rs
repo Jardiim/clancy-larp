@@ -461,7 +461,18 @@ fn lay_out(
     // `CLANCY_ALIAS_WHOLE`: a pair with a member of a format named there overlaps here only where
     // the title shares all of the smaller one's pages, whatever `min` is.
     let whole_ones: Vec<bool> = ones.iter().map(|o| whole_format(o.desc.Format.0)).collect();
-    let need = |i: usize, j: usize| if whole_ones[i] || whole_ones[j] { 1.0 } else { min };
+    // `CLANCY_ALIAS_OWN`: a member of a format named there overlaps no other (more than all of
+    // the smaller one's pages is never shared).
+    let own_ones: Vec<bool> = ones.iter().map(|o| own_format(o.desc.Format.0)).collect();
+    let need = |i: usize, j: usize| {
+        if own_ones[i] || own_ones[j] {
+            2.0
+        } else if whole_ones[i] || whole_ones[j] {
+            1.0
+        } else {
+            min
+        }
+    };
     let mut shares: Vec<Vec<bool>> = vec![vec![false; ones.len()]; ones.len()];
     let mut partial = Vec::new();
     for (&(i, j), &n) in &common {
@@ -637,33 +648,44 @@ fn lay_out(
 /// RX 7800 XT, `cap-water*`, gone with 1 and with `CLANCY_ALIAS_SHARE=0`).
 /// The heap at 1440p native, the same place: 1129 MB at 0, 1219 at 0.5,
 /// 1760 at 0.9, 2045 at 1; 3391 with memory of its own each.
-/// Whether `format` is one of the whole formats ([`whole_formats`]): its members overlap
+/// Whether `format` is one of the formats `CLANCY_ALIAS_WHOLE` names (none by default): its members overlap
 /// another only where the title shares all of the smaller one's pages.
 fn whole_format(format: i32) -> bool {
     static NAMED: std::sync::OnceLock<Vec<i32>> = std::sync::OnceLock::new();
-    NAMED.get_or_init(|| whole_formats(std::env::var("CLANCY_ALIAS_WHOLE").ok().as_deref())).contains(&format)
+    NAMED.get_or_init(|| formats_named(std::env::var("CLANCY_ALIAS_WHOLE").ok().as_deref(), &[])).contains(&format)
 }
 
-/// The formats whose members are shared only whole: those `CLANCY_ALIAS_WHOLE` names (DXGI
-/// format numbers, by commas or spaces; empty for none), else R11G11B10 (26) on every card. That
-/// is the colour copy of the scene the water reads in the next frame: shared in part with
-/// another member, its edge took that one's texels (dots along waterlines). The pages-shared
-/// rule ([`share_min`]) kept it clean on the RX 7800 XT at 1 but not on every card (RTX 3060
-/// 12 GB, RX 9070 XT 16 GB and RTX 5060 8 GB players still saw them); this keeps the copy whole
-/// wherever the driver puts the other members, for about 166 MB at 1440p.
-fn whole_formats(var: Option<&str>) -> Vec<i32> {
+/// Whether `format` is one of the formats whose members have memory of their own
+/// (`CLANCY_ALIAS_OWN`, else R11G11B10, 26, on every card).
+///
+/// That is the colour copy of the scene the water reads in the next frame. Shared with
+/// another member it took that one's texels at its edge: dots along waterlines. Sharing only
+/// where the title shares all of the smaller one's pages (`CLANCY_ALIAS_SHARE_MIN=1`, then
+/// `CLANCY_ALIAS_WHOLE=26`) kept it clean on the RX 7800 XT, not on an RX 9070 XT 16 GB (fewer
+/// dots, still there), whose dots went only with no sharing at all (`CLANCY_ALIAS_SHARE=0`):
+/// even a whole overlap the title asks for is not safe there, the texel layout of the PC's not
+/// being the console's. Its own memory costs the copy's size (~20 MB at 1440p).
+fn own_format(format: i32) -> bool {
+    static NAMED: std::sync::OnceLock<Vec<i32>> = std::sync::OnceLock::new();
+    NAMED.get_or_init(|| formats_named(std::env::var("CLANCY_ALIAS_OWN").ok().as_deref(), &[26])).contains(&format)
+}
+
+/// DXGI format numbers by commas or spaces (empty, or no number: none); `default` when the
+/// variable is not set.
+fn formats_named(var: Option<&str>, default: &[i32]) -> Vec<i32> {
     match var {
-        None => vec![26],
+        None => default.to_vec(),
         Some(v) => v.split(|c: char| c == ',' || c.is_whitespace()).filter_map(|w| w.trim().parse::<i32>().ok()).collect(),
     }
 }
 
 #[test]
-fn the_water_copy_is_whole_by_default_and_the_variable_wins() {
-    assert_eq!(whole_formats(None), vec![26]);
-    assert_eq!(whole_formats(Some("")), Vec::<i32>::new());
-    assert_eq!(whole_formats(Some("26, 10 24")), vec![26, 10, 24]);
-    assert_eq!(whole_formats(Some("none")), Vec::<i32>::new());
+fn the_water_copy_has_its_own_memory_by_default_and_the_variables_win() {
+    assert_eq!(formats_named(None, &[26]), vec![26]);
+    assert_eq!(formats_named(None, &[]), Vec::<i32>::new());
+    assert_eq!(formats_named(Some(""), &[26]), Vec::<i32>::new());
+    assert_eq!(formats_named(Some("26, 10 24"), &[26]), vec![26, 10, 24]);
+    assert_eq!(formats_named(Some("none"), &[26]), Vec::<i32>::new());
 }
 
 fn share_min() -> f64 {
