@@ -66,11 +66,17 @@ Clancy runs the Xbox Series game on Windows, using YOUR copy of the game
    files are the genuine ones. When it says "Done.", press a key.
    You only do this once.
 
-2. Double-click  Clancy.cmd
+2. NVIDIA cards only (GeForce GTX / RTX) - DO NOT SKIP:
+   right-click  nvidia-shader-heap.cmd  > Run as administrator, once.
+   It raises the driver's shader heap for clancy.exe to 2048 MB. Without it
+   the game closes after a while with "Device Lost" (0x887A0005).
+   AMD and Intel cards skip this step.
+
+3. Double-click  Clancy.cmd
    On the "Game" page, press "Browse..." and pick the folder of your copy of
    the game. In the "Status" panel every dot should turn green.
 
-3. Press  PLAY
+4. Press  PLAY
 
    The first time takes 10 to 30 minutes: Clancy prepares the game's shaders
    for your graphics card (a counter shows at the top of the window). This
