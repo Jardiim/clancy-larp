@@ -158,6 +158,10 @@ pub fn run(
     //     no controller at all                   -> keyboard key caps
     //   CLANCY_PROMPTS=playstation|ps|dualsense: force PlayStation prompts
     //   CLANCY_PROMPTS=keys|keycaps|keyboard|kb: force PC keyboard key-cap prompts
+    // The settings file first: mouse and keyboard is a setting of the title's (`darner_mouse`, the
+    // launcher's and F10's), and the key caps are drawn from the keys of the input it switches on
+    // (ported from the AMD fork's d9a350dc).
+    clancy_hle::settings::load(clancy_hle::runtime::title().settings_file());
     {
         let style = match prompts_asked(std::env::var_os("CLANCY_PROMPTS").as_deref()) {
             PromptsAsked::Auto => auto_prompt_style(),
@@ -170,12 +174,21 @@ pub fn run(
                 clancy_game::prompts::Style::KeyCaps => "Keyboard key caps",
             };
             
-            if style == clancy_game::prompts::Style::KeyCaps
-                && clancy_hle::modules::gameinput::mouse::mnk_enabled()
-            {
-                clancy_game::prompts::use_bound_keys(
-                    clancy_hle::modules::gameinput::mouse::bound_keys(),
-                );
+            if style == clancy_game::prompts::Style::KeyCaps {
+                // The keys of the input in use: Darner's (`bindings.ini`, or its default table)
+                // where mouse and keyboard is on, else the stand-in pad's (`controls.ini`); the
+                // letters as the keyboard's layout prints them where Darner reads them by position
+                // (ported from the AMD fork's 7fe65fc5).
+                if let Some(keys) = clancy_hle::modules::gameinput::mnk::prompt_keys() {
+                    clancy_game::prompts::use_bound_keys(keys);
+                    clancy_game::prompts::use_printed_letters(
+                        clancy_hle::modules::gameinput::mnk::printed_letters(),
+                    );
+                } else if clancy_hle::modules::gameinput::mouse::mnk_enabled() {
+                    clancy_game::prompts::use_bound_keys(
+                        clancy_hle::modules::gameinput::mouse::bound_keys(),
+                    );
+                }
             }
             
             if let Some(b) = build {
@@ -202,8 +215,8 @@ pub fn run(
     let _pad_release = PadReleaseGuard;
     // Which processors title threads run on, before anything starts one.
     clancy_hle::modules::placement::start();
-    // The settings file before the hooks that read it.
-    clancy_hle::settings::load(clancy_hle::runtime::title().settings_file());
+    // (The settings file was loaded above, before the button prompts, and so before the hooks
+    // that read it.)
     if let Some(res) = clancy_hle::settings::requested_resolution() {
         let series_s = matches!(console, Console::SeriesS);
         // Wider than 16:9 (21:9, 32:9): the title's mode and its HUD set up for
