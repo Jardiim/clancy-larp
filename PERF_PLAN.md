@@ -178,6 +178,28 @@ at the render size as anti-aliasing alone, 60 fps cap.
   draws (29.6-29.9 at ~2,165), preparing 2.0-2.2 ms as before: no
   regression of the layer's CPU side.
 
+### 08/12 (to 1.5.2): coloured dots along waterlines
+
+- Seen in 1.4 and 1.5.x, not in the first release (2026.12.06): dots of
+  one colour channel along every waterline, day and night. Captures
+  (`cap-water1..7`): the dots are in the HDR scene colour before post,
+  written by the water's pixel programs (4536a8bd.., 49adec10..,
+  2de553a0.., c706ecc8..), finite values (a magenta NaN/Inf marker showed
+  none), one RGB sample of the previous frame's colour copy (2da4beb3..,
+  2560x1440 R11G11B10 with mips) after a gather of the water mask; the
+  live-quads form and the first-lane heap index were ruled out.
+- Cause: CLANCY_ALIAS_SHARE (on for every card since 06/12 20:58). Two
+  pool members overlapped here as whole ranges where the title has them
+  share any page; the colour copy, which lives into the next frame, shares
+  13-99 % of its pages with nine members, and the water read their texels
+  back at its own edge. CLANCY_ALIAS_SHARE=0 and CLANCY_ALIAS_SHARE_MIN=1
+  both: no dots (captures `cap-alias0`, `cap-smin1`, and the player's eye).
+- CLANCY_ALIAS_SHARE_MIN (default 1): members overlap only where the
+  title shares all of the smaller one's pages. Shared memory at 1440p
+  native: 1129 MB (0) -> 2045 MB (1); 3391 MB with no sharing. Limits
+  between were tabled (0.5: 1219, 0.9: 1760) but none below 1 keeps the
+  copy apart from all nine.
+
 ## Next
 
 - Card time: the heaviest programs (replacement shaders, or translator
