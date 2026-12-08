@@ -71,6 +71,7 @@ $texts = @{
         m_update = 'Update Clancy from v{0} to v{1}?`n`nThe zip (about {2} MB) comes from this project''s GitHub Releases and is checked against its published SHA-256 before anything is replaced. Your saves, settings, shader cache and the DirectX/FSR DLLs stay.'
         m_update_done = 'Clancy is now v{0}. The launcher opens again.'; m_update_bad = 'The update was not installed: {0}'
         m_nv_heap = 'Your NVIDIA card keeps compiled shaders in a heap of 512 MB by default, too small for this game: it can crash with "Device Lost" (0x887A0005) after a while.`n`nTo set it to 2048 MB (for clancy.exe only), right-click nvidia-shader-heap.cmd in the Clancy folder > Run as administrator. Once is enough.`n`nOpen the folder now? (No: not asked again.)'
+        m_nv_heap_crash = 'The game closed with the graphics card stopped ("Device Lost"), and the NVIDIA shader heap is still at 512 MB: the most common cause of that crash on NVIDIA.'
         m_memory = 'Windows can give programs at most about {0:N0} GB of memory on this PC ({1:N0} GB of RAM and the page file{2}). The game commits up to about 30 GB, and Windows and other programs need their share: when it runs out, the game closes (often with "Failed to allocate").`n`nFix: {3}, then restart Windows.`n`nPlay anyway?'
         m_memory_fixed = 'Start, type "View advanced system settings", Performance: Settings, Advanced, Virtual memory: Change; set a page file with a maximum of at least {0:N0} MB (or tick "Automatically manage")'
         m_memory_disk = 'free at least {0:N0} GB on {1}, where Windows grows the page file, or move the page file to a drive with more space (Start, type "View advanced system settings", Performance: Settings, Advanced, Virtual memory: Change)'
@@ -170,6 +171,7 @@ $texts = @{
         m_update = 'Atualizar o Clancy da v{0} para a v{1}?`n`nO zip (uns {2} MB) vem das Releases deste projeto no GitHub e é conferido pelo SHA-256 publicado antes de qualquer arquivo ser trocado. Os seus saves, configurações, cache de shaders e as DLLs do DirectX/FSR ficam.'
         m_update_done = 'O Clancy agora está na v{0}. O launcher vai abrir de novo.'; m_update_bad = 'A atualização não foi instalada: {0}'
         m_nv_heap = 'A sua placa NVIDIA guarda os shaders compilados num espaço de 512 MB por padrão, pequeno demais para este jogo: ele pode fechar com "Device Lost" (0x887A0005) depois de um tempo.`n`nPara ajustar para 2048 MB (só para o clancy.exe), clique com o botão direito em nvidia-shader-heap.cmd, na pasta do Clancy > Executar como administrador. Uma vez basta.`n`nAbrir a pasta agora? (Não: não pergunta de novo.)'
+        m_nv_heap_crash = 'O jogo fechou com a placa de vídeo parada ("Device Lost"), e o espaço de shaders da NVIDIA continua em 512 MB: a causa mais comum desse crash na NVIDIA.'
         m_memory = 'O Windows pode dar aos programas no máximo uns {0:N0} GB de memória neste PC ({1:N0} GB de RAM e o arquivo de paginação{2}). O jogo usa até uns 30 GB, e o Windows e os outros programas precisam da parte deles: quando acaba, o jogo fecha (muitas vezes com "Failed to allocate").`n`nComo resolver: {3}, depois reinicie o Windows.`n`nJogar mesmo assim?'
         m_memory_fixed = 'Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar; defina um arquivo de paginação com máximo de pelo menos {0:N0} MB (ou marque "Gerenciar automaticamente")'
         m_memory_disk = 'libere pelo menos {0:N0} GB em {1}, onde o Windows aumenta o arquivo de paginação, ou mude o arquivo de paginação para um disco com mais espaço (Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar)'
@@ -294,6 +296,8 @@ $defaults = [ordered]@{
     last_tab = 'game'
     # The NVIDIA shader heap (Set-NvShaderHeap): ask, done, or declined (not asked again).
     nv_heap = 'ask'
+    # The newest GPU crash (its Unix time) the shader heap was asked about again after a decline.
+    nv_heap_crash = '0'
     # Look for a newer release when the launcher opens (Tools > Updates).
     update_check = 'on'
     # Saves of another Clancy folder beside this one (Find-OtherSaves): ask, or done / declined (not asked again).
@@ -388,7 +392,17 @@ function Get-MemoryWarning {
 # Nothing on other cards, nothing once done or declined (launcher.ini nv_heap); asked again at the
 # next open while the heap is still small. The game starts whatever the answer.
 function Set-NvShaderHeap($layer) {
-    if ($settings.nv_heap -ne 'ask' -or -not $layer) { return }
+    # Declined before, but the game has since closed with the card stopped ("device removed"):
+    # asked once more, once for each such crash, naming it.
+    $again = $false
+    if ($settings.nv_heap -eq 'declined' -and $layer) {
+        $crash = Get-LastCrash
+        if ($crash -and $crash.What -match 'device removed|did not reset|0x887A000[5-7]' -and [int64]$settings.nv_heap_crash -lt $crash.When) {
+            $settings.nv_heap_crash = "$($crash.When)"
+            $again = $true
+        }
+    }
+    if (($settings.nv_heap -ne 'ask' -and -not $again) -or -not $layer) { return }
     try {
         $nvidia = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -match 'NVIDIA' -or $_.AdapterCompatibility -match 'NVIDIA' })
     } catch { return }
@@ -399,7 +413,8 @@ function Set-NvShaderHeap($layer) {
     $mb = 512
     if ("$said" -match 'shader heap (\d+) MiB') { $mb = [int]$Matches[1] }
     if ($mb -ge 1024) { $settings.nv_heap = 'done'; return }
-    if ([Windows.Forms.MessageBox]::Show($T.m_nv_heap.Replace('`n', "`n"), 'Clancy', 'YesNo', 'Information') -ne 'Yes') {
+    $text = if ($again) { $T.m_nv_heap_crash + '`n`n' + $T.m_nv_heap } else { $T.m_nv_heap }
+    if ([Windows.Forms.MessageBox]::Show($text.Replace('`n', "`n"), 'Clancy', 'YesNo', 'Information') -ne 'Yes') {
         $settings.nv_heap = 'declined'
         return
     }
