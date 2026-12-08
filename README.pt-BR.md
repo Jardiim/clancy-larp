@@ -105,7 +105,9 @@ a ajuda de linha de comando e fecha.
   estragar a imagem ou derrubar o FPS. Depois de mudar uma delas, reinicie o
   jogo.
 - **F9** mostra, além do FPS: a resolução em que o jogo desenha, a de saída,
-  o upscaler ativo e a RAM do jogo e do PC.
+  o upscaler ativo e a RAM do jogo e do PC; o painel completo mostra também o
+  uso e o clock da CPU e da placa de vídeo, a temperatura, a ventoinha e o
+  consumo da placa (o que o driver informar) e a memória de vídeo.
 - Os seus saves ficam na pasta do Clancy (`data\`). **Atualizações:** o
   launcher procura uma versão nova ao abrir; em *Ferramentas > Atualizações*
   ele baixa, confere o SHA-256 e instala por cima da pasta (saves,

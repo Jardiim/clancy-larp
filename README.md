@@ -152,7 +152,10 @@ repository.
   accept. A new folder asks once, at its first open.
 - **F10** in the game opens Clancy's menu (picture, controls, frame rate);
   **F9** shows the performance panel: the frame rate, the size the game
-  renders at and the output's, the upscaler and the game's and the PC's RAM.
+  renders at and the output's, the upscaler and the game's and the PC's RAM;
+  the full one also the CPU's and the graphics card's load and clocks, the
+  card's temperature, fan and power draw (as far as the driver reports them)
+  and the video memory.
 - The upscaler mode can be changed in F10 while playing: the picture stops a
   moment while the game makes its render targets again, then the frame rate
   is back. The game's own graphics options in F10 (global illumination,

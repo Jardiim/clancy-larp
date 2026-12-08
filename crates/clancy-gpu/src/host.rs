@@ -16088,6 +16088,13 @@ impl Host {
             .map_or(0, |d| d.DedicatedVideoMemory as u64)
     }
 
+    /// The host adapter's LUID (low part, high part), which names it to the system's
+    /// performance counters and graphics kernel (`crate::overlay`'s readings of the card).
+    pub(crate) fn adapter_luid(&self) -> Option<(u32, i32)> {
+        let desc = self.adapter.as_ref().and_then(|a| unsafe { a.GetDesc1() }.ok())?;
+        Some((desc.AdapterLuid.LowPart, desc.AdapterLuid.HighPart))
+    }
+
     /// Whether the host GPU adapter is an AMD GPU (`VendorId == 0x1002`).
     pub(crate) fn is_amd(&self) -> bool {
         self.adapter

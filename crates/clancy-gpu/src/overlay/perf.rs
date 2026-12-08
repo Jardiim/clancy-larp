@@ -7,7 +7,8 @@
 //! (`crate::hostmem`), and the host pipelines made and being made; and what the picture is: the
 //! size the game renders at with the upscaler's share of the output ([`note_upscale`]), the output's
 //! size and dynamic range ([`note_output`]), the upscaler and its version with frame generation, and
-//! the game's and the PC's memory. F9 (`clancy_hle`'s gameinput)
+//! the game's and the PC's memory; and as a hardware monitor shows them, the processor's and the
+//! card's load and clocks, the card's temperature, fan and power draw ([`crate::overlay::sensors`]). F9 (`clancy_hle`'s gameinput)
 //! goes through its sizes: small (one line painted by [`super::painted`]: the rate, the frame time
 //! and the 1 % low), medium (this panel, as text) and off. Shown from the start with
 //! `CLANCY_PERF_OVERLAY` (`mini`, or `1` or `medium`). The settings menu, in the middle, shows
@@ -573,26 +574,51 @@ mod sampler {
                     rows.push(line(clancy_core::i18n::text(key), "-", Tone::Dim));
                 }
             }
-            // The card's last second, from the frame line.
+            // The processor and the card, as a hardware monitor shows them (`crate::overlay::sensors`):
+            // the processor's load and clock, its busiest logical processor, the game's share;
+            // the card's load (from the counters, else the frame line's busy share), clock and
+            // temperature, its memory clock, fan and power draw. A figure the system does not
+            // give is left out, a row with none of its figures too.
+            let text = clancy_core::i18n::text;
+            let reading = crate::overlay::sensors::latest().unwrap_or_default();
+            let joined = |parts: &[Option<String>]| {
+                let parts: Vec<&str> = parts.iter().flatten().map(String::as_str).collect();
+                (!parts.is_empty()).then(|| parts.join("  "))
+            };
+            let pct = |v: Option<f32>| v.map(|v| format!("{v:.0}%"));
+            let mhz = |v: Option<f32>| v.map(|v| if v >= 1000.0 { format!("{:.2} GHz", v / 1000.0) } else { format!("{v:.0} MHz") });
+            if let Some(cpu) = joined(&[pct(reading.cpu), mhz(reading.cpu_mhz)]) {
+                rows.push(line("CPU", cpu, Tone::Value));
+            }
+            if let Some(core) = reading.cpu_core {
+                rows.push(line(text("perf.cpu_core"), format!("{core:.0}%"), if core >= 95.0 { Tone::Fixed } else { Tone::Value }));
+            }
+            if let Some(game) = reading.cpu_game {
+                rows.push(line(text("perf.cpu_game"), format!("{game:.0}%"), Tone::Value));
+            }
             let [busy, copied] =
                 [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
+            let load = reading.gpu.or((!busy.is_nan()).then_some(busy));
+            let celsius = reading.gpu_celsius.map(|c| format!("{c:.0} \u{b0}C"));
+            if let Some(gpu) = joined(&[pct(load), mhz(reading.gpu_mhz), celsius]) {
+                rows.push(line("GPU", gpu, if reading.gpu_hot { Tone::Fixed } else { Tone::Value }));
+            }
+            if let Some(clock) = mhz(reading.vram_mhz) {
+                rows.push(line(text("perf.vram_clock"), clock, Tone::Value));
+            }
+            if let Some(rpm) = reading.fan_rpm {
+                rows.push(line(text("perf.fan"), format!("{rpm} rpm"), Tone::Value));
+            }
+            if let Some(power) = pct(reading.power) {
+                rows.push(line(text("perf.power"), power, Tone::Value));
+            }
             if !copied.is_nan() {
-                let busy = if busy.is_nan() {
-                    "-".to_owned()
-                } else {
-                    format!("{busy:.0}%")
-                };
-                rows.push(line(
-                    "GPU",
-                    format!("{busy}  {copied:.0} MB/frame"),
-                    Tone::Value,
-                ));
+                rows.push(line(text("perf.copies"), format!("{copied:.0} MB/frame"), Tone::Value));
             }
             // What the picture is: the size the game renders at (while
             // DLSS or FSR upscaled in the last 2 s, with its share of the
             // output's width), the output's size and range, the upscaler
             // with frame generation, and the memory in the PC.
-            let text = clancy_core::i18n::text;
             let output = unpack(super::OUTPUT.load(Ordering::Relaxed));
             let at = super::UPSCALE_FRAME.load(Ordering::Relaxed);
             if at != 0 && crate::frame::current().saturating_sub(at) < 120 {
