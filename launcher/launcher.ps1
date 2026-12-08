@@ -122,6 +122,7 @@ $texts = @{
         v_mnk = 'Mouse and keyboard'; v_pad = 'Gamepad'
         m_no_layer = 'clancy.exe was not found.'; m_no_zip = 'No zip was made (no logs yet?).'
         m_close_game = 'Close the game first.'
+        m_crash_found = "The game closed with an error the last time it ran ({0}):`n`n{1}`n`nMake a zip of the logs and report it? A zip is made (your Windows user name taken out) and shown, and a report on GitHub opens in your browser, filled in: drag the zip into it and send."
         m_saves_found = "This Clancy folder has no game saves yet, and another Clancy folder beside it has some:`n`n{0}`n({1} save files, the newest from {2})`n`nCopy its saves and game settings here? The other folder is left as it is."
         m_saves_copied = 'The saves were copied. Start the game as usual and load your progress.'
         m_saves_failed = 'The saves could not be copied ({0}). You can copy the data folder from the other Clancy folder by hand.'
@@ -219,6 +220,7 @@ $texts = @{
         v_mnk = 'Mouse e teclado'; v_pad = 'Controle'
         m_no_layer = 'O clancy.exe não foi encontrado.'; m_no_zip = 'Nenhum zip foi gerado (ainda não há logs?).'
         m_close_game = 'Feche o jogo primeiro.'
+        m_crash_found = "O jogo fechou com um erro na última vez que rodou ({0}):`n`n{1}`n`nGerar o pacote de logs e relatar? O zip é gerado (sem o seu usuário do Windows) e mostrado, e um relato no GitHub abre no navegador já preenchido: arraste o zip para ele e envie."
         m_saves_found = "Esta pasta do Clancy ainda não tem saves do jogo, e outra pasta do Clancy ao lado dela tem:`n`n{0}`n({1} arquivos de save, o mais novo de {2})`n`nCopiar os saves e as configurações do jogo para cá? A outra pasta fica como está."
         m_saves_copied = 'Os saves foram copiados. Abra o jogo normalmente e carregue o seu progresso.'
         m_saves_failed = 'Não foi possível copiar os saves ({0}). Você pode copiar a pasta data da outra pasta do Clancy manualmente.'
@@ -288,6 +290,8 @@ $defaults = [ordered]@{
     update_check = 'on'
     # Saves of another Clancy folder beside this one (Find-OtherSaves): ask, or done / declined (not asked again).
     saves_import = 'ask'
+    # The newest crash (its Unix time in crashes.log) already offered for a report (Offer-CrashReport).
+    crash_seen = '0'
 }
 function Read-Settings {
     $s = [ordered]@{}
@@ -1750,13 +1754,18 @@ function Add-Tool([string]$title, [string]$note, [string]$button, [scriptblock]$
 Add-Tool $T.t_logs $T.t_logs_note $T.b_open {
     if (Need-Layer) { $d = Join-Path $layer.Home 'logs'; New-Item -ItemType Directory -Force $d | Out-Null; Start-Process explorer.exe $d }
 }
-Add-Tool $T.t_zip $T.t_zip_note $T.b_zip {
-    if (-not (Need-Layer)) { return }
+# The logs' zip (clancy.exe zip-logs), shown in Explorer; $null where none was made.
+function New-LogZip {
     $env:CLANCY_DATA_DIR = Join-Path $layer.Home 'data'
     Start-Process -FilePath $layer.Exe -ArgumentList 'zip-logs' -WorkingDirectory $layer.Home -WindowStyle Hidden -Wait
     $zip = Get-ChildItem -LiteralPath (Join-Path $layer.Home 'logs') -Filter '*.zip' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($zip) { Start-Process explorer.exe ('/select,"{0}"' -f $zip.FullName) }
     else { [void][Windows.Forms.MessageBox]::Show($T.m_no_zip, 'Clancy', 'OK', 'Information') }
+    return $zip
+}
+Add-Tool $T.t_zip $T.t_zip_note $T.b_zip {
+    if (-not (Need-Layer)) { return }
+    [void](New-LogZip)
 }
 Add-Tool $T.t_saves $T.t_saves_note $T.b_open {
     if (Need-Layer) { $d = Join-Path $layer.Home 'data'; New-Item -ItemType Directory -Force $d | Out-Null; Start-Process explorer.exe $d }
@@ -2062,7 +2071,47 @@ $form.Add_Shown({
     Layout-Page $pgGame
     if ($firstOpen) { Show-Recommendation $true }
 })
+# The newest entry of the title's crashes.log, if it is of the last three days: its Unix time and
+# what ended the run (the line after `unix time ...`).
+function Get-LastCrash {
+    if (-not $layer) { return $null }
+    $best = $null
+    foreach ($log in @(Get-ChildItem -Path (Join-Path $layer.Home 'data\*\crashes.log') -ErrorAction SilentlyContinue)) {
+        $lines = @(Get-Content -LiteralPath $log.FullName -Encoding UTF8 -ErrorAction SilentlyContinue)
+        for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+            if ($lines[$i] -match '^unix time (\d+),') {
+                $when = [int64]$Matches[1]
+                $what = if ($i + 1 -lt $lines.Count) { $lines[$i + 1].Trim() } else { '' }
+                if (-not $best -or $when -gt $best.When) { $best = @{ When = $when; What = $what } }
+                break
+            }
+        }
+    }
+    if (-not $best) { return $null }
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    if ($now - $best.When -gt 3 * 24 * 3600) { return $null }
+    return $best
+}
+# A crash not offered yet: a report on GitHub, filled in, with the logs' zip to drag into it. Asked once a crash.
+function Offer-CrashReport {
+    $crash = Get-LastCrash
+    if (-not $crash -or [int64]$settings.crash_seen -ge $crash.When) { return }
+    $settings.crash_seen = "$($crash.When)"
+    $what = $crash.What
+    if ($what.Length -gt 300) { $what = $what.Substring(0, 300) + '...' }
+    $when = [DateTimeOffset]::FromUnixTimeSeconds($crash.When).ToLocalTime().ToString('g')
+    if ([Windows.Forms.MessageBox]::Show(($T.m_crash_found -f $when, $what), 'Clancy', 'YesNo', 'Warning') -ne 'Yes') { return }
+    $zip = New-LogZip
+    $version = if (Test-Path -LiteralPath (Join-Path $root 'VERSION')) { (Get-Content -LiteralPath (Join-Path $root 'VERSION') -TotalCount 1).Trim() } else { '?' }
+    $hw = Get-Hardware
+    $title = 'Crash: ' + ($what -replace '^clancy:\s*', '')
+    if ($title.Length -gt 120) { $title = $title.Substring(0, 120) }
+    $body = "**Clancy** $version`n**GPU** $($hw.Gpu) ($([math]::Round($hw.VramGb)) GB)`n**RAM** $([math]::Round($hw.RamGb)) GB`n**When** $when`n`n```````n$what`n```````n`nWhat was happening in the game: `n`n(Drag the zip $(if ($zip) { $zip.Name } else { 'from the logs folder' }) here.)"
+    $url = 'https://github.com/ka1qux/clancy-larp/issues/new?title=' + [Uri]::EscapeDataString($title) + '&body=' + [Uri]::EscapeDataString($body)
+    Start-Process $url
+}
 $form.Add_Shown({ Offer-OtherSaves })
+$form.Add_Shown({ Offer-CrashReport })
 $form.Add_Shown({ if ($settings.update_check -eq 'on') { Start-UpdateCheck } elseif (-not $packagedRoot) { Set-UpdateNote $T.upd_dev; $updButton.Enabled = $false } })
 # Controls were added with layout held (faster); let it run once now.
 foreach ($pg in $pages) { foreach ($c in $pg.Panel.Controls) { $c.ResumeLayout($false) }; $pg.Panel.ResumeLayout($false) }
