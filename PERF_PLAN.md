@@ -215,6 +215,12 @@ at the render size as anti-aliasing alone, 60 fps cap.
 - 8 GB sound: it stuttered with the automatic stream budget (2425 MB, the
   pool full, refusals) and not with 3000 MB; the automatic budget needs the
   memory above to fit (see Next).
+- A loan up to the card's room outside the streaming pause
+  (CLANCY_STREAM_LOAN_ROOM, tried 08/12): #19's RTX 4060 had ~1 GB free
+  with the pool refused at 2396 MB (1.5.1), but with MIN=1 the simulated
+  8 GB card had none (the layer at 7652 MB of 7275): it never lent, the
+  sound still stuttered a little. Not kept; worth trying again once the
+  alias pool costs less.
 
 ## Next
 
