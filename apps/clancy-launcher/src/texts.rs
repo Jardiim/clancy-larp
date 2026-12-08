@@ -440,14 +440,14 @@ static PT: [(&str, &str); 213] = [
 ];
 
 /// The text of `key` in `lang` (the key itself where it has none, so that a missing one shows).
-pub fn text(lang: Lang, key: &str) -> &str {
+pub fn text(lang: Lang, key: &str) -> &'static str {
     let table: &[(&str, &str)] = match lang {
         Lang::En => &EN,
         Lang::Pt => &PT,
     };
     match table.binary_search_by(|e| e.0.cmp(key)) {
         Ok(i) => table[i].1,
-        Err(_) => key,
+        Err(_) => Box::leak(key.to_owned().into_boxed_str()),
     }
 }
 

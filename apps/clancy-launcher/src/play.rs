@@ -135,7 +135,7 @@ pub fn set_ini_values(path: &Path, values: &Values) -> std::io::Result<()> {
 /// case of names ignored).
 pub fn environment(s: &Settings, layer: &Layer, files_written: bool, stamp: &str) -> Vec<(String, String)> {
     let mut e: Vec<(String, String)> = Vec::new();
-    let mut set = |e: &mut Vec<(String, String)>, k: &str, v: String| {
+    let set = |e: &mut Vec<(String, String)>, k: &str, v: String| {
         e.retain(|(n, _)| !n.eq_ignore_ascii_case(k));
         e.push((k.to_owned(), v));
     };
