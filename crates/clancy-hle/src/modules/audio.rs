@@ -200,21 +200,6 @@ fn heap_free(ptr: *mut u8) {
 }
 
 
-/// An opt-in `CLANCY_*` switch: set (`1`, `on`, `true`) means on; unset, `0`,
-/// `off` or `false` means off.
-fn env_switch_on(name: &str) -> bool {
-    match std::env::var(name) {
-        Ok(v) => {
-            let v = v.trim();
-            !v.is_empty()
-                && v != "0"
-                && !v.eq_ignore_ascii_case("off")
-                && !v.eq_ignore_ascii_case("false")
-        }
-        Err(_) => false,
-    }
-}
-
 /// Whether a `CLANCY_*` switch, given as the environment would return it, is on.
 #[cfg(test)]
 fn env_switch_on_value(var: Option<&str>) -> bool {
@@ -231,14 +216,62 @@ fn env_switch_on_value(var: Option<&str>) -> bool {
 }
 
 /// Whether APU heap blocks stay in the process's working set
-/// (`CLANCY_AUDIO_LOCK=1`: yes). The title's XMA input and rings live on this
+/// (`CLANCY_AUDIO_LOCK`). The title's XMA input and rings live on this
 /// heap; when a long session has paged most of clancy's committed memory out,
 /// a burst of new voices (a camera move) waits on those pages and the mixer
 /// misses its deadline, which is heard as crackle. Locking the heap keeps
-/// those pages resident. Off until asked; at most 1 GiB is locked.
+/// those pages resident; at most 1 GiB is locked. Unset (or `auto`): on in a
+/// PC with 24 GB of RAM or more ([`AUTO_LOCK_RAM`]), where that much held
+/// costs little, off under it; `1` / `0` decide.
 fn audio_lock() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| env_switch_on("CLANCY_AUDIO_LOCK"))
+    *ON.get_or_init(|| {
+        let asked = std::env::var("CLANCY_AUDIO_LOCK").ok();
+        let on = audio_lock_for(asked.as_deref(), physical_memory());
+        tracing::info!(on, asked = asked.as_deref().unwrap_or("auto"), "audio: the audio heap kept in the working set (CLANCY_AUDIO_LOCK)");
+        on
+    })
+}
+
+/// The least physical memory [`audio_lock`] is on with by itself: a PC sold
+/// with 24 GB reports a little under that (memory the firmware and the
+/// graphics keep).
+const AUTO_LOCK_RAM: u64 = 22 << 30;
+
+/// [`audio_lock`] for the switch's value and the PC's physical memory.
+fn audio_lock_for(asked: Option<&str>, physical: u64) -> bool {
+    match asked.map(str::trim).filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case("auto")) {
+        Some(v) => v != "0" && !v.eq_ignore_ascii_case("off") && !v.eq_ignore_ascii_case("false"),
+        None => physical >= AUTO_LOCK_RAM,
+    }
+}
+
+/// The PC's physical memory in bytes, 0 where it cannot be asked.
+fn physical_memory() -> u64 {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut m = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+        // SAFETY: a sized structure of ours.
+        if unsafe { GlobalMemoryStatusEx(&mut m) } != 0 { m.ullTotalPhys } else { 0 }
+    }
+    #[cfg(not(windows))]
+    {
+        0
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn the_audio_heap_is_kept_by_itself_with_24_gb_and_as_asked_otherwise() {
+    let gib = |n: u64| n << 30;
+    assert!(!audio_lock_for(None, gib(15)));
+    assert!(audio_lock_for(None, 23_900 << 20));
+    assert!(audio_lock_for(Some("auto"), gib(31)));
+    assert!(audio_lock_for(Some(""), gib(31)));
+    assert!(!audio_lock_for(Some("0"), gib(64)));
+    assert!(!audio_lock_for(Some("off"), gib(64)));
+    assert!(audio_lock_for(Some("1"), gib(8)));
 }
 
 /// Locked APU heap bytes so far (`CLANCY_AUDIO_LOCK`).

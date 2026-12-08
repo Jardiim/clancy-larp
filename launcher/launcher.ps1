@@ -102,7 +102,7 @@ $texts = @{
         pad_note = 'Close Steam and DS4Windows so they do not take a PlayStation pad.'
         perf = 'Performance panel from the start'; perf_note = 'F9 toggles it while playing'
         metrics = 'Record frame times and memory'; metrics_note = 'Into logs\metrics-<time>.csv'
-        audio_lock = 'Keep the game''s audio in memory'; audio_lock_note = 'For sound that crackles or stutters in long sessions; keeps up to 1 GB of RAM for it'
+        audio_lock = 'Keep the game''s audio in memory'; audio_lock_note = 'For sound that crackles or stutters in long sessions; keeps up to 1 GB of RAM for it. Automatic: on with 24 GB of RAM or more'; v_on = 'On'
         all_pipes = 'Make every known pipeline at the start'; all_pipes_note = 'Fewer hitches; a slower start and more memory'
         wait = 'Pipeline wait per frame'; wait_note = 'A new pipeline may show a frame late'
         extra_title = 'Environment variables'; extra = 'CLANCY_NAME=value; separated by ;  (docs\environment-variables.md)'
@@ -201,7 +201,7 @@ $texts = @{
         pad_note = 'Feche o Steam e o DS4Windows para não pegarem o controle de PlayStation.'
         perf = 'Painel de desempenho desde o início'; perf_note = 'F9 alterna durante o jogo'
         metrics = 'Gravar tempos de frame e memória'; metrics_note = 'Em logs\metrics-<hora>.csv'
-        audio_lock = 'Manter o áudio do jogo na memória'; audio_lock_note = 'Para som que picota ou engasga em sessões longas; reserva até 1 GB de RAM para ele'
+        audio_lock = 'Manter o áudio do jogo na memória'; audio_lock_note = 'Para som que picota ou engasga em sessões longas; reserva até 1 GB de RAM para ele. Automático: ligado com 24 GB de RAM ou mais'; v_on = 'Ligado'
         all_pipes = 'Criar todos os pipelines conhecidos na abertura'; all_pipes_note = 'Menos engasgos; abre mais devagar e usa mais memória'
         wait = 'Espera por pipeline por frame'; wait_note = 'Um pipeline novo pode aparecer um frame depois'
         extra_title = 'Variáveis de ambiente'; extra = 'CLANCY_NOME=valor; separados por ;  (docs\environment-variables.md)'
@@ -285,7 +285,7 @@ $defaults = [ordered]@{
     ds_triggers = 'off'
     first_person = 'off'
     perf_panel = 'off'
-    audio_lock = 'off'
+    audio_lock = 'auto'
     metrics = 'off'
     pipelines_all = 'off'
     pipeline_wait = 'off'
@@ -713,7 +713,7 @@ function Get-Environment($s, $layer, [bool]$filesWritten) {
     if ($s.mouse_sens -ne '1.0') { $e.CLANCY_MOUSE_SENS = $s.mouse_sens }
     if ($s.invert_y -eq 'on') { $e.CLANCY_MOUSE_INVERT_Y = '1' }
 
-    if ($s.audio_lock -eq 'on') { $e.CLANCY_AUDIO_LOCK = '1' }
+    if ($s.audio_lock -eq 'on') { $e.CLANCY_AUDIO_LOCK = '1' } elseif ($s.audio_lock -eq 'off') { $e.CLANCY_AUDIO_LOCK = '0' }
     if ($s.metrics -eq 'on') {
         $e.CLANCY_METRICS = Join-Path $layer.Home ('logs\metrics-{0}.csv' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
     }
@@ -1746,7 +1746,7 @@ $cPerf = New-Toggle $settings.perf_panel
 $cMetrics = New-Toggle $settings.metrics
 [void](Add-Card $pgAdvanced $T.metrics $T.metrics_note $cMetrics)
 [void](Add-Head $pgAdvanced $T.grp_audio)
-$cAudio = New-Toggle $settings.audio_lock
+$cAudio = New-Picker @('auto', 'on', 'off') @($T.v_auto, $T.v_on, $T.v_off) $settings.audio_lock
 [void](Add-Card $pgAdvanced $T.audio_lock $T.audio_lock_note $cAudio)
 [void](Add-Head $pgAdvanced $T.grp_pipelines)
 $cAll = New-Toggle $settings.pipelines_all
@@ -2003,7 +2003,7 @@ function Collect-Settings {
     $settings.ds_triggers = OnOff $cTrig.Checked
     $settings.first_person = OnOff $cFirst.Checked
     $settings.perf_panel = OnOff $cPerf.Checked
-    $settings.audio_lock = OnOff $cAudio.Checked
+    $settings.audio_lock = Get-Pick $cAudio
     $settings.metrics = OnOff $cMetrics.Checked
     $settings.pipelines_all = OnOff $cAll.Checked
     $settings.pipeline_wait = Get-Pick $cWait
@@ -2030,7 +2030,7 @@ function Apply-Settings($s) {
     $cTrig.Checked = $s.ds_triggers -eq 'on'
     $cFirst.Checked = $s.first_person -eq 'on'
     $cPerf.Checked = $s.perf_panel -eq 'on'
-    $cAudio.Checked = $s.audio_lock -eq 'on'
+    Set-Pick $cAudio $s.audio_lock
     $cMetrics.Checked = $s.metrics -eq 'on'
     $cAll.Checked = $s.pipelines_all -eq 'on'
     Set-Pick $cWait $s.pipeline_wait
