@@ -259,10 +259,14 @@ at the render size as anti-aliasing alone, 60 fps cap.
   loop, here a value per lane. Forcing them uniform is not safe (compute
   indices are often a thread's own: green water on RX 9000 when first-lane
   reads were tried for compute; marking all non-uniform crashed amdxc64).
-  The fix: recognise the console's own waterfall loop in the translation
-  and give the index as uniform inside it only. Several days of
-  translator work and a visual check where the program runs; other
-  computes likely share the form. 191ecaed66eea3b1 (1.1 ms) is a
+  Checked since: the 27 non-uniform handles serve 27 buffer loads, one
+  each (16 distinct indices, one of them for 10 handles), so their
+  waterfalls are a few hundred instructions, not the bulk. The bulk is
+  the control flow: 1,743 DXIL blocks became 129k ISA lines, 16,459
+  s_xor (exec masks of divergent branches) and 26,692 v_readfirstlane
+  (uniform values taken back to SGPRs for branch tests). So the waterfall
+  idea is not the fix; the cause is how AMD's compiler takes this
+  program's per-lane control flow (an open question, no fix at hand). 191ecaed66eea3b1 (1.1 ms) is a
   hand-written HLSL replacement of the shadow cascades (6,548 lines): left.
 - Measured since (valuestats, 6 min): every wait compares with >= (code
   7), all on one address, ~1,500-3,500 a minute (under one a frame), and
