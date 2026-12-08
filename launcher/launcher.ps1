@@ -271,7 +271,7 @@ $defaults = [ordered]@{
     texture_detail = 'full'
     stream_budget = 'default'
     input = 'auto'
-    darner_mouse = 'on'
+    darner_mouse = 'off'
     mouse_sens = '1.0'
     invert_y = 'off'
     prompts = 'xbox'
@@ -292,6 +292,9 @@ $defaults = [ordered]@{
     saves_import = 'ask'
     # The newest crash (its Unix time in crashes.log) already offered for a report (Offer-CrashReport).
     crash_seen = '0'
+    # 1.5.2: the keyboard as the original larp's (Classic PC profile) by default; a darner_mouse = on
+    # written before by default is turned off once ('pending' until then), a later choice stands.
+    keys_classic = 'pending'
 }
 function Read-Settings {
     $s = [ordered]@{}
@@ -735,6 +738,13 @@ function Start-Layer($s, $layer) {
 
 $firstOpen = -not (Test-Path -LiteralPath $ini)
 $settings = Read-Settings
+# Once: the Darner keys were on by default before 1.5.2 and every launcher.ini has them written; the
+# original larp's keyboard (Classic PC, whose keys the button icons show) is the default now.
+if ($settings.keys_classic -ne 'done') {
+    $settings.darner_mouse = 'off'
+    $settings.keys_classic = 'done'
+    Write-Settings $settings
+}
 $layer = Find-Layer
 $hasNvidia = $false
 try { $hasNvidia = [bool](Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -match 'NVIDIA' -or $_.AdapterCompatibility -match 'NVIDIA' }) } catch { }
