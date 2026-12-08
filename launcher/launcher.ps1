@@ -23,6 +23,11 @@ $ini = Join-Path $root 'launcher.ini'
 $repoUrl = 'https://github.com/ka1qux/clancy-larp'
 # The latest release, asked of GitHub's API (no sign-in; nothing of the PC is sent but the request itself).
 $releaseApi = 'https://api.github.com/repos/ka1qux/clancy-larp/releases/latest'
+# The latest release's page: GitHub answers it with a redirect to the release's tag. The API above
+# takes 60 asks an hour from an IP without a login (players behind one IP saw "403 rate limit
+# exceeded"); the page has no such limit, and the assets' links follow from the tag.
+$releaseLatest = 'https://github.com/ka1qux/clancy-larp/releases/latest'
+$releaseDownload = 'https://github.com/ka1qux/clancy-larp/releases/download'
 # This copy's version: VERSION beside the launcher (a release folder) or at the source tree's root.
 $version = '0.0.0'
 foreach ($vf in (Join-Path $root 'VERSION'), (Join-Path (Split-Path -Parent $root) 'VERSION')) {
@@ -514,6 +519,15 @@ function Read-LatestRelease([string]$json) {
     $sum = $r.assets | Where-Object { $_.name -like 'Clancy-*.zip.sha256' } | Select-Object -First 1
     if (-not $zip -or -not $sum) { return $null }
     return @{ Version = $v; Tag = $r.tag_name; Zip = $zip.browser_download_url; Bytes = [int64]$zip.size; Sum = $sum.browser_download_url; Name = $zip.name }
+}
+# The release of tag $tag (from the latest release's redirect): its zip and checksum by the names every
+# release since 1.1.0 has; the size is asked when an update is offered ($null: not a version tag).
+function Get-ReleaseOfTag([string]$tag) {
+    $v = ConvertTo-ReleaseVersion $tag
+    if (-not $v) { return $null }
+    $name = 'Clancy-{0}.zip' -f $v
+    $zip = '{0}/{1}/{2}' -f $releaseDownload, $tag, $name
+    return @{ Version = $v; Tag = $tag; Zip = $zip; Bytes = [int64]0; Sum = $zip + '.sha256'; Name = $name }
 }
 function New-WebClient {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -1812,10 +1826,12 @@ function Start-UpdateCheck {
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Add-Type -AssemblyName System.Net.Http
-        $client = New-Object Net.Http.HttpClient
+        $handler = New-Object Net.Http.HttpClientHandler
+        $handler.AllowAutoRedirect = $false
+        $client = New-Object Net.Http.HttpClient($handler)
         $client.Timeout = [TimeSpan]::FromSeconds(10)
         $client.DefaultRequestHeaders.Add('User-Agent', 'Clancy-launcher')
-        $script:updateTask = $client.GetStringAsync($releaseApi)
+        $script:updateTask = $client.GetAsync($releaseLatest)
         $updTimer.Start()
     } catch { Set-UpdateNote ($T.upd_failed -f $_.Exception.Message) }
 }
@@ -1830,7 +1846,18 @@ $updTimer.Add_Tick({
         $why = if ($task.Exception) { $task.Exception.GetBaseException().Message } else { 'timeout' }
         Set-UpdateNote ($T.upd_failed -f $why); return
     }
-    try { $script:latest = Read-LatestRelease $task.Result } catch { $script:latest = $null }
+    $script:latest = $null
+    try {
+        # The redirect's target ends in the tag: .../releases/tag/v1.5.2.
+        $to = $task.Result.Headers.Location
+        if ($to) { $script:latest = Get-ReleaseOfTag ($to.ToString().TrimEnd('/') -split '/')[-1] }
+    } catch { $script:latest = $null }
+    if (-not $script:latest) {
+        # No redirect (GitHub changed the page?): the API, once.
+        try { $script:latest = Read-LatestRelease ((New-WebClient).DownloadString($releaseApi)) } catch {
+            Set-UpdateNote ($T.upd_failed -f $_.Exception.Message); return
+        }
+    }
     $mine = ConvertTo-ReleaseVersion $version
     if ($script:latest -and $mine -and $script:latest.Version -gt $mine) {
         Set-UpdateNote ($T.upd_new -f $script:latest.Version)
@@ -1850,6 +1877,17 @@ $updTimer.Add_Tick({
 $onUpdate = {
     $mine = ConvertTo-ReleaseVersion $version
     if (-not ($script:latest -and $mine -and $script:latest.Version -gt $mine)) { Start-UpdateCheck; return }
+    if ($script:latest.Bytes -le 0) {
+        # The zip's size, for the question (the redirect gave the tag only); about 18 MB if not said.
+        try {
+            $req = [Net.WebRequest]::Create($script:latest.Zip)
+            $req.Method = 'HEAD'
+            $req.UserAgent = 'Clancy-launcher'
+            $resp = $req.GetResponse()
+            $script:latest.Bytes = [int64]$resp.ContentLength
+            $resp.Close()
+        } catch { $script:latest.Bytes = 18MB }
+    }
     $mb = [math]::Max(1, [math]::Round($script:latest.Bytes / 1MB))
     if ([Windows.Forms.MessageBox]::Show(($T.m_update -f $version, $script:latest.Version, $mb).Replace('`n', "`n"), 'Clancy', 'YesNo', 'Question') -ne 'Yes') { return }
     $form.Cursor = [Windows.Forms.Cursors]::WaitCursor
