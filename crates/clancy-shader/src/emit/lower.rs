@@ -2647,13 +2647,8 @@ pub(crate) fn set_test_host_float_bits(bits: Option<u32>) -> Option<u32> {
     TEST_HOST_FLOAT_BITS.replace(bits)
 }
 
-/// The bits asked for that this host takes: all three on NVIDIA; elsewhere the two that give the
-/// very bits the full forms give for every input (bit 1: a legacy product with a normal non-zero
-/// constant factor still tests the other for zero, so a zero gives +0 as before; bit 2: a clamp
-/// between two non-NaN constants gives the lesser one for a NaN, as the hardware's median does),
-/// not bit 0 (the host's maximum and minimum skip a NaN where the console's need not).
 pub(crate) fn resolve_host_float_bits(raw_bits: u32, is_nvidia: bool) -> u32 {
-    if is_nvidia { raw_bits & 0b111 } else { raw_bits & 0b110 }
+    if is_nvidia { raw_bits & 0b111 } else { 0 }
 }
 
 /// Bitmask of enabled host float fast-paths (bit 0: FMax/FMin, bit 1: legacy_mul,

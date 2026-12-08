@@ -1113,9 +1113,7 @@ mod gpu {
 
         #[test]
         fn wave32_non_nvidia_keeps_host_float_disabled_while_nvidia_enables_it() {
-            // Elsewhere only the forms that give the same bits for every input (1 and 2).
-            assert_eq!(crate::emit::lower::resolve_host_float_bits(0b111, false), 0b110);
-            assert_eq!(crate::emit::lower::resolve_host_float_bits(0b001, false), 0);
+            assert_eq!(crate::emit::lower::resolve_host_float_bits(0b111, false), 0);
             assert_eq!(crate::emit::lower::resolve_host_float_bits(0b111, true), 0b111);
             assert_eq!(crate::emit::lower::resolve_host_float_bits(0b101, true), 0b101);
 
