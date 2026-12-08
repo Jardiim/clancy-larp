@@ -12,10 +12,18 @@ use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 
 /// The folder frames go to, if capturing.
+/// Made if it is not there (a session whose folder was not made lost every picture, the ones the
+/// capture key asked for too).
 pub(crate) fn folder() -> Option<&'static PathBuf> {
     static FOLDER: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
     FOLDER
-        .get_or_init(|| std::env::var_os("CLANCY_CAPTURE").map(PathBuf::from))
+        .get_or_init(|| {
+            let folder = std::env::var_os("CLANCY_CAPTURE").filter(|v| !v.is_empty()).map(PathBuf::from)?;
+            if let Err(e) = std::fs::create_dir_all(&folder) {
+                tracing::warn!(error = %e, path = %folder.display(), "capture: the folder could not be made");
+            }
+            Some(folder)
+        })
         .as_ref()
 }
 
