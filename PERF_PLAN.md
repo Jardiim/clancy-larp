@@ -358,6 +358,28 @@ within 0.6% (w64-a/b).
   programs whose 32-lane forms carry the halves exchange, so that loss does
   not show wave64 is faster here by itself. Left: 39f0's register pressure
   (values the console keeps scalar), a research-sized job.
+- 09/12, items from VODKA (skuza-oss/vodka, a GPL-3.0 larp fork) and three
+  open larp pull requests, after a read-only triage of its 68 commits (its
+  README gains are from an RTX 3070 at 720p internal with a 6-core CPU, mostly
+  CPU prep; its fast-math, legacy-mul shortcut, stripped `precise` and native
+  G-buffer/GI rewrites change the picture and were left out):
+  - Ray tracing structures built for fast trace (PREFER_FAST_TRACE on top
+    levels and static bottom levels), ft-*, diag build, the fixed start:
+    19.7 fps median against 19.8/20.1 off, p99 76/91 ms against 79 off, ray
+    tracing memory +25-65 MB; one of the two runs with it on ended 30 s into
+    the world on an execute at address 0 (from 0x2aa2d3c1a86, outside the
+    modules; never seen in any other run here, the cause not found). No gain:
+    reverted. The debug-layer run (it, two XMA threads) had 0 errors.
+  - EcoQoS opt-out of the process (full CPU speed while in the background):
+    on by default, CLANCY_ECOQOS=1 to leave Windows its choice; for
+    pipelines built while the player is Alt-Tabbed at the first load. Not
+    measured (it changes nothing while the window is in front).
+  - #3531: the water patch culling and the plane shot read idle LDS guarded
+    (NVIDIA faults); only those two programs recompile.
+  - #3828: the XMA frame cursor (no rescan of a packet's frame headers per
+    read; the same output as the stateless walk, tested).
+  - #2458: XMA voices on two threads, CLANCY_XMA_WORKERS=2, off by default:
+    for slower processors; nothing to measure on this one.
 
 ## Next
 
