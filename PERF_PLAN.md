@@ -406,6 +406,23 @@ within 0.6% (w64-a/b).
   wave32 retry in the rules key) and #432 (six tiled-shadow programs out of
   lane pairs on 32-lane hosts: NVIDIA only, to check there). Debug-layer run
   of all of today's, defaults (up2-debug): 0 errors, 0 exceptions.
+- 09/12, the title's own graphics options (settings.ini [untested]),
+  release build, the fixed start, desired_fps 60 (the title keeps 30
+  unless set; 29.4 against 29.2 fps, so the ~29 fps here is no cap):
+  - lod_scale (object detail distance) 1 / 0.5 / 0.25, diag build: about
+    +5% fps (18.8/20.0 against 20.8/19.9 and 20.1/20.6), draws -3 to -14%,
+    the card's busy share the same (~75%), recording ~180 -> ~172 ms of CPU a
+    frame: the gain is the CPU's. In this scene the card is ~75% busy with
+    ~12 ms a frame with nothing of ours queued (diag build; to be checked in
+    release): the frame waits for the CPU side here, not for the card.
+  - Each of 18 options one level below the title's (its own values read in
+    a probe run: most high or medium; reflections and both RT shadows already
+    low), one run each, baselines 28.3-30.3 fps: none past the noise; the two
+    best (global illumination low +5.8%, screen-space samples 1 +3.6%) run
+    again twice each with the baseline: +1.2%, +0.6%, both +1.1%. Nothing to
+    gain from the title's options on this PC: the frame is not the card's.
+  - Next: the per-draw CPU cost of recording (allocations, locks), after the
+    card's idle share is checked in a release build.
 
 ## 1.7 (roadmap, 09/12)
 
