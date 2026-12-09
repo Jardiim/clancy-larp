@@ -42,6 +42,11 @@ code came from:
   background CPU-speed opt-out (EcoQoS), the streamed textures' heaps kept
   apart by size (CLANCY_TEXHEAP_SIZED) and the idle spare card heap released
   (CLANCY_SPARE_TRIM).
+- The weather fix (crates/clancy-hle/src/weather.rs, the `weather_fix`
+  option), carried from larp: after lowbit's ps5-gta6-weather (GPL-3.0,
+  ported by boludoz), FIocker's single-hook form, and sov87's larp-weather-fix
+  (GPL-3.0-or-later, ported by maxdoorman); the story flags and their seasons
+  from VI-Patch's Weather fix (ZiZc3, TaPiOn-, idarius).
 - The trees named in the NOTICE of the earlier Clancy (branch
   perf/optimization of this repository), for the work brought over from it.
 
