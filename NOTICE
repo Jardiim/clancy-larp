@@ -33,6 +33,14 @@ code came from:
 - port-gellhorn (https://github.com/luannzin/port-gellhorn), by luannzin,
   GPL-3.0: Opus decoding and rate conversion on threads of their own
   (CLANCY_AUDIO_DECODE_THREAD, crates/clancy-hle/src/modules/apu.rs).
+- Pull requests to larp (https://github.com/larpcity/larp) not merged there,
+  carried here: #3531 (idle LDS reads of the water patch culling and the plane
+  shot, by BeegSchmooze, carrying vanya890's #2404 and #2410), #3828 (the XMA
+  frame cursor, by ZerefDragnee1l) and #2458 (XMA decoding on two threads,
+  CLANCY_XMA_WORKERS, by larping-clanker). GPL-3.0-or-later.
+- VODKA (https://github.com/skuza-oss/vodka), by skuza, GPL-3.0-or-later: the
+  fast-trace build preference of ray tracing's structures
+  (CLANCY_RT_FAST_TRACE) and the background CPU-speed opt-out (EcoQoS).
 - The trees named in the NOTICE of the earlier Clancy (branch
   perf/optimization of this repository), for the work brought over from it.
 
