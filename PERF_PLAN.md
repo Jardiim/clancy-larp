@@ -397,6 +397,15 @@ within 0.6% (w64-a/b).
   (8672/8818); 17.7/18.2 fps median against 18.4/17.7, p99 119/119 ms against
   145/126. Debug-layer run 0 errors, no exceptions in the five runs, the
   pictures the same. Both on by default.
+- 09/12, larp v1.3.1-amd-rc.1 triage (132 commits: 51 here already, 55 CI,
+  docs or merges): carried #3844/#4031 (a table's list built whole: an
+  index-out-of-bounds crash), c4efb70 (copy sizes bounded before rounding),
+  8837331 (no build path in the binary), #4414, #3345, #4191, ec6dc07
+  (session watch line a minute; alias pool residency opt-in), 947bbb2,
+  22cd4a3, ce40a58. Left for a release that translates again: 90cbf68 (the
+  wave32 retry in the rules key) and #432 (six tiled-shadow programs out of
+  lane pairs on 32-lane hosts: NVIDIA only, to check there). Debug-layer run
+  of all of today's, defaults (up2-debug): 0 errors, 0 exceptions.
 
 ## Next
 
