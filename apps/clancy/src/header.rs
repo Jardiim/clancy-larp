@@ -13,11 +13,11 @@
 use std::path::Path;
 
 /// The release this executable was built as (`CLANCY_BUILD` at compile time),
-/// or "dev".
+/// else Clancy's version (`v1.6.3`).
 pub fn build_name() -> &'static str {
     match option_env!("CLANCY_BUILD") {
         Some(name) if !name.trim().is_empty() => name.trim(),
-        _ => "dev",
+        _ => concat!("v", env!("CARGO_PKG_VERSION")),
     }
 }
 
@@ -44,13 +44,13 @@ fn flavor(build: &str) -> &'static str {
     } else if has("nv") || has("nvidia") {
         "NVIDIA build"
     } else {
-        "release line not named by the build"
+        "Clancy"
     }
 }
 
 /// `clancy ...`: the build's name, its release line and its commit.
 fn clancy_line(build: &str, commit: &str) -> String {
-    format!("clancy           build {build} ({}), commit {commit}", flavor(build))
+    format!("clancy         build {build} ({}), commit {commit}", flavor(build))
 }
 
 /// `exe ...`: the program's size and SHA-256, to compare with a release's
@@ -295,11 +295,11 @@ fn system() -> System {
         lookup(c"wine_get_version").map(|f| {
             type Get = unsafe extern "C" fn() -> *const c_char;
             type GetHost = unsafe extern "C" fn(*mut *const c_char, *mut *const c_char);
-            let version = text(std::mem::transmute::<_, Get>(f)()).unwrap_or_else(|| "version unknown".to_owned());
-            let build_id = lookup(c"wine_get_build_id").and_then(|f| text(std::mem::transmute::<_, Get>(f)()));
+            let version = text(std::mem::transmute::<unsafe extern "system" fn() -> isize, Get>(f)()).unwrap_or_else(|| "version unknown".to_owned());
+            let build_id = lookup(c"wine_get_build_id").and_then(|f| text(std::mem::transmute::<unsafe extern "system" fn() -> isize, Get>(f)()));
             let host = lookup(c"wine_get_host_version").and_then(|f| {
                 let (mut system, mut release) = (std::ptr::null(), std::ptr::null());
-                std::mem::transmute::<_, GetHost>(f)(&mut system, &mut release);
+                std::mem::transmute::<unsafe extern "system" fn() -> isize, GetHost>(f)(&mut system, &mut release);
                 Some((text(system)?, text(release)?))
             });
             Wine { version, build_id, host }
@@ -365,10 +365,10 @@ mod tests {
         assert_eq!(flavor("nv-v1.1.9"), "NVIDIA build");
         assert_eq!(flavor("v1.1.8-NVIDIA"), "NVIDIA build");
         assert_eq!(flavor("dev"), "a development build, not a release");
-        // No guess where the name does not say: `v1.2.6-rc.2` is not "an NVIDIA build".
-        assert_eq!(flavor("v1.2.6-rc.2"), "release line not named by the build");
+        // A name that names no line is Clancy's own release: `v1.2.6-rc.2` is not "an NVIDIA build".
+        assert_eq!(flavor("v1.2.6-rc.2"), "Clancy");
         // A word inside another is not the word.
-        assert_eq!(flavor("v2-envy"), "release line not named by the build");
+        assert_eq!(flavor("v2-envy"), "Clancy");
     }
 
     #[test]
@@ -390,7 +390,7 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "clancy           build v1.3.0-amd (AMD build), commit 0123456789ab",
+                "clancy         build v1.3.0-amd (AMD build), commit 0123456789ab",
                 "exe            clancy.exe 3 bytes, SHA-256 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
                 "os             Windows 10.0 build 26100",
                 "cpu            AMD Ryzen 7 7800X3D 8-Core Processor, 16 logical processors",
@@ -431,7 +431,7 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "clancy           build dev (a development build, not a release), commit unknown",
+                "clancy         build dev (a development build, not a release), commit unknown",
                 "exe            clancy.exe could not be read for its SHA-256",
                 "os             version unknown",
                 "cpu            model unknown",
