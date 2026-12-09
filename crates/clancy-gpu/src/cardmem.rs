@@ -388,6 +388,47 @@ fn members_go_apart_only_where_the_stream_and_the_slack_still_fit() {
     assert!(fits_apart(small, 3 * GB / 5, 2 * GB + 2 * GB / 5));
 }
 
+/// Whether the small host copies are packed into heaps they share
+/// (`crate::copyheaps`): on a card whose budget is under [`SHARE_UNDER`]
+/// ([`packs_on`]), whatever its maker. A committed buffer of 64 KiB takes 256 KiB
+/// on AMD's driver (about 430 MB more on an RX 6600 XT, upstream's measure); on
+/// another driver four copies in a heap of 256 KiB take what four committed
+/// would. `CLANCY_PACK_COPIES=1` or `0` says it for the run, whatever the card.
+pub(crate) fn pack_copies() -> bool {
+    static ASKED: std::sync::LazyLock<Option<bool>> =
+        std::sync::LazyLock::new(|| match std::env::var("CLANCY_PACK_COPIES").as_deref() {
+            Ok("1") => Some(true),
+            Ok("0") => Some(false),
+            _ => None,
+        });
+    // By the first figures there are, and then for the run, as
+    // [`share_pool`].
+    static BY_CARD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    ASKED.unwrap_or_else(|| match BY_CARD.get() {
+        Some(&pack) => pack,
+        None => figures().is_some_and(|f| {
+            *BY_CARD.get_or_init(|| packs_on(f.budget))
+        }),
+    })
+}
+
+/// [`pack_copies`]' rule by the card: a budget under [`SHARE_UNDER`].
+fn packs_on(budget: u64) -> bool {
+    budget < SHARE_UNDER
+}
+
+#[test]
+fn copies_are_packed_on_cards_under_ten_gb_of_any_maker() {
+    assert!(packs_on(7_365 << 20));
+    assert!(!packs_on(15 << 30));
+}
+
+/// The budget under which the alias pool's host copies share memory
+/// ([`share_pool`]): as a Series S, with a host copy each, the layer held
+/// 9.4 to 9.7 GB on the card. (The system's budget is under the card's
+/// size: a card of 10 GB has about 9.)
+const SHARE_UNDER: u64 = 10 << 30;
+
 /// The bytes [`may_place`] allowed since the last look at the system.
 static PLACED_SINCE: AtomicU64 = AtomicU64::new(0);
 
