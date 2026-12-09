@@ -342,10 +342,22 @@ within 0.6% (w64-a/b).
   signal each, ~13 a frame): the card is about 100% busy by the layer's
   count in 31 of 34 frame lines of each baseline run, so there is no idle
   between submissions to win. Not started.
-- Next: the inverse of the 32-lane result, for the ~20 heavy compute
-  programs the translator makes 32-lane because the console runs them so
-  (39f0 among them, ~4 ms a frame together): their 64-lane forms, offline
-  first (RGA registers and scratch), then an A/B.
+- The inverse (64-lane forms of the heavy programs the console runs
+  32-lane), checked offline by the other session (translator, dxc dumps,
+  RGA ISA), 09/12: dropped. Every such heavy program has 32-thread groups
+  (39f0, bc6ca78d, 6d7fe774, 36f04a4e, f22a76fc, 5cf00dc3, a5dcdb5a,
+  5a51983c, a3d1a26a, 17e73620 with WaveSize(32); 2dc364df, 34fb51b8,
+  940c2635 are 8x4 and the driver picks wave32), and the 8x8 ones
+  (8cb27ccf, 982f3ccc, 117143a2) already run wave64. A 64-lane form would
+  pack two console groups in one wave: each wave op (39f0: 463) needs a
+  half-wave form and values uniform per group become per-lane (more
+  registers; for 39f0, already spilling, worse). The few with few wave ops
+  and no LDS (bc6ca78d, 2dc364df, 34fb51b8, 940c2635, 5b6eed17) are ~2.0 ms
+  a frame together: 10-20% there is ~1%, for a new translator mode with
+  picture risk. Note: the ten of the 3% loss above were console-wave64
+  programs whose 32-lane forms carry the halves exchange, so that loss does
+  not show wave64 is faster here by itself. Left: 39f0's register pressure
+  (values the console keeps scalar), a research-sized job.
 
 ## Next
 
