@@ -79,6 +79,12 @@ pub(crate) fn fed_mapped() -> bool {
     })
 }
 
+/// Whether to install the title's native fence wait detour on supported builds.
+pub fn opt_fence_wait() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    env_bool(&ON, "CLANCY_OPT_FENCE_WAIT", "title fence wait")
+}
+
 /// Off by default (`CLANCY_OPT_SKIP_UNTOUCHED_LISTS=1` turns it on): on the
 /// standard script on an RX 7800 XT, the first two minutes in the world ran at
 /// 39.1 to 40.6 ms a frame with it and 35.5 to 36.4 ms without, in the same
