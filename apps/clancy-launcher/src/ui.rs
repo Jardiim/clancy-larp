@@ -646,6 +646,11 @@ impl App {
                 if self.has_nvidia {
                     v.push(("dlss 2x".into(), "DLSS 2×".into()));
                 }
+                if play::has_xess(self.root.layer.as_ref()) {
+                    for n in ["2", "3", "4"] {
+                        v.push((format!("xess {n}x"), format!("Intel XeSS {n}×")));
+                    }
+                }
                 v
             }
             "texture_detail" => vec![("full".into(), t("v_full")), ("1 level down".into(), t("v_1down")), ("2 levels down".into(), t("v_2down"))],
@@ -1281,6 +1286,11 @@ impl App {
                 rows.push(("st_dlss", Dot::Warn, self.t("dlss_missing").to_owned(), String::new(), Some(deps::Set::Dlss)));
             }
         }
+        if play::has_xess(l) {
+            rows.push(("st_xess", Dot::Good, found.clone(), l.map(|l| l.bin.join("xess").display().to_string()).unwrap_or_default(), None));
+        } else {
+            rows.push(("st_xess", Dot::Warn, self.t("xess_missing").to_owned(), String::new(), Some(deps::Set::Xess)));
+        }
         let dir = self.s.get("game_dir").trim().to_owned();
         let game = match self.game_state() {
             GameExe::Ok => (Dot::Good, self.t("game_ok").to_owned()),
@@ -1324,6 +1334,7 @@ impl App {
                                 deps::Set::Agility => paths::AGILITY_PAGE,
                                 deps::Set::Fsr => paths::FSR_PAGE,
                                 deps::Set::Dlss => paths::DLSS_PAGE,
+                                deps::Set::Xess => paths::XESS_PAGE,
                             };
                             let r = ui.add_enabled_ui(!busy && self.root.layer.is_some(), |ui| button(ui, self.t("get_it"), false, 60.0, 26.0)).inner;
                             if r.on_hover_text(format!("{}\n{url}", self.t("get_it_tip"))).clicked() {

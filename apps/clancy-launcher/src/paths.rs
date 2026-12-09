@@ -11,6 +11,7 @@ pub const RELEASE_DOWNLOAD: &str = "https://github.com/ka1qux/clancy-larp/releas
 pub const AGILITY_PAGE: &str = "https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.620.2";
 pub const FSR_PAGE: &str = "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/main/Kits/FidelityFX/signedbin";
 pub const DLSS_PAGE: &str = "https://github.com/NVIDIA/DLSS";
+pub const XESS_PAGE: &str = "https://github.com/intel/xess/releases/tag/v3.0.2";
 pub const GAME_EXE: &str = "game_scarlett_master.exe";
 /// The launcher's own file name in a packaged folder (not `clancy.exe`: a process of that name
 /// is the game to [`game_running`]).

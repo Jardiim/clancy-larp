@@ -14,6 +14,20 @@ pub fn has_dlss(layer: Option<&Layer>) -> bool {
     layer.is_some_and(|l| l.bin.join("dlss").join("nvngx_dlss.dll").is_file())
 }
 
+pub fn has_xess(layer: Option<&Layer>) -> bool {
+    layer.is_some_and(|l| l.bin.join("xess").join("libxess_fg.dll").is_file() && l.bin.join("xess").join("libxell.dll").is_file())
+}
+
+/// Intel's frame generation's multiplier for a choice of the picker (`xess 2x` to `4x`).
+fn xess_factor(choice: &str) -> Option<&'static str> {
+    match choice {
+        "xess 2x" => Some("2"),
+        "xess 3x" => Some("3"),
+        "xess 4x" => Some("4"),
+        _ => None,
+    }
+}
+
 pub fn has_agility(layer: Option<&Layer>) -> bool {
     layer.is_some_and(|l| l.bin.join("D3D12").join("D3D12Core.dll").is_file())
 }
@@ -157,6 +171,14 @@ pub fn environment(s: &Settings, layer: &Layer, files_written: bool, stamp: &str
     }
     if has_dlss(Some(layer)) {
         set(&mut e, "CLANCY_DLSS_PATH", bin.join("dlss").display().to_string());
+    }
+    // Intel's frame generation is a swap chain of its own, asked for by variable; the game's
+    // own frame generation stays off with it (`frame_generation`'s `_` arm).
+    if let Some(factor) = xess_factor(s.get("frame_generation"))
+        && has_xess(Some(layer))
+    {
+        set(&mut e, "CLANCY_XESS_FG", factor.into());
+        set(&mut e, "CLANCY_XESS_PATH", bin.join("xess").display().to_string());
     }
     if has_fsr(Some(layer)) {
         set(&mut e, "CLANCY_FSR_PATH", bin.join("fsr").display().to_string());
@@ -353,6 +375,29 @@ mod tests {
         set_ini_values(&p, &vec![("resolution", "2560x1440".into()), ("hdr", "1".into())]).unwrap();
         let t = std::fs::read_to_string(&p).unwrap();
         assert_eq!(t, "keep = 1\r\nResolution = a\r\nresolution = 2560x1440\r\nhdr = 1\r\n");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn intel_frame_generation_is_asked_for_by_variable_once_got() {
+        let d = scratch("xess");
+        let mut s = Settings::default();
+        s.set("frame_generation", "xess 3x");
+        // Not got: nothing asked of the layer, and the game's own frame generation is off.
+        let e = environment(&s, &layer_in(&d, true, false), true, "20260101-000000");
+        assert!(!e.iter().any(|(n, _)| n == "CLANCY_XESS_FG"));
+        let mut file = Values::new();
+        frame_generation(&mut file, s.get("frame_generation"));
+        assert_eq!(file, vec![("frame_generation", "off".to_owned())]);
+        // Got: its multiplier and its folder.
+        let xess = d.join("bin").join("xess");
+        std::fs::create_dir_all(&xess).unwrap();
+        std::fs::write(xess.join("libxess_fg.dll"), b"x").unwrap();
+        std::fs::write(xess.join("libxell.dll"), b"x").unwrap();
+        let e = environment(&s, &layer_in(&d, true, false), true, "20260101-000000");
+        let get = |k: &str| e.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
+        assert_eq!(get("CLANCY_XESS_FG"), Some("3"));
+        assert_eq!(get("CLANCY_XESS_PATH"), Some(xess.display().to_string().as_str()));
         let _ = std::fs::remove_dir_all(&d);
     }
 

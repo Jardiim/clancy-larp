@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 218] = [
+static EN: [(&str, &str); 220] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -41,7 +41,7 @@ static EN: [(&str, &str); 218] = [
     ("first_person_note", "F7 switches while playing"),
     ("found", "found"),
     ("framegen", "Frame generation"),
-    ("framegen_note", "Smoother, a little more latency. MVFG: the layer's own, any card"),
+    ("framegen_note", "Smoother, a little more latency. MVFG: the layer's own, any card. Intel XeSS: any card, once got (Game, status)"),
     ("fsr_missing", "not there: the game's own AA"),
     ("fsr_version", "FSR version"),
     ("fsr_version_note", "Newest: FSR 4 where the card has it"),
@@ -154,6 +154,7 @@ static EN: [(&str, &str); 218] = [
     ("st_fsr", "AMD FidelityFX (FSR), optional"),
     ("st_game", "Game folder"),
     ("st_layer", "Layer (clancy.exe)"),
+    ("st_xess", "Intel XeSS frame generation, optional"),
     ("subtitle", "Xbox Series compatibility layer for Windows (Direct3D 12)"),
     ("t_cache", "Shader cache"),
     ("t_cache_note", "Clear it only after an update that breaks it"),
@@ -226,9 +227,10 @@ static EN: [(&str, &str); 218] = [
     ("wait_note", "A new pipeline may show a frame late"),
     ("window", "Window mode"),
     ("window_note", "Alt+Enter switches while playing"),
+    ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 218] = [
+static PT: [(&str, &str); 220] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -262,7 +264,7 @@ static PT: [(&str, &str); 218] = [
     ("first_person_note", "F7 alterna durante o jogo"),
     ("found", "encontrado"),
     ("framegen", "Frame generation"),
-    ("framegen_note", "Mais fluido, um pouco mais de atraso. MVFG: o da camada, qualquer placa"),
+    ("framegen_note", "Mais fluido, um pouco mais de atraso. MVFG: o da camada, qualquer placa. Intel XeSS: qualquer placa, depois de baixado (Jogo, status)"),
     ("fsr_missing", "ausente: AA do próprio jogo"),
     ("fsr_version", "Versão do FSR"),
     ("fsr_version_note", "Mais nova: FSR 4 onde a placa tem"),
@@ -375,6 +377,7 @@ static PT: [(&str, &str); 218] = [
     ("st_fsr", "AMD FidelityFX (FSR), opcional"),
     ("st_game", "Pasta do jogo"),
     ("st_layer", "Camada (clancy.exe)"),
+    ("st_xess", "Geração de quadros Intel XeSS, opcional"),
     ("subtitle", "Camada de compatibilidade Xbox Series para Windows (Direct3D 12)"),
     ("t_cache", "Cache de shaders"),
     ("t_cache_note", "Limpe só depois de uma atualização que o quebre"),
@@ -447,6 +450,7 @@ static PT: [(&str, &str); 218] = [
     ("wait_note", "Um pipeline novo pode aparecer um frame depois"),
     ("window", "Modo de janela"),
     ("window_note", "Alt+Enter alterna durante o jogo"),
+    ("xess_missing", "ausente: Baixar (73 MB) para as opções de geração de quadros Intel XeSS"),
 ];
 
 /// The text of `key` in `lang` (the key itself where it has none, so that a missing one shows).
