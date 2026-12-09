@@ -89,15 +89,15 @@ pub(crate) fn block() -> u64 {
 }
 
 /// Whether the textures that are no targets are kept apart by size, each
-/// class in heaps of its own size (`CLANCY_TEXHEAP_SIZED=1`, `d3d12ma/shim.cpp`);
-/// off until measured.
+/// class in heaps of its own size (`d3d12ma/shim.cpp`); `CLANCY_TEXHEAP_SIZED=0`
+/// keeps them in one pool. On an 8 GB card's limits (g8-*, 09/12) the heaps
+/// held 165-222 MB free against 353-636 MB, and the card's use was ~120 MB
+/// lower at its peak, the frame rate the same.
 fn sized() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("CLANCY_TEXHEAP_SIZED").is_ok_and(|v| v.trim() == "1");
-        if on {
-            tracing::info!("placed textures: kept apart by size (CLANCY_TEXHEAP_SIZED)");
-        }
+        let on = !std::env::var("CLANCY_TEXHEAP_SIZED").is_ok_and(|v| v.trim() == "0");
+        tracing::info!(on, "placed textures: kept apart by size (CLANCY_TEXHEAP_SIZED)");
         on
     })
 }

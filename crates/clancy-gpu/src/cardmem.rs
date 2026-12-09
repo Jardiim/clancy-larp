@@ -483,7 +483,8 @@ pub(crate) fn line(a: &crate::hostmem::Account, kept: u64) -> String {
     let classes = CLASSES.iter().map(|&(class, name)| format!("{name} {}", mb(by[class as usize]))).collect::<Vec<_>>().join(", ");
     let heaps = crate::texheap::blocks().map_or(String::new(), |[blocks, pooled, all]| {
         format!(
-            "; the streamed textures' heaps: {blocks} of {} MB, {} MB in heaps of one texture",
+            "; the streamed textures' heaps: {blocks} ({} MB, of up to {} MB each), {} MB in heaps of one texture",
+            mb(pooled),
             mb(crate::texheap::block()),
             mb(all.saturating_sub(pooled))
         )

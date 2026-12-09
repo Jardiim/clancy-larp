@@ -330,10 +330,10 @@ fn spare_idle(empty_since: Option<u64>, now: u64) -> bool {
     empty_since.is_some_and(|since| now.saturating_sub(since) >= SPARE_IDLE_MS)
 }
 
-/// Whether [`trim_idle_card_spare`] runs (CLANCY_SPARE_TRIM=1); off until measured.
+/// Whether [`trim_idle_card_spare`] runs; CLANCY_SPARE_TRIM=0 keeps the spares.
 fn spare_trim_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("CLANCY_SPARE_TRIM").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| !std::env::var("CLANCY_SPARE_TRIM").is_ok_and(|v| v.trim() == "0"))
 }
 
 /// While the card's memory in use is at the layer's target or past it, the

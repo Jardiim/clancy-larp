@@ -387,6 +387,16 @@ within 0.6% (w64-a/b).
   AMD driver's cache emptied), #4179 (typed buffer views checked against the
   device's format support), #4418, #3292, #3307. Debug-layer run up-debug:
   0 errors, 0 exceptions, no buffer view read as null, the picture as before.
+- 09/12, 8 GB items from VODKA, on an 8 GB card's limits (--card-budget
+  7365 --stream-budget 2455), g8-*, diag build, the fixed start: the
+  streamed textures kept apart by size, each class in heaps of its own size,
+  least-memory placement (CLANCY_TEXHEAP_SIZED), with the idle spare card heap
+  released at the target (CLANCY_SPARE_TRIM, 1-2 releases a run): texture
+  heaps 968/992 MB with 165/222 MB free against 1120 MB with 353/636 MB free;
+  the card's use 8461/8604 MB on average (peak 8554/8690) against 8612/8667
+  (8672/8818); 17.7/18.2 fps median against 18.4/17.7, p99 119/119 ms against
+  145/126. Debug-layer run 0 errors, no exceptions in the five runs, the
+  pictures the same. Both on by default.
 
 ## Next
 

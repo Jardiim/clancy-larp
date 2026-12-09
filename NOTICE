@@ -39,7 +39,9 @@ code came from:
   frame cursor, by ZerefDragnee1l) and #2458 (XMA decoding on two threads,
   CLANCY_XMA_WORKERS, by larping-clanker). GPL-3.0-or-later.
 - VODKA (https://github.com/skuza-oss/vodka), by skuza, GPL-3.0-or-later: the
-  background CPU-speed opt-out (EcoQoS).
+  background CPU-speed opt-out (EcoQoS), the streamed textures' heaps kept
+  apart by size (CLANCY_TEXHEAP_SIZED) and the idle spare card heap released
+  (CLANCY_SPARE_TRIM).
 - The trees named in the NOTICE of the earlier Clancy (branch
   perf/optimization of this repository), for the work brought over from it.
 
