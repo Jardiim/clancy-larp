@@ -428,7 +428,10 @@ goes in it together:
   launcher, or the launcher under Wine), what the launcher's downloads
   (Agility SDK, FSR, XeSS) mean there, the README's Linux section, and
   upstream's Linux release notes (larpcity v1.3.1-linux-rc.1) read for
-  what they needed.
+  what they needed. Tested by players only (the user, 09/12: no Linux
+  machine here): ship it marked as a test build, with zip-logs and the
+  crash report as the way back, and a short checklist for testers (distro,
+  Proton or Wine version, card and driver, what worked).
 
 ## Next
 
