@@ -192,6 +192,73 @@ pub fn game_running() -> bool {
     }
 }
 
+/// The process ids of the running `clancy.exe` processes whose program is `exe` (this folder's
+/// game): a session that did not close keeps its files open, and a second game started over it
+/// fails (the files in use).
+pub fn game_processes_of(exe: &Path) -> Vec<u32> {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+    };
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
+    let want = exe.canonicalize().unwrap_or_else(|_| exe.to_path_buf());
+    let mut found = Vec::new();
+    // SAFETY: a snapshot of our own, walked with a sized entry; each process opened for a query
+    // only and closed; all handles closed at the end.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return found;
+        }
+        let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(snap, &mut entry) != 0;
+        while more {
+            let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+            if String::from_utf16_lossy(&entry.szExeFile[..len]).eq_ignore_ascii_case("clancy.exe") {
+                let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, entry.th32ProcessID);
+                if !h.is_null() {
+                    let mut buf = [0u16; 1024];
+                    let mut n = buf.len() as u32;
+                    if QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, buf.as_mut_ptr(), &mut n) != 0 {
+                        let path = PathBuf::from(String::from_utf16_lossy(&buf[..n as usize]));
+                        if path.canonicalize().unwrap_or(path) == want {
+                            found.push(entry.th32ProcessID);
+                        }
+                    }
+                    CloseHandle(h);
+                }
+            }
+            more = Process32NextW(snap, &mut entry) != 0;
+        }
+        CloseHandle(snap);
+    }
+    found
+}
+
+/// Ends the processes `pids` and waits (up to 5 s each) until they are gone; the ones that could
+/// not be ended.
+pub fn end_processes(pids: &[u32]) -> Vec<u32> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject};
+    let mut left = Vec::new();
+    for &pid in pids {
+        // SAFETY: a process opened to end it and wait for it, closed after.
+        unsafe {
+            let h = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, 0, pid);
+            if h.is_null() {
+                left.push(pid);
+                continue;
+            }
+            let ended = TerminateProcess(h, 1) != 0 && WaitForSingleObject(h, 5000) == 0;
+            CloseHandle(h);
+            if !ended {
+                left.push(pid);
+            }
+        }
+    }
+    left
+}
+
 /// Opens `target` (a page's address, a folder) the way Explorer would.
 pub fn open(target: &str) {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;

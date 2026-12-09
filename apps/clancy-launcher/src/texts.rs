@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 220] = [
+static EN: [(&str, &str); 222] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -103,6 +103,8 @@ static EN: [(&str, &str); 220] = [
     ("m_reco_same", "Your settings already match the suggestion for this PC ({0})."),
     ("m_reset", "Put every option back to its default? The game folder and the language are kept."),
     ("m_running", "The game is already running. Start another?"),
+    ("m_running_here", "Clancy from this folder is still running, maybe a session that did not close (its window may be gone). A second game over it fails to start, with its files in use. Close it and start the game?"),
+    ("m_running_stuck", "The running Clancy could not be closed. Close clancy.exe in the Task Manager (Ctrl+Shift+Esc), or restart the PC, then press PLAY again."),
     ("m_saves_copied", "The saves were copied. Start the game as usual and load your progress."),
     ("m_saves_failed", "The saves could not be copied ({0}). You can copy the data folder from the other Clancy folder by hand."),
     ("m_saves_found", "This Clancy folder has no game saves yet, and another Clancy folder beside it has some:\n\n{0}\n({1} save files, the newest from {2})\n\nCopy its saves and game settings here? The other folder is left as it is."),
@@ -230,7 +232,7 @@ static EN: [(&str, &str); 220] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 220] = [
+static PT: [(&str, &str); 222] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -326,6 +328,8 @@ static PT: [(&str, &str); 220] = [
     ("m_reco_same", "As suas configurações já são as sugeridas para este PC ({0})."),
     ("m_reset", "Voltar todas as opções ao padrão? A pasta do jogo e o idioma são mantidos."),
     ("m_running", "O jogo já está aberto. Abrir outro?"),
+    ("m_running_here", "O Clancy desta pasta ainda está aberto, talvez uma sessão que não fechou (a janela pode ter sumido). Um segundo jogo por cima dele não abre, com os arquivos em uso. Fechar e abrir o jogo?"),
+    ("m_running_stuck", "Não deu para fechar o Clancy aberto. Feche o clancy.exe no Gerenciador de Tarefas (Ctrl+Shift+Esc), ou reinicie o PC, e aperte JOGAR de novo."),
     ("m_saves_copied", "Os saves foram copiados. Abra o jogo normalmente e carregue o seu progresso."),
     ("m_saves_failed", "Não foi possível copiar os saves ({0}). Você pode copiar a pasta data da outra pasta do Clancy manualmente."),
     ("m_saves_found", "Esta pasta do Clancy ainda não tem saves do jogo, e outra pasta do Clancy ao lado dela tem:\n\n{0}\n({1} arquivos de save, o mais novo de {2})\n\nCopiar os saves e as configurações do jogo para cá? A outra pasta fica como está."),

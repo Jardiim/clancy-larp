@@ -213,6 +213,8 @@ enum Then {
     Reco(Vec<(&'static str, String)>),
     /// PLAY again from its check number `n` (see [`App::play`]).
     Play(u8),
+    /// This folder's game left running (`pids`), ended; then PLAY goes on.
+    EndGame(Vec<u32>),
     /// NVIDIA's shader heap: its file shown (true) or declined; then PLAY goes on.
     NvHeap(bool),
     Update(Release),
@@ -387,6 +389,14 @@ impl App {
                 }
             }
             Then::Play(n) => self.play(ctx, n),
+            Then::EndGame(pids) => {
+                let left = paths::end_processes(&pids);
+                if left.is_empty() {
+                    self.play(ctx, 4);
+                } else {
+                    self.say(self.t("m_running_stuck").to_owned(), Kind::Error);
+                }
+            }
             Then::NvHeap(show) => {
                 if show {
                     let cmd = self.root.dir.join("nvidia-shader-heap.cmd");
@@ -700,9 +710,16 @@ impl App {
             self.ask(self.t("m_agility"), Kind::Warning, Then::Play(3));
             return;
         }
-        if from <= 3 && paths::game_running() {
-            self.ask(self.t("m_running"), Kind::Warning, Then::Play(4));
-            return;
+        if from <= 3 {
+            let here = paths::game_processes_of(&layer.exe);
+            if !here.is_empty() {
+                self.ask(self.t("m_running_here"), Kind::Warning, Then::EndGame(here));
+                return;
+            }
+            if paths::game_running() {
+                self.ask(self.t("m_running"), Kind::Warning, Then::Play(4));
+                return;
+            }
         }
         if from <= 4 && self.nv_heap(&layer) {
             return;
