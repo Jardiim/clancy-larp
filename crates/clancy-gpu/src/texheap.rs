@@ -45,7 +45,13 @@ use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLA
 use windows::core::{HRESULT, Interface};
 
 unsafe extern "C" {
-    fn clancy_d3d12ma_create(device: *mut c_void, adapter: *mut c_void, block: u64, heaps: *mut *mut c_void) -> HRESULT;
+    fn clancy_d3d12ma_create(
+        device: *mut c_void,
+        adapter: *mut c_void,
+        block: u64,
+        sized: windows::core::BOOL,
+        heaps: *mut *mut c_void,
+    ) -> HRESULT;
     fn clancy_d3d12ma_texture(
         heaps: *mut c_void,
         device: *mut c_void,
@@ -82,6 +88,20 @@ pub(crate) fn block() -> u64 {
     })
 }
 
+/// Whether the textures that are no targets are kept apart by size, each
+/// class in heaps of its own size (`CLANCY_TEXHEAP_SIZED=1`, `d3d12ma/shim.cpp`);
+/// off until measured.
+fn sized() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("CLANCY_TEXHEAP_SIZED").is_ok_and(|v| v.trim() == "1");
+        if on {
+            tracing::info!("placed textures: kept apart by size (CLANCY_TEXHEAP_SIZED)");
+        }
+        on
+    })
+}
+
 /// The allocator and its pools (the shim's `Heaps`), kept for the run.
 struct Allocator(*mut c_void);
 // SAFETY: D3D12 Memory Allocator's allocator is made for use from any
@@ -102,7 +122,8 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
                     let adapter: IDXGIAdapter = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))?
                         .EnumAdapterByLuid(host.device.GetAdapterLuid())?;
                     let mut allocator = std::ptr::null_mut();
-                    clancy_d3d12ma_create(host.device.as_raw(), adapter.as_raw(), block(), &mut allocator).ok()?;
+                    clancy_d3d12ma_create(host.device.as_raw(), adapter.as_raw(), block(), sized().into(), &mut allocator)
+                        .ok()?;
                     Ok(Allocator(allocator))
                 })()
             };
