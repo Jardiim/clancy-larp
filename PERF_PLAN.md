@@ -445,6 +445,15 @@ within 0.6% (w64-a/b).
   timestamp read-backs 0.39 ms. What could be won is about 1 ms (~2.5%),
   most of it by sync changes (copies on the graphics queue) of the kind that
   removed RDNA 2 devices before, and under the runs' ±3% noise: not started.
+- 09/12, compute 8bbcbda6008eaa37 (1.39 ms a frame in release, the
+  second-heaviest compute), offline by the other session (08/12 dump, still
+  the current translation; RGA gfx1101): 8x4 groups (wave32 by size), 144
+  VGPRs, 96 SGPRs, no scratch, no spills, no LDS, 74 v_readfirstlane (39f0:
+  26,819), no waterfalls. One uniform outer loop (~80% of the ISA) with 307
+  scalar loads, 39 shadow samples (sample_c_lz in small per-lane PCF loops)
+  and 33 vmcnt(0) waits an iteration, a full drain at the back edge (the
+  compiler's; no barrier in the DXIL): latency-bound by the console
+  program's shape and its dispatch size. No translator lead.
 
 ## 1.7 (roadmap, 09/12)
 
