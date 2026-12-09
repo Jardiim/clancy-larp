@@ -41,13 +41,13 @@ fn add(place: Place, since: Instant) {
 /// One submission timed: every [`TIMES_EVERY`], the averages said and the sums begun again.
 fn submission_timed() {
     let n = TIMED.fetch_add(1, Ordering::Relaxed) + 1;
-    if n % TIMES_EVERY != 0 {
+    if !n.is_multiple_of(TIMES_EVERY) {
         return;
     }
     let sums: Vec<u64> = SUMS.iter().map(|s| s.swap(0, Ordering::Relaxed)).collect();
     let all: u64 = sums.iter().sum();
     let mut by: Vec<(usize, u64)> = sums.iter().copied().enumerate().filter(|&(_, us)| us > 0).collect();
-    by.sort_by(|a, b| b.1.cmp(&a.1));
+    by.sort_by_key(|&(_, us)| std::cmp::Reverse(us));
     let parts = by
         .iter()
         .map(|&(i, us)| format!("{} {:.0} us", NAMES[i], us as f64 / TIMES_EVERY as f64))
