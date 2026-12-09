@@ -661,8 +661,11 @@ impl App {
                 if play::has_xess(self.root.layer.as_ref()) {
                     // 3x and 4x are Intel's on its own cards only; elsewhere the library gives 2x.
                     let most: &[&str] = if self.has_intel_mfg { &["2", "3", "4"] } else { &["2"] };
+                    // Off Intel cards it is experimental: half the device removals of AMD cards on
+                    // 1.6.x had Intel's swap chain running (#100, #112, #116, #117, #137).
+                    let note = if self.has_intel_mfg { "" } else { " (experimental)" };
                     for &n in most {
-                        v.push((format!("xess {n}x"), format!("Intel XeSS {n}×")));
+                        v.push((format!("xess {n}x"), format!("Intel XeSS {n}×{note}")));
                     }
                 }
                 v
