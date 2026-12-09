@@ -1895,9 +1895,22 @@ pub(crate) fn private_resident() -> u64 {
 /// draws nothing at seconds per frame.
 static ON_FAILURE: OnceLock<fn(&str) -> !> = OnceLock::new();
 
-/// Sets what a host GPU failure does (the runtime's crash report).
+/// A host device that could not be made before [`on_failure`] was set: the
+/// report it is to end the run with (the device is first asked for at the
+/// start, before the title makes its own; #107, #108, #120: cards whose driver
+/// has no enhanced barriers went on to stop much later at a texture never
+/// made, "WaterTarget").
+static NO_DEVICE: OnceLock<String> = OnceLock::new();
+
+/// Sets what a host GPU failure does (the runtime's crash report). A host
+/// device already found missing ends the run here.
 pub fn on_failure(report: fn(&str) -> !) {
     let _ = ON_FAILURE.set(report);
+    if !cfg!(test)
+        && let Some(text) = NO_DEVICE.get()
+    {
+        report(text);
+    }
 }
 
 /// What the runtime prints with the diagnostics report, after the GPU side's
@@ -2059,11 +2072,14 @@ pub(crate) fn host() -> Option<&'static Host> {
             // With no device nothing draws, and the run ended later at a read of a texture the card
             // never made (#20: "no readback buffer ... (WaterTarget)", an RTX 3060 Laptop whose
             // driver offered no enhanced barriers). End it now with what to do; a test binary goes on.
+            let text = no_device_text(&e.to_string(), on_wine());
             if !cfg!(test)
                 && let Some(report) = ON_FAILURE.get()
             {
-                report(&no_device_text(&e.to_string(), on_wine()));
+                report(&text);
             }
+            // Ended by `on_failure` when the runtime sets it.
+            let _ = NO_DEVICE.set(text);
             None
         }
     })
