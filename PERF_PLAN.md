@@ -320,6 +320,33 @@ None gained, so none is kept (the cut rule); the patches are not committed.
   it only on a host whose CPU is the limit (Intel with few cores; AMD has
   clzero).
 
+### 09/12 night: copy packing, 32-lane forms, merged submissions
+
+The standard start moved (the saved progress of play sessions, the template
+gone): C:\dev\victory-state-template\7952987A was made again from the
+state of 09/12 (a parking lot by a building), restored before each run.
+Runs since are comparable with each other only; two baseline runs came
+within 0.6% (w64-a/b).
+
+- Small host copies packed four to a 256 KiB heap (#3169 ported, on on
+  every AMD card by the user's choice), pk-*: 3454 copies in 876 heaps,
+  none refused, the D3D12 debug layer clean; card memory and frame times
+  the same within the runs' noise on the RX 7800 XT (16 GB). The memory
+  it saves rests on upstream's 8 GB RX 6600 XT measure (~430 MB).
+- The ten compute programs whose 32-lane forms use about the registers of
+  the 64-lane ones (the other session's RGA survey; none spills in either
+  form), CLANCY_WAVE32_PROGRAMS, w32-*/w64-*, release 1.6.0: 28.27/28.01
+  fps median against 29.05/28.89 with the 64-lane forms, p99 47.6/45.3
+  against 45.7/42.7: about 3% slower. Not kept.
+- Merging consecutive title submissions (one ExecuteCommandLists and one
+  signal each, ~13 a frame): the card is about 100% busy by the layer's
+  count in 31 of 34 frame lines of each baseline run, so there is no idle
+  between submissions to win. Not started.
+- Next: the inverse of the 32-lane result, for the ~20 heavy compute
+  programs the translator makes 32-lane because the console runs them so
+  (39f0 among them, ~4 ms a frame together): their 64-lane forms, offline
+  first (RGA registers and scratch), then an A/B.
+
 ## Next
 
 - **Waterfall loops in compute 39f0e9aeb156a61c** (0.94 ms a frame at the
