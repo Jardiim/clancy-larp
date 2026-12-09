@@ -277,6 +277,49 @@ at the render size as anti-aliasing alone, 60 fps cap.
   NVMe). Kept on (the user, 08/12): nothing lost here; a driving script
   would measure it.
 
+### 08/12 evening: six tries for frame time, none kept
+
+All measured at d54499d (worktree C:\dev\loopwhy-wt, runs in
+C:\dev\loopwhy-run, the standard start: the roadside by the purple car).
+None gained, so none is kept (the cut rule); the patches are not committed.
+
+- The layer's own submission path is quiet in play. The diagnostics runs'
+  counters in the world (40 runs in clancy-larp-run, ds-*, sh-*, water*,
+  valuestats, 8gb-*, ...) are 0 a frame for: constant views copied on the
+  card (the ~600 a frame are bound in place), buffer barriers widened to a
+  UAV barrier on everything, settles for a blocking fence wait, compare
+  passes, host lists ended at a value write and the extra submission
+  groups they make, and waits behind the layer's sends (tile mappings
+  included). So the "between lists" times of CLANCY_CARD_TIMES are mostly
+  the measurement's own, and the frame is the programs' time on the card.
+- CLANCY_KEEP_WORLD_LOAD=1 against 0 (kw-*, two pairs, release): the
+  world's first frame 1.35-1.37 s and one ~0.95 s a second later in all
+  four (151 pipelines kept, the switch working); first 120 s median
+  32.6/33.1 against 32.6/34.8 ms, p99 43.7/46.7 against 43.9/47.3. The
+  spike is the title's own load at the cut from the loading screen.
+- 39f0e9aeb156a61c (CS_ScreenProbes_ActivateRays; the console runs it as
+  waves of 32 with 49 VGPRs), RGA gfx1101, three translator tries:
+  - The return the loop limit left in its 832-block loop: the latch is
+    reached through a block that only jumps, which folded_latch does not
+    follow. Following such runs (CLANCY_LOOP_EXIT_CHAIN) removed it:
+    256 VGPRs still, scratch 2,416 -> 2,368 B.
+  - Undefined values in place of zero on joins' dead edges
+    (CLANCY_DEAD_UNDEF): validates in all 26,148 programs, changes none of
+    the nine heaviest (39f0's 67 zero-fed phis are real zeros).
+  - The translation round-tripped (dxil-spirv --force-precise, SPIRV-Cross,
+    dxc), its bindings restored, as a replacement (rp-*): ISA 106k -> 34k
+    instructions, v_readfirstlane 26,902 -> 2,142, s_xor 16,030 -> 190,
+    still 256 VGPRs, scratch 3,040 B. On the card (CLANCY_CARD_TIMES, 48
+    reports each) 0.913 ms a frame against the translation's 0.819: slower.
+    The program is bound by its spills, not its instruction count.
+- clzero on this Intel host (the other session's rw-off-*): ~33,000 zeroing
+  loops a second in the world, one exception each, 5.8 KiB a loop
+  (190 MiB/s); an illegal-instruction exception and a vectored handler
+  cost 0.83 us here (a C benchmark), so ~1.5-2.5 ms of CPU a frame spread
+  over the title's threads (estimate). The frame is the card's here; worth
+  it only on a host whose CPU is the limit (Intel with few cores; AMD has
+  clzero).
+
 ## Next
 
 - **Waterfall loops in compute 39f0e9aeb156a61c** (0.94 ms a frame at the
@@ -295,7 +338,11 @@ at the render size as anti-aliasing alone, 60 fps cap.
   s_xor (exec masks of divergent branches) and 26,692 v_readfirstlane
   (uniform values taken back to SGPRs for branch tests). So the waterfall
   idea is not the fix; the cause is how AMD's compiler takes this
-  program's per-lane control flow (an open question, no fix at hand). 191ecaed66eea3b1 (1.1 ms) is a
+  program's per-lane control flow (an open question, no fix at hand).
+  08/12 evening: restructured control flow alone does not help (the
+  round trip above, slower); the 256 VGPRs and the spills stay. The open
+  question is which values the console keeps in SGPRs that the
+  translation makes per-lane. 191ecaed66eea3b1 (1.1 ms) is a
   hand-written HLSL replacement of the shadow cascades (6,548 lines): left.
 - Measured since (valuestats, 6 min): every wait compares with >= (code
   7), all on one address, ~1,500-3,500 a minute (under one a frame), and
@@ -305,7 +352,8 @@ at the render size as anti-aliasing alone, 60 fps cap.
   Next: whether consecutive title submissions with no signal or wait
   between them can go in one ExecuteCommandLists (count them first).
 - **Card-side waits for the title's memory values** (smaller than first
-  thought, see above): where a list
+  thought, see above; 08/12 evening: no host list ends at a value write in
+  the standard start, 0 a frame, so nothing to win there): where a list
   writes a value another queue waits for, cut it at that write too and
   signal a D3D12 fence there; the wait becomes the queue's Wait on that
   fence, and the part behind it is sent at once instead of when the CPU
