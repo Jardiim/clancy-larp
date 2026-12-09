@@ -407,6 +407,29 @@ within 0.6% (w64-a/b).
   lane pairs on 32-lane hosts: NVIDIA only, to check there). Debug-layer run
   of all of today's, defaults (up2-debug): 0 errors, 0 exceptions.
 
+## 1.7 (roadmap, 09/12)
+
+The release that translates every shader again, once (players wait the
+first start, as in 1.6.0), so everything that changes translated shaders
+goes in it together:
+- larp #3586 (inline ray queries: a negative TMin clamped), #3758 (control
+  flow simplified), #3883 (bitcast-only float phis retyped), #4584 (f16
+  interpolation destination and modifiers), 90cbf68 (the wave32 retry in
+  the rules key); #3758 and #3883 checked bit-exact first.
+- larp #432 (2fb7dd3 + ffc5094): six tiled-shadow programs out of lane
+  pairs on 32-lane hosts; changes the picture on NVIDIA only, so checked on
+  an NVIDIA card (foliage, fences, clothes) before it goes in.
+- A Linux version (the user, 09/12): Clancy under Proton/Wine with
+  vkd3d-proton. The code already has Wine paths (`host::on_wine`, the
+  sparse/tiled fallbacks, CLANCY_WINE_NO_SPARSE, LOOP_EXIT/JOIN_EDGES off
+  under Wine), carried from the larp-amd base, never run here. To do: a
+  Linux test machine (or a player who tests), a Linux zip (the same
+  clancy.exe, a launch script for Proton/Wine in place of the Windows
+  launcher, or the launcher under Wine), what the launcher's downloads
+  (Agility SDK, FSR, XeSS) mean there, the README's Linux section, and
+  upstream's Linux release notes (larpcity v1.3.1-linux-rc.1) read for
+  what they needed.
+
 ## Next
 
 - **Waterfall loops in compute 39f0e9aeb156a61c** (0.94 ms a frame at the
