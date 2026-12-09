@@ -437,6 +437,14 @@ within 0.6% (w64-a/b).
   not begun 0.85 ms (13.5 a frame), compute 191ecaed 1.3-1.7, 8bbcbda6 1.4,
   39f0 0.95, the draw 25ebc920+60aa3af5 0.88. Diag-build card shares are not
   to be used for "who waits for whom" again.
+- 09/12, the card's gaps in release (CLANCY_CARD_TIMES, a frame of ~34.8
+  ms): lists of one submission 0.82 ms (211 boundaries, ~4 us each, the
+  driver's), a submission sent and not begun 0.88 ms (behind a wait for the
+  copy queue 0.40 in 5.5, with no wait 0.48 in 8: the card ran dry before the
+  next submission), lists behind copies back 0.41 ms, the measure's own
+  timestamp read-backs 0.39 ms. What could be won is about 1 ms (~2.5%),
+  most of it by sync changes (copies on the graphics queue) of the kind that
+  removed RDNA 2 devices before, and under the runs' ±3% noise: not started.
 
 ## 1.7 (roadmap, 09/12)
 
