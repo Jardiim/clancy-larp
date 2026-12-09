@@ -53,8 +53,8 @@ const ZERO_BUDGET: u64 = 1 << 30;
 /// The answers a remembered region gives before it is forgotten, so that a
 /// region freed or protected meanwhile does not stay writable for long.
 const REGION_USES: u32 = 4096;
-/// The lengths a replaced instruction's short jump goes over: a `monitorx` (3) to a `clwb`.
-const REPLACED_LEN: std::ops::RangeInclusive<u64> = 3..=15;
+/// The lengths a `clwb` with a memory operand can have.
+const CLWB_LEN: std::ops::RangeInclusive<u64> = 4..=15;
 /// The bytes left in the faulting instruction's page from which the caller
 /// tells a `clwb` (it reads no further than the page).
 const CALLER_READS: u64 = 15;
@@ -136,7 +136,7 @@ impl Op {
             Op::Clwb { .. } => ("clwb", 1 << 6),
             Op::Extrq { .. } => ("extrq", 1 << 7),
             Op::Insertq { .. } => ("insertq", 1 << 8),
-            Op::Replaced => ("replaced", 1 << 9),
+            Op::Replaced => ("replaced clwb", 1 << 9),
         }
     }
 }
@@ -223,14 +223,10 @@ fn classify(bytes: &[u8], ip: u64) -> Decoded {
             _ => None,
         },
         Code::Jmp_rel8_64
-            if ins.len() == 2 && REPLACED_LEN.contains(&ins.near_branch_target().wrapping_sub(ip)) =>
+            if ins.len() == 2 && CLWB_LEN.contains(&ins.near_branch_target().wrapping_sub(ip)) =>
         {
             Some(Op::Replaced)
         }
-        // A `mwaitx` replaced by `pause; nop` ([`rewrite`]): a `pause` raises no
-        // illegal-instruction exception of its own, so one here was raised by the
-        // instruction before another thread replaced it.
-        Code::Pause => Some(Op::Replaced),
         _ => None,
     };
     Decoded { op, next, short }
@@ -533,7 +529,7 @@ pub(crate) unsafe fn emulate(ctx: &mut CONTEXT) -> i32 {
     }
     let count = EMULATED.fetch_add(1, Relaxed) + 1;
     if count >= REPORT_FROM && count.is_power_of_two() {
-        let names = ["clzero", "clzero loop", "rdpru", "rdpid", "monitorx", "mwaitx", "clwb", "extrq", "insertq", "replaced"];
+        let names = ["clzero", "clzero loop", "rdpru", "rdpid", "monitorx", "mwaitx", "clwb", "extrq", "insertq", "replaced clwb"];
         let by_kind: Vec<String> =
             names.iter().zip(&BY_KIND).map(|(n, c)| (n, c.load(Relaxed))).filter(|(_, c)| *c > 0).map(|(n, c)| format!("{n} {c}")).collect();
         tracing::debug!(
@@ -595,19 +591,8 @@ unsafe fn apply(ctx: &mut CONTEXT, op: Op, next: u64) -> bool {
             let Some(r) = gpr(ctx, reg) else { return false };
             *r = u64::from(processor);
         }
-        // Replaced where they are ([`rewrite`]), so that they fault once: `monitorx` by a
-        // jump over it (it arms nothing here), `mwaitx` by `pause; nop` (the wait it was here).
-        Op::Monitorx => {
-            if rewrite() {
-                let _ = unsafe { store_in_word(ctx.Rip, &[0xeb, 0x01]) };
-            }
-        }
-        Op::Mwaitx => {
-            std::hint::spin_loop();
-            if rewrite() {
-                let _ = unsafe { store_in_word(ctx.Rip, &[0xf3, 0x90, 0x90]) };
-            }
-        }
+        Op::Monitorx => {}
+        Op::Mwaitx => std::hint::spin_loop(),
         Op::Clwb { plain } => {
             let len = next.saturating_sub(ctx.Rip) as usize;
             // SAFETY: the instruction's bytes, which the processor fetched.
@@ -813,76 +798,34 @@ fn next_page_readable(rip: u64) -> bool {
 /// `len` bytes at `at` are code of the process.
 #[cfg(windows)]
 unsafe fn jump_over(at: u64, len: usize) -> bool {
+    let word = at & !7;
+    let shift = 8 * (at - word);
     // `EB rel8`: the displacement counts from the jump's end.
     let Some(Ok(displacement)) = len.checked_sub(2).map(i8::try_from) else {
         return false;
     };
-    // SAFETY: forwarded from the caller.
-    unsafe { store_in_word(at, &[0xeb, displacement as u8]) }
-}
-
-/// Whether instructions of the console's that fault on and on are replaced where they are
-/// (`CLANCY_INSN_REWRITE`, on unless `0`): `monitorx` and `mwaitx` (about 8 thousand
-/// exceptions a second in the world on an Intel i5-13600KF, `insn-kinds`), as `clwb` always is.
-#[cfg(windows)]
-fn rewrite() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("CLANCY_INSN_REWRITE").map_or(true, |v| v.trim() != "0"))
-}
-
-/// Writes `bytes` (at most 8) at `at`, in code another thread may be running: in one atomic
-/// store of the aligned 8-byte word they are in, which that thread sees whole or not at all
-/// (one that faulted before it finds the new bytes and runs them: [`Op::Replaced`]). False,
-/// the code as it was, where they cross the word, a replacement is under way, or the page
-/// cannot be made writable.
-///
-/// # Safety
-/// `bytes.len()` bytes at `at` are code of the process, an instruction of that length.
-#[cfg(windows)]
-unsafe fn store_in_word(at: u64, bytes: &[u8]) -> bool {
-    let word = at & !7;
-    let shift = 8 * (at - word);
-    let len = bytes.len() as u64;
-    if len == 0 || shift + 8 * len > 64 {
+    if shift > 48 {
         return false;
     }
     if REPLACING.swap(true, std::sync::atomic::Ordering::Acquire) {
         return false;
     }
-    let value = bytes.iter().rev().fold(0u64, |v, &b| v << 8 | u64::from(b)) << shift;
-    let mask = (if len == 8 { u64::MAX } else { (1u64 << (8 * len)) - 1 }) << shift;
+    let jump = (0xeb | u64::from(displacement as u8) << 8) << shift;
+    let mask = 0xffff << shift;
     let mut old = 0;
     // SAFETY: an aligned word of code, made writable while it changes and
     // given its protection back; the store is atomic, so a thread running
-    // the code sees the old instruction or the new one.
+    // the code sees the old instruction or the jump.
     let replaced = unsafe {
         let writable = VirtualProtect(word as *const _, 8, PAGE_EXECUTE_READWRITE, &mut old) != 0;
         if writable {
             let cell = AtomicU64::from_ptr(word as *mut u64);
-            let _ = cell.fetch_update(Relaxed, Relaxed, |v| Some((v & !mask) | value));
+            let _ = cell.fetch_update(Relaxed, Relaxed, |v| Some((v & !mask) | jump));
             VirtualProtect(word as *const _, 8, old, &mut old);
-            FlushInstructionCache(GetCurrentProcess(), at as *const _, bytes.len());
+            FlushInstructionCache(GetCurrentProcess(), at as *const _, 2);
         }
         writable
     };
     REPLACING.store(false, std::sync::atomic::Ordering::Release);
     replaced
-}
-
-#[cfg(test)]
-mod replaced_tests {
-    use super::{Op, classify};
-
-    #[test]
-    fn replaced_instructions_are_run_again() {
-        let ip = 0x1000;
-        // monitorx (0F 01 FA), mwaitx (0F 01 FB): emulated (and replaced).
-        assert_eq!(classify(&[0x0f, 0x01, 0xfa, 0x90], ip).op, Some(Op::Monitorx));
-        assert_eq!(classify(&[0x0f, 0x01, 0xfb, 0x90], ip).op, Some(Op::Mwaitx));
-        // A monitorx replaced by a jump over its last byte, a mwaitx by pause; nop.
-        assert_eq!(classify(&[0xeb, 0x01, 0xfa, 0x90], ip).op, Some(Op::Replaced));
-        assert_eq!(classify(&[0xf3, 0x90, 0x90, 0x90], ip).op, Some(Op::Replaced));
-        // A jump that goes over less than an instruction is not one of ours.
-        assert_eq!(classify(&[0xeb, 0x00, 0x90, 0x90], ip).op, None);
-    }
 }
