@@ -76,6 +76,18 @@ fn once(what: &'static str, destination: String) {
     }
 }
 
+/// The first HTTP connection refused to each host, at the normal level (the rest are
+/// [`once`]'s, at debug): a player's log then shows that the game's own crash reporter
+/// (`submit.backtrace.io`) or any other off-machine request did not leave the PC.
+fn said_blocked(host: &str, port: u16) {
+    static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    if said.len() < 16 && !said.iter().any(|h| h.eq_ignore_ascii_case(host)) {
+        tracing::info!(host, port, "network: an HTTP connection off this PC was refused (the console has no network here; nothing was sent)");
+        said.push(host.to_owned());
+    }
+}
+
 fn wsa_error(code: i32) {
     host!("ws2_32.dll", "WSASetLastError": extern "system" fn(i32))(code);
 }
@@ -728,6 +740,7 @@ pub extern "system" fn WinHttpConnect(
         && !loopback_name(&name)
     {
         once("HTTP connection blocked", format!("{name}:{port}"));
+        said_blocked(&name, port);
         // SAFETY: no pointers.
         unsafe { SetLastError(ERROR_WINHTTP_CANNOT_CONNECT) };
         return std::ptr::null_mut();
