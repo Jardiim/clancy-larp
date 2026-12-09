@@ -267,6 +267,12 @@ pub fn ask_generator(which: Option<u32>) {
     ASKED_GENERATOR.store(which.filter(|n| (1..=4).contains(n)).unwrap_or(0), Relaxed);
 }
 
+/// For the settings menu's frame generator entry: where Intel XeSS frame generation is chosen
+/// (the launcher, before the game opens: its swap chain is made at the start), while it is not on.
+pub fn xess_hint() -> String {
+    if crate::xefg::presents() { String::new() } else { clancy_core::i18n::text("status.xess_choose").to_owned() }
+}
+
 /// For the settings menu: how frame generation stands against what was
 /// asked for, and which generator generates; empty while none is asked for.
 pub fn status() -> String {
@@ -274,10 +280,8 @@ pub fn status() -> String {
     // generation wait until a run without it.
     if crate::xefg::presents() {
         return match crate::xefg::status() {
-            Some((version, shown)) => {
-                format!("Intel XeSS {version} {shown}x generates (CLANCY_XESS_FG); these entries count in a run without it.")
-            }
-            None => "Intel XeSS frame generation is on (CLANCY_XESS_FG), waiting for the upscaler's frames; these entries count in a run without it.".to_owned(),
+            Some((version, shown)) => clancy_core::i18n::format("status.xess_on", &[&version, &shown]),
+            None => clancy_core::i18n::text("status.xess_waiting").to_owned(),
         };
     }
     let asked = asked();

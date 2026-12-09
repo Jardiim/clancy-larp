@@ -409,7 +409,11 @@ fn ours_status(target: Target) -> String {
         Target::Exposure => clancy_gpu::planes::exposure_status(),
         Target::Borderless => clancy_gpu::borderless_status(),
         Target::HudPlacement | Target::HudScale => String::new(),
-        Target::FrameGenerator => clancy_gpu::dlssfg::status(),
+        Target::FrameGenerator => {
+            let said = clancy_gpu::dlssfg::status();
+            let hint = clancy_gpu::dlssfg::xess_hint();
+            if said.is_empty() || hint.is_empty() { said + &hint } else { format!("{said} {hint}") }
+        }
         Target::TextureDetail => clancy_gpu::cardmem::texture_drop_status(),
         Target::NvapiCvv => clancy_gpu::nvapi::status(),
         Target::Language | Target::FirstPerson | Target::DarnerMouse | Target::Field { .. } | Target::OutputSize { .. } => {
