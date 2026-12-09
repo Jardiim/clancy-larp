@@ -17,13 +17,22 @@ pub fn check(heap: Option<Option<u32>>) {
     if let Some(heap_mb) = heap
         && heap_mb.is_none_or(|mb| mb < 1024) {
             eprintln!("{}", clancy_core::i18n::text("advisor.nv_heap_warn"));
-            eprintln!("{}", clancy_core::i18n::text("advisor.nv_heap_fix"));
+            eprintln!("{}", nv_heap_fix(std::env::current_exe().ok().as_deref()));
         }
 
     // 2. SMBIOS Type 17 RAM speed vs rated speed check (XMP/EXPO off detection)
     if let Some((configured, rated)) = check_ram_below_rated() {
         eprintln!("{}", clancy_core::i18n::format("advisor.ram_below_rated", &[&configured, &rated]));
     }
+}
+
+/// The shader heap fix as a command that runs when pasted into any
+/// PowerShell. An administrator PowerShell starts in `System32`, where a
+/// bare `clancy.exe` is not found, so the hint names this `clancy.exe` in full.
+#[cfg(any(windows, test))]
+fn nv_heap_fix(exe: Option<&std::path::Path>) -> String {
+    let exe = exe.map_or_else(|| "clancy.exe".to_owned(), |path| path.display().to_string());
+    clancy_core::i18n::format("advisor.nv_heap_fix", &[&exe])
 }
 
 #[cfg(not(windows))]
@@ -110,6 +119,21 @@ fn parse_smbios_ram_below_rated(data: &[u8]) -> Option<(u16, u16)> {
 #[cfg(test)]
 mod tests {
     use super::parse_smbios_ram_below_rated;
+
+    #[test]
+    fn heap_fix_names_this_clancy_exe_in_full() {
+        let exe = std::path::Path::new(r"C:\Games\My Clancy\Clancy\bin\clancy.exe");
+        let hint = super::nv_heap_fix(Some(exe));
+        assert!(
+            hint.contains(r#"& "C:\Games\My Clancy\Clancy\bin\clancy.exe" nv-profile --mb 2048"#),
+            "{hint}"
+        );
+    }
+
+    #[test]
+    fn heap_fix_without_a_path_still_gives_a_command() {
+        assert!(super::nv_heap_fix(None).contains(r#"& "clancy.exe" nv-profile --mb 2048"#));
+    }
 
     fn type17(mem_size: u16, rated: u16, configured: u16, strings: &[u8]) -> Vec<u8> {
         let mut t = vec![0u8; 0x28];
