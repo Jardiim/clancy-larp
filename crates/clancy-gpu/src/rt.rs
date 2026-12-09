@@ -2631,38 +2631,6 @@ fn describe(g: u64, stand_in: u64) -> Result<Described, Refusal> {
     Ok(Described { desc, index_format, vertex_format, transform, indices, vertices, ib, vb, stride, swap })
 }
 
-/// Whether structures are built for traversal speed (CLANCY_RT_FAST_TRACE=1): top levels and
-/// bottom levels the title never updates ask the driver for a slower build and a faster trace.
-/// The same structure either way (same geometry, same hits), only its inner layout. Off by
-/// default until measured.
-fn fast_trace_on() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| {
-        let on = std::env::var("CLANCY_RT_FAST_TRACE").is_ok_and(|v| matches!(v.trim(), "1" | "on"));
-        if on {
-            tracing::info!("host ray tracing: structures built to trace fast (CLANCY_RT_FAST_TRACE)");
-        }
-        on
-    })
-}
-
-/// The build flags with the traversal preference of [`fast_trace_on`]: one answer for the
-/// prebuild, the build and the update of a structure, so the sizes the title was told hold.
-fn fast_trace(top: bool, flags: u32) -> u32 {
-    fast_trace_with(fast_trace_on(), top, flags)
-}
-
-fn fast_trace_with(on: bool, top: bool, flags: u32) -> u32 {
-    const ALLOW_UPDATE: u32 = 0x1;
-    const PREFER_FAST_TRACE: u32 = 0x4;
-    const PREFER_FAST_BUILD: u32 = 0x8;
-    if on && (top || flags & ALLOW_UPDATE == 0) {
-        (flags & !PREFER_FAST_BUILD) | PREFER_FAST_TRACE
-    } else {
-        flags
-    }
-}
-
 /// D3D12 inputs of a structure: `count` instances at `instances` for a top level, `geometries`
 /// for a bottom level. The prebuild and the build make theirs here.
 fn host_inputs(
@@ -2678,7 +2646,7 @@ fn host_inputs(
         } else {
             D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL
         },
-        Flags: D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS(fast_trace(top, flags) as i32),
+        Flags: D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS(flags as i32),
         NumDescs: if top { count } else { geometries.len() as u32 },
         DescsLayout: D3D12_ELEMENTS_LAYOUT_ARRAY,
         Anonymous: if top {
@@ -2983,32 +2951,6 @@ fn next_indexed<'a, T>(items: &'a [(usize, T)], cursor: &mut usize, index: usize
     }
     *cursor += 1;
     Some(item)
-}
-
-#[cfg(test)]
-mod fast_trace_tests {
-    use super::fast_trace_with;
-
-    #[test]
-    fn off_keeps_the_title_flags() {
-        for flags in [0, 0x1, 0x2, 0x8, 0x9, 0x20, 0x21] {
-            assert_eq!(fast_trace_with(false, true, flags), flags);
-            assert_eq!(fast_trace_with(false, false, flags), flags);
-        }
-    }
-
-    #[test]
-    fn on_prefers_trace_for_tops_and_static_bottoms() {
-        // A top level, updatable or not, and with an update in progress.
-        assert_eq!(fast_trace_with(true, true, 0x1), 0x5);
-        assert_eq!(fast_trace_with(true, true, 0x21), 0x25);
-        // Fast build is replaced, other bits kept.
-        assert_eq!(fast_trace_with(true, true, 0x8 | 0x2), 0x4 | 0x2);
-        // A static bottom level.
-        assert_eq!(fast_trace_with(true, false, 0x2), 0x6);
-        // An updatable bottom level keeps the title's choice.
-        assert_eq!(fast_trace_with(true, false, 0x9), 0x9);
-    }
 }
 
 #[cfg(test)]
