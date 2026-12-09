@@ -380,6 +380,13 @@ within 0.6% (w64-a/b).
     read; the same output as the stateless walk, tested).
   - #2458: XMA voices on two threads, CLANCY_XMA_WORKERS=2, off by default:
     for slower processors; nothing to measure on this one.
+- 09/12, larp main carried: #4434 (pipeline workers pass over a graphics
+  pipeline whose new shader another worker compiles first, both our lanes;
+  CLANCY_PIPELINE_SCAN=0 takes them in order; upstream measured -14% process
+  time on NVIDIA with a cold driver cache, not measured here: that needs the
+  AMD driver's cache emptied), #4179 (typed buffer views checked against the
+  device's format support), #4418, #3292, #3307. Debug-layer run up-debug:
+  0 errors, 0 exceptions, no buffer view read as null, the picture as before.
 
 ## Next
 
