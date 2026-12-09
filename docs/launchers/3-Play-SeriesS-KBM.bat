@@ -60,5 +60,11 @@ pushd "%CLANCY_ROOT%"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$log = Join-Path (Join-Path $env:CLANCY_ROOT 'logs') ('clancy-seriess-kbm-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date)); Write-Host ('Log: ' + $log); & (Join-Path $env:CLANCY_ROOT 'bin\clancy.exe') run $env:CLANCY_GAME_EXE --console series-s --execute 2>&1 | Tee-Object -LiteralPath $log; exit $LASTEXITCODE"
 set "RC=%ERRORLEVEL%"
 popd
-if not "%RC%"=="0" pause
+if not "%RC%"=="0" (
+    echo.
+    echo Clancy ended with code %RC%. Bundling the logs for a bug report:
+    "%CLANCY_ROOT%\bin\clancy.exe" zip-logs
+    echo Attach the zip named above to your report. Review it for personal information first.
+    pause
+)
 exit /b %RC%
