@@ -238,6 +238,10 @@ pub fn environment(s: &Settings, layer: &Layer, files_written: bool, stamp: &str
         "off" => set(&mut e, "CLANCY_AUDIO_LOCK", "0".into()),
         _ => {}
     }
+    // The weather fix (experimental, off by default): asked for here, else F10 and settings.ini decide.
+    if s.on("weather_fix") {
+        set(&mut e, "CLANCY_WEATHER_FIX", "1".into());
+    }
     if s.on("metrics") {
         set(&mut e, "CLANCY_METRICS", layer.home.join("logs").join(format!("metrics-{stamp}.csv")).display().to_string());
     }
@@ -417,6 +421,18 @@ mod tests {
         let get = |k: &str| e.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
         assert_eq!(get("CLANCY_XESS_FG"), Some("3"));
         assert_eq!(get("CLANCY_XESS_PATH"), Some(xess.display().to_string().as_str()));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_weather_fix_is_asked_for_only_when_turned_on() {
+        let d = scratch("weather");
+        let mut s = Settings::default();
+        let e = environment(&s, &layer_in(&d, false, false), true, "20260101-000000");
+        assert!(!e.iter().any(|(n, _)| n == "CLANCY_WEATHER_FIX"));
+        s.set("weather_fix", "on");
+        let e = environment(&s, &layer_in(&d, false, false), true, "20260101-000000");
+        assert!(e.iter().any(|(n, v)| n == "CLANCY_WEATHER_FIX" && v == "1"));
         let _ = std::fs::remove_dir_all(&d);
     }
 

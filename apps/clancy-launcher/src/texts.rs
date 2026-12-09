@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 222] = [
+static EN: [(&str, &str); 225] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -69,6 +69,7 @@ static EN: [(&str, &str); 222] = [
     ("grp_pad", "Gamepad"),
     ("grp_pipelines", "Shaders and pipelines"),
     ("grp_status", "Status"),
+    ("grp_weather", "Weather (experimental)"),
     ("grp_window", "Window and picture"),
     ("hdr", "HDR10 output"),
     ("hdr_note", "Rec.2100 PQ; needs HDR on in Windows. Off: SDR, gamma 2.4"),
@@ -227,12 +228,14 @@ static EN: [(&str, &str); 222] = [
     ("v_xbox", "Xbox (the game's own)"),
     ("wait", "Pipeline wait per frame"),
     ("wait_note", "A new pipeline may show a frame late"),
+    ("weather", "Weather fix"),
+    ("weather_note", "Experimental, off by default. The game's weather can stay on one kind (often clear and sunny) and its season on the first chapter's winter for a whole playthrough; this lets go of weather a script left stuck and moves the season with the story. Game build 1.0.2.1 only; read at the start. Back up your saves first: saves made afterwards keep the new season, and turning it off does not take it back."),
     ("window", "Window mode"),
     ("window_note", "Alt+Enter switches while playing"),
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 222] = [
+static PT: [(&str, &str); 225] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -294,6 +297,7 @@ static PT: [(&str, &str); 222] = [
     ("grp_pad", "Controle"),
     ("grp_pipelines", "Shaders e pipelines"),
     ("grp_status", "Status"),
+    ("grp_weather", "Clima (experimental)"),
     ("grp_window", "Janela e imagem"),
     ("hdr", "Saída HDR10"),
     ("hdr_note", "Rec.2100 PQ; precisa do HDR ligado no Windows. Desligado: SDR, gama 2,4"),
@@ -452,6 +456,8 @@ static PT: [(&str, &str); 222] = [
     ("v_xbox", "Xbox (os do próprio jogo)"),
     ("wait", "Espera por pipeline por frame"),
     ("wait_note", "Um pipeline novo pode aparecer um frame depois"),
+    ("weather", "Correção do clima"),
+    ("weather_note", "Experimental, desligada por padrão. O clima do jogo pode ficar preso num tipo só (muitas vezes céu limpo) e a estação no inverno do primeiro capítulo durante toda a campanha; isto solta o clima que um script deixou travado e faz a estação acompanhar a história. Só na build 1.0.2.1 do jogo; vale ao abrir. Faça backup dos saves antes: os saves feitos depois guardam a nova estação, e desligar não a desfaz."),
     ("window", "Modo de janela"),
     ("window_note", "Alt+Enter alterna durante o jogo"),
     ("xess_missing", "ausente: Baixar (73 MB) para as opções de geração de quadros Intel XeSS"),
