@@ -9,6 +9,7 @@ mod census;
 mod copyback;
 #[cfg(windows)]
 mod fetch;
+mod fgtools;
 mod heap_events;
 mod hooks;
 mod host_name;
