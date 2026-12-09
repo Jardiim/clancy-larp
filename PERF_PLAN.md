@@ -423,6 +423,20 @@ within 0.6% (w64-a/b).
     gain from the title's options on this PC: the frame is not the card's.
   - Next: the per-draw CPU cost of recording (allocations, locks), after the
     card's idle share is checked in a release build.
+- 09/12, correction: the frame does NOT wait for the CPU in a release
+  build. The diag build's counters slow the CPU side so much that there the
+  card is ~75% busy and the submitting thread spends ~20 ms a frame in
+  "card copies sent up"; in release (CLANCY_SUBMIT_TIMES, new, any build) a
+  submission takes ~0.22 ms (texture_send 50 us, make_waiting 35, small_send
+  34, preludes 33, execute 25, steps 20), ~2 ms a frame, and the card's time
+  (CLANCY_CARD_TIMES) is 34.0-34.2 ms a frame of a ~34.8 ms frame (28.7 fps):
+  the card is busy the whole frame. CPU-side work (#4477, #4178, recording
+  cost) cannot move the frame rate on this PC; it may on 6-core CPUs.
+  The card's frame, heaviest: FSR at native size 2.1 ms (the user's
+  anti-aliasing choice), gaps between lists 1.7 ms + a submission sent and
+  not begun 0.85 ms (13.5 a frame), compute 191ecaed 1.3-1.7, 8bbcbda6 1.4,
+  39f0 0.95, the draw 25ebc920+60aa3af5 0.88. Diag-build card shares are not
+  to be used for "who waits for whom" again.
 
 ## 1.7 (roadmap, 09/12)
 

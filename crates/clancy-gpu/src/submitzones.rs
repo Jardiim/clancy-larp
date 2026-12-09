@@ -12,8 +12,60 @@
 //! began.
 //! A reader of the trace finds the frames by "the title's present".
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 use clancy_tracy::Zone;
+
+/// Time a submission's stages in any build (`CLANCY_SUBMIT_TIMES=1`): each
+/// stage's wall time on the submitting thread, summed, said in the log every
+/// [`TIMES_EVERY`] submissions as an average a submission. Off, one load of a
+/// flag a stage change.
+fn timing() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("CLANCY_SUBMIT_TIMES").is_ok_and(|v| v.trim() == "1"))
+}
+
+const PLACES: usize = Place::FrameWait as usize + 1;
+const TIMES_EVERY: u64 = 1000;
+/// Microseconds summed by stage, and the submissions timed.
+static SUMS: [AtomicU64; PLACES] = [const { AtomicU64::new(0) }; PLACES];
+static TIMED: AtomicU64 = AtomicU64::new(0);
+
+/// The stage being timed on this thread and when it began.
+fn add(place: Place, since: Instant) {
+    SUMS[place as usize].fetch_add(since.elapsed().as_micros() as u64, Ordering::Relaxed);
+}
+
+/// One submission timed: every [`TIMES_EVERY`], the averages said and the sums begun again.
+fn submission_timed() {
+    let n = TIMED.fetch_add(1, Ordering::Relaxed) + 1;
+    if n % TIMES_EVERY != 0 {
+        return;
+    }
+    let sums: Vec<u64> = SUMS.iter().map(|s| s.swap(0, Ordering::Relaxed)).collect();
+    let all: u64 = sums.iter().sum();
+    let mut by: Vec<(usize, u64)> = sums.iter().copied().enumerate().filter(|&(_, us)| us > 0).collect();
+    by.sort_by(|a, b| b.1.cmp(&a.1));
+    let parts = by
+        .iter()
+        .map(|&(i, us)| format!("{} {:.0} us", NAMES[i], us as f64 / TIMES_EVERY as f64))
+        .collect::<Vec<_>>()
+        .join(", ");
+    tracing::info!(
+        "submission stages (CLANCY_SUBMIT_TIMES), average of {TIMES_EVERY} submissions: {:.0} us in all; {parts}",
+        all as f64 / TIMES_EVERY as f64
+    );
+}
+
+/// The stages' names for the timing line, by `Place as usize`.
+const NAMES: [&str; PLACES] = [
+    "lock", "plan", "late_blocked", "sweep", "make_waiting", "write-watch asking", "steps", "preludes",
+    "flushes", "snapshots", "pieces_send", "texture_send", "small_send", "card_before", "execute",
+    "after the send", "waited-for", "queue", "join", "most", "land", "release", "present", "signal",
+    "wait", "frame wait",
+];
 
 /// A place or stage that has a zone.
 #[derive(Clone, Copy)]
@@ -87,6 +139,8 @@ pub(crate) enum Kind {
 thread_local! {
     /// The zone of the stage this thread is in.
     static STAGE: RefCell<Option<Zone>> = const { RefCell::new(None) };
+    /// With [`timing`]: the stage of the submission this thread is in, and since when.
+    static TIMED_STAGE: Cell<Option<(Place, Instant)>> = const { Cell::new(None) };
 }
 
 fn of(place: Place) -> Zone {
@@ -129,30 +183,42 @@ fn of(place: Place) -> Zone {
 pub(crate) struct Opened {
     zone: Option<Zone>,
     outer: Option<Zone>,
+    /// A submission whose stages are timed ([`timing`]).
+    timed: bool,
 }
 
 /// In `place` until the guard goes.
 pub(crate) fn enter(place: Place) -> Opened {
     if !clancy_tracy::ON {
-        return Opened { zone: None, outer: None };
+        return Opened { zone: None, outer: None, timed: false };
     }
     let zone = of(place);
     let outer = STAGE.with(|s| s.take());
-    Opened { zone: Some(zone), outer }
+    Opened { zone: Some(zone), outer, timed: false }
 }
 
 /// `Host::submit` until the guard goes: its first stage is the lock.
 pub(crate) fn submission() -> Opened {
+    let timed = timing();
+    if timed {
+        TIMED_STAGE.with(|t| t.set(Some((Place::Lock, Instant::now()))));
+    }
     if !clancy_tracy::ON {
-        return Opened { zone: None, outer: None };
+        return Opened { zone: None, outer: None, timed };
     }
     let zone = clancy_tracy::zone!("submission");
     let outer = STAGE.with(|s| s.replace(Some(of(Place::Lock))));
-    Opened { zone: Some(zone), outer }
+    Opened { zone: Some(zone), outer, timed }
 }
 
 impl Drop for Opened {
     fn drop(&mut self) {
+        if self.timed {
+            if let Some((place, since)) = TIMED_STAGE.with(|t| t.take()) {
+                add(place, since);
+            }
+            submission_timed();
+        }
         if !clancy_tracy::ON {
             return;
         }
@@ -167,6 +233,14 @@ impl Drop for Opened {
 
 /// The next stage of a submission (or the next part of a place).
 pub(crate) fn to(place: Place) {
+    if timing() {
+        TIMED_STAGE.with(|t| {
+            if let Some((was, since)) = t.get() {
+                add(was, since);
+                t.set(Some((place, Instant::now())));
+            }
+        });
+    }
     if !clancy_tracy::ON {
         return;
     }
