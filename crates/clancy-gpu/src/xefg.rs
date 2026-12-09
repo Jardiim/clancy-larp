@@ -401,6 +401,13 @@ pub(crate) fn swap_chain(
         multiplier = interpolated + 1,
         "XeSS frame generation: its swap chain presents"
     );
+    if asked() > props.max_supported_interpolations + 1 {
+        tracing::warn!(
+            asked = asked(),
+            most = props.max_supported_interpolations + 1,
+            "XeSS frame generation: 3x and 4x are Intel's on its own cards only; this card gets 2x from Intel's library"
+        );
+    }
     *held() = Some(Running { fg, xell, id: 0, flags, enabled: false, tagged: false, slept: None, meter: Meter::new() });
     SHOWN_EACH.store(0, Relaxed);
     // SAFETY: the SDK hands out an IDXGISwapChain4 with a reference for us.

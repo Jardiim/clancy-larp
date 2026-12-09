@@ -241,6 +241,7 @@ pub struct App {
     s: Settings,
     saved: Settings,
     has_nvidia: bool,
+    has_intel_mfg: bool,
     hw: Option<Hardware>,
     hw_rx: Option<Receiver<Hardware>>,
     page: usize,
@@ -273,6 +274,7 @@ impl App {
             s,
             lang,
             has_nvidia: system::has_nvidia(),
+            has_intel_mfg: system::has_intel_mfg(),
             hw: None,
             hw_rx: Some(rx),
             page,
@@ -657,7 +659,9 @@ impl App {
                     v.push(("dlss 2x".into(), "DLSS 2×".into()));
                 }
                 if play::has_xess(self.root.layer.as_ref()) {
-                    for n in ["2", "3", "4"] {
+                    // 3x and 4x are Intel's on its own cards only; elsewhere the library gives 2x.
+                    let most: &[&str] = if self.has_intel_mfg { &["2", "3", "4"] } else { &["2"] };
+                    for &n in most {
                         v.push((format!("xess {n}x"), format!("Intel XeSS {n}×")));
                     }
                 }
