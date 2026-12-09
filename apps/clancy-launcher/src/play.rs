@@ -269,11 +269,20 @@ pub fn arguments(s: &Settings) -> Vec<String> {
         "--console".to_owned(),
         s.get("console").to_owned(),
     ];
-    if matches!(s.get("stream_budget"), "3000" | "2500" | "2000") {
+    if let Some(mb) = stream_budget(s.get("stream_budget")) {
         a.push("--stream-budget".to_owned());
-        a.push(s.get("stream_budget").to_owned());
+        a.push(mb.to_string());
     }
     a
+}
+
+/// The stream budget a settings value asks for: any number of megabytes from 2000 to 16000 (the
+/// picker's 2000, 2500 and 3000, or one typed into the settings file, as 2800 in #129, which was
+/// dropped before); `default` and anything else leave the automatic budget. Lower budgets are not
+/// passed: they starve the title's scripted prestreams into its own stop (0x80000003 at
+/// +0x2279daa, #95, #17 at 1500).
+fn stream_budget(value: &str) -> Option<u32> {
+    value.trim().parse::<u32>().ok().filter(|mb| (2000..=16000).contains(mb))
 }
 
 /// Writes the game's files (where the title id is known) and starts `clancy.exe` with the
@@ -313,6 +322,16 @@ pub fn start(s: &Settings, layer: &Layer) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stream_budget_is_any_number_from_2000_to_16000() {
+        assert_eq!(super::stream_budget("2800"), Some(2800));
+        assert_eq!(super::stream_budget(" 3000 "), Some(3000));
+        assert_eq!(super::stream_budget("2000"), Some(2000));
+        assert_eq!(super::stream_budget("1500"), None);
+        assert_eq!(super::stream_budget("default"), None);
+        assert_eq!(super::stream_budget("20000"), None);
+    }
     use std::path::PathBuf;
 
     fn layer_in(dir: &Path, fsr: bool, dlss: bool) -> Layer {
