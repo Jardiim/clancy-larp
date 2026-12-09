@@ -39,8 +39,7 @@ code came from:
   frame cursor, by ZerefDragnee1l) and #2458 (XMA decoding on two threads,
   CLANCY_XMA_WORKERS, by larping-clanker). GPL-3.0-or-later.
 - VODKA (https://github.com/skuza-oss/vodka), by skuza, GPL-3.0-or-later: the
-  fast-trace build preference of ray tracing's structures
-  (CLANCY_RT_FAST_TRACE) and the background CPU-speed opt-out (EcoQoS).
+  background CPU-speed opt-out (EcoQoS).
 - The trees named in the NOTICE of the earlier Clancy (branch
   perf/optimization of this repository), for the work brought over from it.
 
