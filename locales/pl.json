@@ -473,6 +473,8 @@
         "setting.vehicle_texture_limit.label": "Limit tekstur pojazdów",
         "setting.vignette.about": "Przyciemnione rogi i krawędzie obrazu, także podczas celowania i szybkiej jazdy. Wyłączenie je usuwa. Tylko wersja 1.0.2.1.",
         "setting.vignette.label": "Winietowanie",
+        "setting.vsync.about": "Każda klatka czeka na odświeżenie ekranu: bez tearingu, nieco większe opóźnienie sterowania. Wył.: klatki trafiają na ekran od razu, lepszy wybór z G-SYNC lub FreeSync (z limitem FPS nieco poniżej częstotliwości ekranu).",
+        "setting.vsync.label": "V-Sync",
         "setting.volumetrics_lighting_quality.about": "Jakość oświetlenia efektów wolumetrycznych.",
         "setting.volumetrics_lighting_quality.label": "Oświetlenie wolumetryczne",
         "setting.volumetrics_raymarch_resolution_unclamped.about": "Ray marching efektów wolumetrycznych w nieograniczonej rozdzielczości.",

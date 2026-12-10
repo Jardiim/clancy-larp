@@ -159,6 +159,8 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     file.push(("texture_detail", s.get("texture_detail").into()));
     file.push(("texture_upgrades_a_frame", s.get("texture_upgrades").into()));
     file.push(("first_person", s.get("first_person").into()));
+    // V-Sync: the F10 menu's own switch (each present waits for the screen's refresh).
+    file.push(("vsync", s.get("vsync").into()));
     if s.get("window_mode") != "fullscreen" {
         menu.push(("display_mode", s.get("window_mode").into()));
     }

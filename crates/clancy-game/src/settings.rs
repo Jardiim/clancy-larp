@@ -82,6 +82,9 @@ pub enum Target {
     /// The title's lens flares (`clancy_hle::screenfx`): 0 left out, 1 as
     /// the title draws them.
     LensFlares,
+    /// V-Sync (`clancy_gpu::host::set_vsync`): 0 frames go to the screen when made
+    /// (tearing allowed where the system has it), 1 each waits for the screen's refresh.
+    VSync,
     /// The gameplay camera's horizontal field of view at 16:9 in one view,
     /// degrees (`clancy_hle::fov`).
     Fov(FovView),
@@ -121,6 +124,7 @@ impl Target {
             Target::FirstPerson => Some("off"),
             Target::WeatherFix => Some("off"),
             Target::Vignette | Target::FilmGrain | Target::LensFlares => Some("on"),
+            Target::VSync => Some("off"),
             Target::Fov(_) => Some("the title's own"),
         }
     }
@@ -151,6 +155,7 @@ impl Target {
             | Target::Vignette
             | Target::FilmGrain
             | Target::LensFlares
+            | Target::VSync
             | Target::Fov(_)
             | Target::Language => false,
         }
@@ -624,6 +629,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: SWITCH,
         when: When::Start("the hook is placed once, before the title starts"),
         env: Some("CLANCY_WEATHER_FIX"),
+    },
+    Setting {
+        key: "vsync",
+        page: Page::Picture,
+        label: "V-Sync",
+        about: "Each frame waits for the screen's refresh: no tearing, a little more input delay. Off: frames go to the screen as soon as they are made, the better choice with G-SYNC or FreeSync (with a frame-rate cap a little under the screen's rate).",
+        target: Target::VSync,
+        choices: SWITCH,
+        when: When::Now,
+        env: Some("CLANCY_VSYNC"),
     },
     Setting {
         key: "vignette",

@@ -334,7 +334,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             "2" if s.target == Target::TextureDetail => Some(2.0),
             t => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(t)).map(|c| c.value),
         },
-        Target::NvapiCvv | Target::HdrOutput | Target::Vignette | Target::FilmGrain | Target::LensFlares => {
+        Target::NvapiCvv | Target::HdrOutput | Target::Vignette | Target::FilmGrain | Target::LensFlares | Target::VSync => {
             switch_value(&text)
         }
         // Nits, any number of the variable's range (`clancy_gpu::hdr`).
@@ -416,6 +416,7 @@ fn ours(target: Target, value: Option<f64>) {
         Target::Vignette => crate::screenfx::set(crate::screenfx::Effect::Vignette, value == Some(0.0)),
         Target::FilmGrain => crate::screenfx::set(crate::screenfx::Effect::FilmGrain, value == Some(0.0)),
         Target::LensFlares => crate::screenfx::set(crate::screenfx::Effect::LensFlares, value == Some(0.0)),
+        Target::VSync => clancy_gpu::set_vsync(value == Some(1.0)),
         Target::Fov(view) => crate::fov::set(view, value.map(|v| v as f32)),
         Target::Language => {
             const LANG_TAGS: [&str; 11] =
@@ -480,6 +481,7 @@ fn ours_status(target: Target) -> String {
         Target::Language
         | Target::FirstPerson
         | Target::Vignette
+        | Target::VSync
         | Target::FilmGrain
         | Target::LensFlares
         | Target::HdrOutput
@@ -991,6 +993,7 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::NvapiCvv
             | Target::FirstPerson
             | Target::Vignette
+            | Target::VSync
             | Target::FilmGrain
             | Target::LensFlares
             | Target::HdrOutput
@@ -1050,6 +1053,7 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::NvapiCvv
             | Target::FirstPerson
             | Target::Vignette
+            | Target::VSync
             | Target::FilmGrain
             | Target::LensFlares
             | Target::HdrOutput

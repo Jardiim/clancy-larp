@@ -475,6 +475,8 @@
         "setting.vehicle_texture_limit.label": "Límite de textura de vehículos",
         "setting.vignette.about": "Las esquinas y los bordes oscurecidos de la imagen, también al apuntar o ir rápido. Desactivado los quita. Solo versión 1.0.2.1.",
         "setting.vignette.label": "Viñeteado",
+        "setting.vsync.about": "Cada fotograma espera la actualización de la pantalla: sin tearing, un poco más de retraso en los controles. Desactivado: los fotogramas van a la pantalla en cuanto están listos, la mejor opción con G-SYNC o FreeSync (con el límite de FPS un poco por debajo de la frecuencia de la pantalla).",
+        "setting.vsync.label": "V-Sync",
         "setting.volumetrics_lighting_quality.about": "Calidad de la iluminación de los efectos volumétricos.",
         "setting.volumetrics_lighting_quality.label": "Calidad de luz volumétrica",
         "setting.volumetrics_raymarch_resolution_unclamped.about": "Trazado de efectos volumétricos a resolución sin límite.",

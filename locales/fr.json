@@ -477,6 +477,8 @@
         "setting.vehicle_texture_limit.label": "Textures véhicules",
         "setting.vignette.about": "Les coins et bords assombris de l'image, y compris en visant ou en allant vite. Désactivé les supprime. Version 1.0.2.1 uniquement.",
         "setting.vignette.label": "Vignettage",
+        "setting.vsync.about": "Chaque image attend le rafraîchissement de l'écran : pas de tearing, un peu plus de latence. Désactivé : les images partent à l'écran dès qu'elles sont prêtes, le meilleur choix avec G-SYNC ou FreeSync (avec une limite d'IPS un peu sous la fréquence de l'écran).",
+        "setting.vsync.label": "V-Sync",
         "setting.volumetrics_lighting_quality.about": "Qualité d'éclairage des effets volumétriques.",
         "setting.volumetrics_lighting_quality.label": "Éclairage volumétrique",
         "setting.volumetrics_raymarch_resolution_unclamped.about": "Ray marching volumétrique à résolution non bridée.",

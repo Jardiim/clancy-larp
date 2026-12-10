@@ -14356,9 +14356,27 @@ fn swap_chain_flags() -> DXGI_SWAP_CHAIN_FLAG {
     if TEARING.load(Ordering::Relaxed) { DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING } else { DXGI_SWAP_CHAIN_FLAG(0) }
 }
 
-/// The flags of a present at interval 0 ([`TEARING`]).
+/// V-Sync (`CLANCY_VSYNC`, the menu's `vsync`): each present waits for the screen's refresh
+/// (interval 1, no tearing); off, presents go at once (interval 0, [`TEARING`]). Read at every
+/// present, so the menu's change takes at the next one.
+static VSYNC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Sets V-Sync (the settings menu and file, `CLANCY_VSYNC`).
+pub fn set_vsync(on: bool) {
+    if VSYNC.swap(on, Ordering::Relaxed) != on {
+        tracing::info!(on, "V-Sync: each present waits for the screen's refresh (off: presents go at once)");
+    }
+}
+
+/// The interval of a present: 1 with V-Sync, else 0.
+pub(crate) fn present_interval() -> u32 {
+    u32::from(VSYNC.load(Ordering::Relaxed))
+}
+
+/// The flags of a present ([`TEARING`] at interval 0; none with V-Sync, as a present that
+/// waits for the refresh cannot ask for tearing).
 pub(crate) fn present_flags() -> DXGI_PRESENT {
-    if TEARING.load(Ordering::Relaxed) { DXGI_PRESENT_ALLOW_TEARING } else { DXGI_PRESENT(0) }
+    if TEARING.load(Ordering::Relaxed) && !VSYNC.load(Ordering::Relaxed) { DXGI_PRESENT_ALLOW_TEARING } else { DXGI_PRESENT(0) }
 }
 
 struct Presenter {
@@ -15941,7 +15959,7 @@ impl Host {
                     crate::slfg::before_present(crate::reflex::presenting(), [width, height]);
                 }
                 crate::xefg::before_present();
-                presented(p.swap_chain.Present(0, present_flags()));
+                presented(p.swap_chain.Present(present_interval(), present_flags()));
                 crate::xefg::after_present();
                 if streamline {
                     crate::slfg::after_present();

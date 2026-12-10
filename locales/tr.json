@@ -474,6 +474,8 @@
         "setting.vehicle_texture_limit.label": "Araç doku sınırı",
         "setting.vignette.about": "Görüntünün karartılmış köşe ve kenarları, nişan alırken veya hızlı giderken de. Kapalı bunları kaldırır. Yalnızca 1.0.2.1 sürümü.",
         "setting.vignette.label": "Vinyet",
+        "setting.vsync.about": "Her kare ekranın yenilenmesini bekler: yırtılma olmaz, kontrollerde biraz daha gecikme olur. Kapalı: kareler hazır olur olmaz ekrana gider; G-SYNC veya FreeSync ile daha iyi seçim (FPS sınırı ekran hızının biraz altında).",
+        "setting.vsync.label": "V-Sync",
         "setting.volumetrics_lighting_quality.about": "Hacimsel efektlerin aydınlatma kalitesi.",
         "setting.volumetrics_lighting_quality.label": "Hacimsel aydınlatma",
         "setting.volumetrics_raymarch_resolution_unclamped.about": "Sınırsız çözünürlükte hacimsel ışın yürütme.",
