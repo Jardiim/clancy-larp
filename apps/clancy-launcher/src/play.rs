@@ -61,7 +61,9 @@ pub type Values = Vec<(&'static str, String)>;
 
 fn mode_of(upscaler: &str, prefix: &str) -> Option<&'static str> {
     let mode = upscaler.strip_prefix(prefix)?;
-    ["native", "quality", "balanced", "performance"].into_iter().find(|m| *m == mode)
+    // Every mode the picker offers: the two ultra ones (1.6.4) fell to "off", the upscaler
+    // and with it the frame generation's inputs gone.
+    ["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"].into_iter().find(|m| *m == mode)
 }
 
 fn frame_generation(file: &mut Values, choice: &str) {
@@ -495,6 +497,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn the_ultra_upscaler_modes_keep_the_upscaler_on() {
+        for by in ["dlss", "fsr"] {
+            for mode in ["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"] {
+                assert_eq!(mode_of(&format!("{by} {mode}"), &format!("{by} ")), Some(mode), "{by} {mode}");
+            }
+        }
+        assert_eq!(mode_of("fsr nonsense", "fsr "), None);
     }
 
     #[test]
