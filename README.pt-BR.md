@@ -167,7 +167,7 @@ resolução menor, ou com um processador mais lento, aparece como mais FPS.
 |---|---|
 | Fecha na hora / "no device" | Falta o DirectX: clique em **Baixar** no painel **Status** do launcher. |
 | Placa NVIDIA: fecha com "Device Lost" / 0x887A0005 depois de um tempo | O espaço de shaders do driver está no padrão de 512 MB. Clique com o botão direito em **`nvidia-shader-heap.cmd`**, na pasta do Clancy > **Executar como administrador**: ele ajusta para 2048 MB só para o `clancy.exe` (um perfil do driver chamado "Clancy (shader heap)"). Uma vez basta. |
-| Fecha ou trava depois de um tempo, sem erro de placa | Memória virtual: o jogo usa de 24 a 30 GB numa sessão longa. A RAM e o arquivo de paginação juntos precisam de pelo menos 40 GB; o launcher avisa antes de jogar quando o Windows oferece menos e diz como ajustar (Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar). |
+| Fecha ou trava depois de um tempo, sem erro de placa | Memória virtual: o jogo usa de 24 a 30 GB numa sessão longa. A RAM e o arquivo de paginação juntos precisam de pelo menos 40 GB; desde a 1.7.3 o launcher não abre o jogo com menos e mostra o passo a passo, com os tamanhos a digitar (Iniciar, digite "Exibir configurações avançadas do sistema", Desempenho: Configurações, Avançado, Memória virtual: Alterar). |
 | A primeira abertura demora muito | É a preparação dos shaders: acompanhe o contador. |
 | Imagem borrada num monitor 1440p ou 1080p | Na página **Tela**, deixe ligado *Imagem no tamanho da tela*; use o FSR nativo. |
 | Pequenos engasgos na primeira vez que vê um lugar | Normal: o Clancy guarda o que foi preparado para as próximas vezes. |

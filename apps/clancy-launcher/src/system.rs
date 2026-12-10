@@ -385,8 +385,17 @@ fn free_and_total(drive: &str) -> Option<(f64, f64)> {
     ok.then(|| (free as f64 / f64::from(1u32 << 30), total as f64 / f64::from(1u32 << 30)))
 }
 
-/// Below this (RAM and page files, GB) the game runs out of memory for sure: PLAY does not start it.
-pub const BLOCK_GB: f64 = 32.0;
+/// Below this (RAM and page files, GB) PLAY does not start the game (1.7.3: the page file
+/// required, the 40 GB a run needs; 32 GB until 1.7.2, a warning between).
+pub const BLOCK_GB: f64 = 40.0;
+
+/// The page file to set on a PC with `ram_gb` of RAM, as Windows' Custom size takes it (MB,
+/// plain digits): its initial size what makes 40 GB with the RAM (at least 4 GB), its
+/// maximum 8 GB more for room.
+pub fn page_file_mb(ram_gb: f64) -> (u64, u64) {
+    let initial = ((40.0 - ram_gb).ceil().max(4.0) as u64) * 1024;
+    (initial, initial + 8 * 1024)
+}
 
 /// Whether a PC that can commit `reach_gb` (RAM and page files) is kept from PLAY.
 pub fn blocks(reach_gb: f64) -> bool {
@@ -446,7 +455,10 @@ pub fn memory_check(lang: Lang) -> Option<(String, bool)> {
         let fix = if by_disk {
             fmt(t("m_memory_disk"), &[&n0((NEED_GB - reach).ceil(), lang), &managed.join(", ")])
         } else {
-            fmt(t("m_memory_fixed"), &[&n0((NEED_GB - ram_gb).ceil() * 1024.0, lang)])
+            {
+                let (initial, max) = page_file_mb(ram_gb);
+                fmt(t("m_memory_fixed"), &[&initial.to_string(), &max.to_string()])
+            }
         };
         let now = fmt(t("m_memory_now"), &[&n0((now_gb + free).min(cap), lang)]);
         let block = blocks(reach);
@@ -458,7 +470,8 @@ pub fn memory_check(lang: Lang) -> Option<(String, bool)> {
         return None;
     }
     let now = fmt(t("m_memory_now"), &[&n0(fixed_gb, lang)]);
-    let fix = fmt(t("m_memory_fixed"), &[&n0((NEED_GB - ram_gb).ceil() * 1024.0, lang)]);
+    let (initial, max) = page_file_mb(ram_gb);
+    let fix = fmt(t("m_memory_fixed"), &[&initial.to_string(), &max.to_string()]);
     let block = blocks(reach);
     let template = t(if block { "m_memory_block" } else { "m_memory" });
     Some((fmt(template, &[&n0(reach, lang), &n0(ram_gb, lang), &now, &fix]), block))
@@ -486,11 +499,14 @@ mod tests {
     }
 
     #[test]
-    fn play_is_kept_from_a_pc_under_32_gb() {
+    fn play_is_kept_from_a_pc_under_40_gb_and_the_page_file_to_set() {
         assert!(blocks(24.0));
-        assert!(blocks(31.9));
-        assert!(!blocks(32.0));
-        assert!(!blocks(38.0));
+        assert!(blocks(39.9));
+        assert!(!blocks(40.0));
+        // 16 GB of RAM: 24 GB more, up to 32; 32 GB: 8 up to 16; 64 GB: the 4 GB least.
+        assert_eq!(page_file_mb(16.0), (24576, 32768));
+        assert_eq!(page_file_mb(31.9), (9216, 17408));
+        assert_eq!(page_file_mb(64.0), (4096, 12288));
     }
 
     #[test]
