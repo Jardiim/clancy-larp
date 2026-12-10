@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 268] = [
+static EN: [(&str, &str); 267] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -50,7 +50,7 @@ static EN: [(&str, &str); 268] = [
     ("first_person_note", "F7 switches while playing"),
     ("found", "found"),
     ("framegen", "Frame generation"),
-    ("framegen_note", "Smoother, a little more latency. MVFG: the layer's own, any card. Intel XeSS: any card, once got (Game, status); recommended on Intel cards"),
+    ("framegen_note", "Smoother, a little more latency. MVFG: the layer's own, any card. Intel XeSS: any card, once got (Game, status); the recommended one"),
     ("fsr_missing", "not there: the game's own AA"),
     ("fsr_version", "FSR version"),
     ("fsr_version_note", "Newest: FSR 4 where the card has it"),
@@ -95,7 +95,6 @@ static EN: [(&str, &str); 268] = [
     ("m_clear", "Delete the shader cache ({0} MB)? The next start compiles every shader again (10 minutes or more)."),
     ("m_close_game", "Close the game first."),
     ("m_crash_found", "The game closed with an error the last time it ran ({0}):\n\n{1}\n\nMake a zip of the logs and report it? A zip is made (your Windows user name taken out) and shown, and a report on GitHub opens in your browser, filled in: drag the zip into it and send."),
-    ("m_crash_xess", "Intel XeSS frame generation was on, on a card that is not Intel's: there it is experimental, and it was on in most of the GPU failures players sent. Frame generation FSR 2× (Quality page) gives the same smoothness: try it."),
     ("m_deps_done", "Downloaded and checked:\n\n{0}"),
     ("m_deps_first", "This folder does not have Microsoft's DirectX 12 Agility SDK yet, which Clancy needs to start the game, nor AMD's FSR (and NVIDIA's DLSS on an NVIDIA card), which it uses for a sharper picture.\n\nDownload them now from their official sources? (About 95 MB, once. Each file's SHA-256 and publisher's signature are checked.)"),
     ("m_failed", "Could not start: {0}"),
@@ -278,7 +277,7 @@ static EN: [(&str, &str); 268] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 268] = [
+static PT: [(&str, &str); 267] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -321,7 +320,7 @@ static PT: [(&str, &str); 268] = [
     ("first_person_note", "F7 alterna durante o jogo"),
     ("found", "encontrado"),
     ("framegen", "Frame generation"),
-    ("framegen_note", "Mais fluido, um pouco mais de atraso. MVFG: o da camada, qualquer placa. Intel XeSS: qualquer placa, depois de baixado (Jogo, status); recomendado em placas Intel"),
+    ("framegen_note", "Mais fluido, um pouco mais de atraso. MVFG: o da camada, qualquer placa. Intel XeSS: qualquer placa, depois de baixado (Jogo, status); o recomendado"),
     ("fsr_missing", "ausente: AA do próprio jogo"),
     ("fsr_version", "Versão do FSR"),
     ("fsr_version_note", "Mais nova: FSR 4 onde a placa tem"),
@@ -366,7 +365,6 @@ static PT: [(&str, &str); 268] = [
     ("m_clear", "Apagar o cache de shaders ({0} MB)? A próxima abertura compila todos os shaders de novo (10 minutos ou mais)."),
     ("m_close_game", "Feche o jogo primeiro."),
     ("m_crash_found", "O jogo fechou com um erro na última vez que rodou ({0}):\n\n{1}\n\nGerar o pacote de logs e relatar? O zip é gerado (sem o seu usuário do Windows) e mostrado, e um relato no GitHub abre no navegador já preenchido: arraste o zip para ele e envie."),
-    ("m_crash_xess", "A geração de quadros Intel XeSS estava ligada numa placa que não é Intel: nelas ela é experimental, e estava ligada na maioria das falhas de placa que os jogadores mandaram. A geração de quadros FSR 2× (página Qualidade) dá a mesma fluidez: experimente."),
     ("m_deps_done", "Baixado e conferido:\n\n{0}"),
     ("m_deps_first", "Esta pasta ainda não tem o DirectX 12 Agility SDK da Microsoft, que o Clancy precisa para abrir o jogo, nem o FSR da AMD (e o DLSS da NVIDIA numa placa NVIDIA), que ele usa para uma imagem mais nítida.\n\nBaixar agora das fontes oficiais? (Uns 95 MB, uma vez só. O SHA-256 e a assinatura de quem publicou cada arquivo são conferidos.)"),
     ("m_failed", "Não foi possível abrir: {0}"),

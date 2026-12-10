@@ -541,12 +541,6 @@ impl App {
         if what.chars().count() > 300 {
             what = what.chars().take(300).collect::<String>() + "...";
         }
-        // A GPU failure with Intel's frame generation on another maker's card: on those it is
-        // experimental, and on 1.6.x it was on in most of the failures players sent; FSR's is
-        // offered instead.
-        if crash.what.contains("host GPU failure") && self.s.get("frame_generation").starts_with("xess ") && !self.has_intel_mfg {
-            what = format!("{what}\n\n{}", self.t("m_crash_xess"));
-        }
         let when = paths::local_time(crash.when);
         let ask = fmt(self.t("m_crash_found"), &[&when, &what]);
         self.ask(ask, Kind::Warning, Then::Report(crash, when));
@@ -711,9 +705,8 @@ impl App {
                 if play::has_xess(self.root.layer.as_ref()) {
                     // 3x and 4x are Intel's on its own cards only; elsewhere the library gives 2x.
                     let most: &[&str] = if self.has_intel_mfg { &["2", "3", "4"] } else { &["2"] };
-                    // Off Intel cards it is experimental: half the device removals of AMD cards on
-                    // 1.6.x had Intel's swap chain running (#100, #112, #116, #117, #137).
-                    let note = if self.has_intel_mfg { format!(" ({})", t("v_recommended")) } else { " (experimental)".to_owned() };
+                    // The recommended frame generation on every card (the user, 1.7.1).
+                    let note = format!(" ({})", t("v_recommended"));
                     for &n in most {
                         v.push((format!("xess {n}x"), format!("Intel XeSS {n}×{note}")));
                     }
