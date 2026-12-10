@@ -166,12 +166,6 @@ fn screen() -> (u32, u32, u32) {
     (mode.dmPelsWidth.max(1), mode.dmPelsHeight.max(1), if mode.dmDisplayFrequency > 1 { mode.dmDisplayFrequency } else { 60 })
 }
 
-/// Whether a card's name is an RTX 50 (5050 to 5090, laptop ones too): NVIDIA's multi frame
-/// generation (3x, 4x) is theirs alone.
-pub fn is_rtx_50(gpu: &str) -> bool {
-    rtx_series(gpu) == Some(5)
-}
-
 /// The series of an RTX card by its name (`RTX 4070` 4, `RTX 5080 Laptop GPU` 5), or `None`.
 pub fn rtx_series(gpu: &str) -> Option<u32> {
     let g = gpu.to_ascii_uppercase();
@@ -480,12 +474,12 @@ mod tests {
 
     #[test]
     fn rtx_50_cards_are_known_by_name() {
-        assert!(is_rtx_50("NVIDIA GeForce RTX 5070 Ti"));
-        assert!(is_rtx_50("NVIDIA GeForce RTX 5090 Laptop GPU"));
-        assert!(!is_rtx_50("NVIDIA GeForce RTX 4090"));
-        assert!(!is_rtx_50("NVIDIA GeForce RTX 3060"));
-        assert!(!is_rtx_50("NVIDIA RTX A5000"));
-        assert!(!is_rtx_50("AMD Radeon RX 7800 XT"));
+        assert_eq!(rtx_series("NVIDIA GeForce RTX 5070 Ti"), Some(5));
+        assert_eq!(rtx_series("NVIDIA GeForce RTX 5090 Laptop GPU"), Some(5));
+        assert_ne!(rtx_series("NVIDIA GeForce RTX 4090"), Some(5));
+        assert_ne!(rtx_series("NVIDIA GeForce RTX 3060"), Some(5));
+        assert_ne!(rtx_series("NVIDIA RTX A5000"), Some(5));
+        assert_ne!(rtx_series("AMD Radeon RX 7800 XT"), Some(5));
         assert_eq!(rtx_series("NVIDIA GeForce RTX 4070 SUPER"), Some(4));
         assert_eq!(rtx_series("NVIDIA GeForce RTX 3060"), Some(3));
         assert_eq!(rtx_series("NVIDIA RTX A5000"), None);
