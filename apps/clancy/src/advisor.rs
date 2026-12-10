@@ -9,7 +9,7 @@
 
 #[cfg(windows)]
 pub fn check(heap: Option<Option<u32>>) {
-    if std::env::var("CLANCY_NO_ADVISOR").is_ok_and(|v| v.trim() == "1") {
+    if clancy_hle::on_wine() || std::env::var("CLANCY_NO_ADVISOR").is_ok_and(|v| v.trim() == "1") {
         return;
     }
 
