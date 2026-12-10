@@ -345,8 +345,12 @@ extern "system" fn window_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     // A user close (close button, Alt+F4, window or taskbar menu); a
-    // console title never sees one, nor a WM_CLOSE from it.
-    if message == wm::WM_SYSCOMMAND && wparam & 0xFFF0 == wm::SC_CLOSE as usize {
+    // console title never sees one, nor a WM_CLOSE from it. A WM_CLOSE sent
+    // straight (Task Manager's End task, Windows 11's Alt+Tab close, other
+    // programs) is a close too: left to Windows, it destroyed the window and
+    // the title ran on without one, clancy.exe left running with nothing shown
+    // (the launcher then said the game was open).
+    if (message == wm::WM_SYSCOMMAND && wparam & 0xFFF0 == wm::SC_CLOSE as usize) || message == wm::WM_CLOSE {
         end_title("window closed", Box::new(|| {}));
         return 0;
     }
