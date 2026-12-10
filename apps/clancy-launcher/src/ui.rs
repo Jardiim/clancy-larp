@@ -729,20 +729,24 @@ impl App {
                     ("mvfg 3x".to_owned(), "MVFG 3×".to_owned()),
                     ("mvfg 4x".to_owned(), "MVFG 4×".to_owned()),
                 ];
+                // On RTX 40 and 50 cards NVIDIA's own frame generation is the recommended one (it
+                // runs on their hardware); Intel XeSS on every other card (1.7.2).
+                let rtx = self.hw.as_ref().and_then(|h| system::rtx_series(&h.gpu)).unwrap_or(0);
+                let dlss_first = self.has_nvidia && rtx >= 4;
                 if self.has_nvidia {
                     // 3x and 4x: NVIDIA's multi frame generation, RTX 50 cards' own (the driver's
                     // DLSSG.MultiFrameCountMax; the layer keeps to it on any other card).
-                    let rtx50 = self.hw.as_ref().is_some_and(|h| system::is_rtx_50(&h.gpu));
-                    let most: &[&str] = if rtx50 { &["2", "3", "4"] } else { &["2"] };
+                    let most: &[&str] = if rtx >= 5 { &["2", "3", "4"] } else { &["2"] };
+                    let note = if dlss_first { format!(" ({})", t("v_recommended")) } else { String::new() };
                     for &n in most {
-                        v.push((format!("dlss {n}x"), format!("DLSS {n}×")));
+                        v.push((format!("dlss {n}x"), format!("DLSS {n}×{note}")));
                     }
                 }
                 if play::has_xess(self.root.layer.as_ref()) {
                     // 3x and 4x are Intel's on its own cards only; elsewhere the library gives 2x.
                     let most: &[&str] = if self.has_intel_mfg { &["2", "3", "4"] } else { &["2"] };
-                    // The recommended frame generation on every card (the user, 1.7.1).
-                    let note = format!(" ({})", t("v_recommended"));
+                    // The recommended frame generation but on RTX 40 and 50 cards (the user, 1.7.1-1.7.2).
+                    let note = if dlss_first { String::new() } else { format!(" ({})", t("v_recommended")) };
                     for &n in most {
                         v.push((format!("xess {n}x"), format!("Intel XeSS {n}×{note}")));
                     }

@@ -169,10 +169,15 @@ fn screen() -> (u32, u32, u32) {
 /// Whether a card's name is an RTX 50 (5050 to 5090, laptop ones too): NVIDIA's multi frame
 /// generation (3x, 4x) is theirs alone.
 pub fn is_rtx_50(gpu: &str) -> bool {
+    rtx_series(gpu) == Some(5)
+}
+
+/// The series of an RTX card by its name (`RTX 4070` 4, `RTX 5080 Laptop GPU` 5), or `None`.
+pub fn rtx_series(gpu: &str) -> Option<u32> {
     let g = gpu.to_ascii_uppercase();
-    g.split("RTX").skip(1).any(|rest| {
+    g.split("RTX").skip(1).find_map(|rest| {
         let digits: String = rest.trim_start().chars().take_while(char::is_ascii_digit).collect();
-        digits.len() == 4 && digits.starts_with('5')
+        (digits.len() == 4).then(|| digits[..1].parse().ok()).flatten()
     })
 }
 
@@ -481,6 +486,9 @@ mod tests {
         assert!(!is_rtx_50("NVIDIA GeForce RTX 3060"));
         assert!(!is_rtx_50("NVIDIA RTX A5000"));
         assert!(!is_rtx_50("AMD Radeon RX 7800 XT"));
+        assert_eq!(rtx_series("NVIDIA GeForce RTX 4070 SUPER"), Some(4));
+        assert_eq!(rtx_series("NVIDIA GeForce RTX 3060"), Some(3));
+        assert_eq!(rtx_series("NVIDIA RTX A5000"), None);
     }
 
     #[test]
