@@ -454,6 +454,16 @@ within 0.6% (w64-a/b).
   and 33 vmcnt(0) waits an iteration, a full drain at the back edge (the
   compiler's; no barrier in the DXIL): latency-bound by the console
   program's shape and its dispatch size. No translator lead.
+- 10/12, 1.7's translator ports (#3758 control-flow simplification,
+  #3883 bitcast phis, #4584 f16 interpolation, #3586 ray-query TMin, #4293
+  scalar destination refused), every shader translated again: the D3D12
+  debug layer through the whole translation and the fixed start, 0 errors;
+  release s17-* against 1.6.3 s163-*: 30.7/30.0/30.7 fps against
+  30.1/29.9/30.8 (+0.6%, the noise), p99 39.3 against 39.0 ms, the card's
+  memory the same; the captures the same (lighting, shadows, textures). Left
+  out for now: #432 (the tiled shadows' lane pairs, the other way from ours,
+  NVIDIA only: needs a player with an NVIDIA card), #3875 and 90cbf68 (the
+  scoped cache keys: a large refactor, no change to what is translated).
 
 ## 1.7 (roadmap, 09/12)
 
