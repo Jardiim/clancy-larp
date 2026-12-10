@@ -87,6 +87,8 @@ fn build() -> &'static [u8; 32] {
             u8::from(clancy_shader::emit::loop_exit()),
             u8::from(clancy_shader::emit::join_edges()),
         ]);
+        // And whether functions return from one block (under Wine).
+        hash.update(&[u8::from(clancy_shader::emit::single_return())]);
         // And the programs whose heap indices are marked non-uniform: their default list
         // depends on the host (RDNA 2), not only on CLANCY_HEAP_NONUNIFORM.
         for program in clancy_shader::emit::heap_nonuniform_programs() {
