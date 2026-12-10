@@ -79,6 +79,7 @@ const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
         &[
             ("look.section.output", &["*console", "+output", "+display_mode", "resolution", "frame_rate", "sync_interval"]),
             ("look.section.image", &["gamma", "exposure"]),
+            ("look.section.effects", &["vignette"]),
             ("look.section.language", &["language"]),
             ("look.section.weather", &["weather_fix"]),
             ("look.section.output", &["+stretch"]),

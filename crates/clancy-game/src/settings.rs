@@ -67,6 +67,9 @@ pub enum Target {
     /// The title's stuck weather put right (`clancy_hle::weather`): 0 off,
     /// 1 on.
     WeatherFix,
+    /// The title's vignette (`clancy_hle::screenfx`): 0 left out, 1 as the
+    /// title draws it.
+    Vignette,
     /// Display language for the layer's menu, overlay and advisor
     /// (`clancy_core::i18n`): index into `LANGUAGE_TAGS`, or `None` for auto.
     Language,
@@ -100,6 +103,7 @@ impl Target {
             Target::FirstPerson => Some("off"),
             Target::DarnerMouse => Some("off"),
             Target::WeatherFix => Some("off"),
+            Target::Vignette => Some("on"),
         }
     }
 
@@ -124,6 +128,7 @@ impl Target {
             | Target::NvapiCvv
             | Target::FirstPerson
             | Target::DarnerMouse
+            | Target::Vignette
             | Target::Language => false,
         }
     }
@@ -526,6 +531,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: SWITCH,
         when: When::Start("the hook is placed once, before the title starts"),
         env: Some("CLANCY_WEATHER_FIX"),
+    },
+    Setting {
+        key: "vignette",
+        page: Page::Picture,
+        label: "Vignette",
+        about: "The darkened corners and edges of the picture, also when aiming or moving fast. Off removes them. Game build 1.0.2.1 only.",
+        target: Target::Vignette,
+        choices: SWITCH,
+        when: When::Now,
+        env: None,
     },
     Setting {
         key: "scaling_mode",
