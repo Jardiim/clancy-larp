@@ -41,6 +41,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("pipeline_wait", "off"),
     ("extra", ""),
     ("reco_version", ""),
+    ("driver_dismissed", ""),
     ("close_on_play", "on"),
     ("last_tab", "game"),
     ("nv_heap", "ask"),

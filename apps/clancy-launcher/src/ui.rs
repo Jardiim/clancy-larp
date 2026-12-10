@@ -1251,6 +1251,25 @@ impl App {
                 self.on_update();
             }
         }
+        // A driver of the card older than half a year: said, with the maker's page, until the
+        // player dismisses it for that driver (a laptop maker's driver may be all there is).
+        if let Some(d) = self.hw.as_ref().and_then(|h| h.driver.clone())
+            && d.age_days() > system::DRIVER_OLD_DAYS
+            && self.s.get("driver_dismissed") != d.version
+        {
+            let note = fmt(self.t("drv_old_note"), &[&d.month_year(), &d.version]);
+            let (mut open, mut dismiss) = (false, false);
+            card(ui, self.t("drv_old"), &note, true, |ui| {
+                open = button(ui, self.t("b_driver"), false, 120.0, 32.0).clicked();
+                dismiss = button(ui, self.t("b_driver_dismiss"), false, 120.0, 32.0).clicked();
+            });
+            if open {
+                paths::open(d.page);
+            }
+            if dismiss {
+                self.s.set("driver_dismissed", d.version.as_str());
+            }
+        }
         head(ui, self.t("grp_game"), true);
         // The game folder: a field and Browse.
         let mut dir = self.s.get("game_dir").to_owned();
@@ -1342,6 +1361,11 @@ impl App {
             rows.push(("st_xess", Dot::Good, found.clone(), l.map(|l| l.bin.join("xess").display().to_string()).unwrap_or_default(), None));
         } else {
             rows.push(("st_xess", Dot::Warn, self.t("xess_missing").to_owned(), String::new(), Some(deps::Set::Xess)));
+        }
+        if let Some(d) = self.hw.as_ref().and_then(|h| h.driver.clone()) {
+            let old = d.age_days() > system::DRIVER_OLD_DAYS;
+            let text = fmt(self.t(if old { "drv_state_old" } else { "drv_state" }), &[&d.month_year(), &d.version]);
+            rows.push(("st_driver", if old { Dot::Warn } else { Dot::Good }, text, d.page.to_owned(), None));
         }
         let dir = self.s.get("game_dir").trim().to_owned();
         let game = match self.game_state() {

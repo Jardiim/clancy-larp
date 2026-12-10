@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 239] = [
+static EN: [(&str, &str); 246] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -15,6 +15,8 @@ static EN: [(&str, &str); 239] = [
     ("audio_lock_note", "For sound that crackles or stutters in long sessions; keeps up to 1 GB of RAM for it. Automatic: on with 24 GB of RAM or more"),
     ("b_check", "Check now"),
     ("b_clear", "Clear..."),
+    ("b_driver", "Get driver"),
+    ("b_driver_dismiss", "Don't warn again for this driver"),
     ("b_no", "No"),
     ("b_notes", "Release notes"),
     ("b_ok", "OK"),
@@ -34,6 +36,10 @@ static EN: [(&str, &str); 239] = [
     ("console", "Console"),
     ("console_note", "Series S: less memory, lower settings"),
     ("dlss_missing", "not there: Get it, or the FSR choices"),
+    ("drv_old", "Graphics driver out of date"),
+    ("drv_old_note", "Your card's driver is from {0} (version {1}). Old drivers bring crashes, black textures and lower frame rates in this game: install the newest from the card's maker"),
+    ("drv_state", "{0} (version {1})"),
+    ("drv_state_old", "{0} (version {1}): out of date"),
     ("exposure", "Exposure (EV)"),
     ("exposure_note", "Brighter or darker picture; double-click: back to 0"),
     ("extra", "CLANCY_NAME=value; separated by ;  (docs\\environment-variables.md)"),
@@ -159,6 +165,7 @@ static EN: [(&str, &str); 239] = [
     ("st_agility", "Direct3D 12 Agility SDK"),
     ("st_cache", "Shader cache"),
     ("st_dlss", "NVIDIA DLSS, optional"),
+    ("st_driver", "Graphics driver"),
     ("st_fsr", "AMD FidelityFX (FSR), optional"),
     ("st_game", "Game folder"),
     ("st_layer", "Layer (clancy.exe)"),
@@ -249,7 +256,7 @@ static EN: [(&str, &str); 239] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 239] = [
+static PT: [(&str, &str); 246] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -257,6 +264,8 @@ static PT: [(&str, &str); 239] = [
     ("audio_lock_note", "Para som que picota ou engasga em sessões longas; reserva até 1 GB de RAM para ele. Automático: ligado com 24 GB de RAM ou mais"),
     ("b_check", "Procurar agora"),
     ("b_clear", "Limpar..."),
+    ("b_driver", "Baixar driver"),
+    ("b_driver_dismiss", "Não avisar de novo para este driver"),
     ("b_no", "Não"),
     ("b_notes", "Ver notas da versão"),
     ("b_ok", "OK"),
@@ -276,6 +285,10 @@ static PT: [(&str, &str); 239] = [
     ("console", "Console"),
     ("console_note", "Series S: menos memória, ajustes menores"),
     ("dlss_missing", "ausente: Baixar, ou as opções de FSR"),
+    ("drv_old", "Driver da placa desatualizado"),
+    ("drv_old_note", "O driver da sua placa é de {0} (versão {1}). Drivers antigos causam crashes, texturas pretas e menos FPS neste jogo: instale o mais novo do fabricante da placa"),
+    ("drv_state", "{0} (versão {1})"),
+    ("drv_state_old", "{0} (versão {1}): desatualizado"),
     ("exposure", "Exposição (EV)"),
     ("exposure_note", "Imagem mais clara ou mais escura; clique duplo: volta a 0"),
     ("extra", "CLANCY_NOME=valor; separados por ;  (docs\\environment-variables.md)"),
@@ -401,6 +414,7 @@ static PT: [(&str, &str); 239] = [
     ("st_agility", "Direct3D 12 Agility SDK"),
     ("st_cache", "Cache de shaders"),
     ("st_dlss", "NVIDIA DLSS, opcional"),
+    ("st_driver", "Driver da placa"),
     ("st_fsr", "AMD FidelityFX (FSR), opcional"),
     ("st_game", "Pasta do jogo"),
     ("st_layer", "Camada (clancy.exe)"),

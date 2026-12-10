@@ -291,19 +291,20 @@ impl Look {
     }
 }
 
-const BACKGROUND: [u8; 3] = [16, 18, 24];
-const BORDER: [u8; 3] = [58, 74, 102];
-const TITLE_BAND: [u8; 3] = [26, 32, 46];
-const SELECTED_BAND: [u8; 3] = [36, 54, 86];
-const RULE: [u8; 3] = [46, 54, 70];
+// The panels and the settings menu in Clancy's red (the launcher's accent, 200 16 46).
+const BACKGROUND: [u8; 3] = [22, 16, 18];
+const BORDER: [u8; 3] = [112, 30, 44];
+const TITLE_BAND: [u8; 3] = [46, 18, 24];
+const SELECTED_BAND: [u8; 3] = [104, 22, 40];
+const RULE: [u8; 3] = [72, 40, 46];
 const MARK: [u8; 3] = [238, 241, 246];
 
 fn tone(tone: Tone) -> [u8; 3] {
     match tone {
         Tone::Heading => [238, 241, 246],
         Tone::Text => [214, 220, 230],
-        Tone::Dim => [128, 138, 152],
-        Tone::Value => [146, 210, 255],
+        Tone::Dim => [146, 134, 138],
+        Tone::Value => [255, 150, 160],
         Tone::Fixed => [228, 182, 100],
         Tone::Now => [132, 204, 148],
         Tone::Later => [212, 170, 112],

@@ -17,6 +17,72 @@ pub struct Hardware {
     pub screen_h: u32,
     pub hz: u32,
     pub ram_gb: f64,
+    /// The card's driver as the registry has it: its version and its date (year, month, day).
+    pub driver: Option<Driver>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Driver {
+    pub version: String,
+    pub date: (u32, u32, u32),
+    /// The maker's driver page.
+    pub page: &'static str,
+}
+
+/// A driver older than this many days is called out of date: the game is recent, and its
+/// players' crash reports with old drivers (device removals, black textures) go away with a
+/// current one.
+pub const DRIVER_OLD_DAYS: i64 = 180;
+
+/// `DriverDate` as the registry writes it (`M-D-YYYY`).
+fn driver_date(text: &str) -> Option<(u32, u32, u32)> {
+    let mut parts = text.trim().split('-').map(|p| p.parse::<u32>().ok());
+    let (m, d, y) = (parts.next()??, parts.next()??, parts.next()??);
+    ((1..=12).contains(&m) && (1..=31).contains(&d) && y >= 2000).then_some((y, m, d))
+}
+
+/// Days since 1970-01-01 of a civil date (proleptic Gregorian).
+fn days_of(y: u32, m: u32, d: u32) -> i64 {
+    let (y, m, d) = (i64::from(y) - i64::from(m <= 2), i64::from(m), i64::from(d));
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+}
+
+impl Driver {
+    /// The driver's age in days today.
+    pub fn age_days(&self) -> i64 {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64 / 86_400);
+        now - days_of(self.date.0, self.date.1, self.date.2)
+    }
+
+    /// The date as month/year.
+    pub fn month_year(&self) -> String {
+        format!("{:02}/{}", self.date.1, self.date.0)
+    }
+}
+
+/// The driver of the display adapter named `gpu` (else of the one with the most memory).
+fn driver_of(gpu: &str) -> Option<Driver> {
+    let want = gpu.to_ascii_uppercase();
+    let keys: Vec<String> = (0..32).map(|i| format!(r"{DISPLAY_CLASS}\{i:04}")).filter(|k| reg_text(k, "DriverDesc").is_some()).collect();
+    let mem = |k: &String| reg_u64(k, "HardwareInformation.qwMemorySize").or_else(|| reg_u64(k, "HardwareInformation.MemorySize")).unwrap_or(0);
+    let key = keys
+        .iter()
+        .find(|k| reg_text(k, "DriverDesc").is_some_and(|n| !want.is_empty() && n.to_ascii_uppercase() == want))
+        .or_else(|| keys.iter().max_by_key(|k| mem(k)))?;
+    let name = format!("{} {}", reg_text(key, "DriverDesc").unwrap_or_default(), reg_text(key, "ProviderName").unwrap_or_default()).to_ascii_uppercase();
+    let page = if name.contains("NVIDIA") {
+        "https://www.nvidia.com/Download/index.aspx"
+    } else if name.contains("AMD") || name.contains("RADEON") || name.contains("ADVANCED MICRO") {
+        "https://www.amd.com/en/support/download/drivers.html"
+    } else if name.contains("INTEL") {
+        "https://www.intel.com/content/www/us/en/download/785597/intel-arc-iris-xe-graphics-windows.html"
+    } else {
+        return None;
+    };
+    Some(Driver { version: reg_text(key, "DriverVersion").unwrap_or_default(), date: driver_date(&reg_text(key, "DriverDate")?)?, page })
 }
 
 /// A registry value's text, or `None`.
@@ -123,7 +189,8 @@ pub fn hardware(layer: Option<&Layer>) -> Hardware {
     }
     let (w, h, hz) = screen();
     let (ram, _) = memory();
-    Hardware { gpu, vram_gb, screen_w: w, screen_h: h, hz, ram_gb: ram as f64 / f64::from(1u32 << 30) }
+    let driver = driver_of(&gpu);
+    Hardware { gpu, vram_gb, screen_w: w, screen_h: h, hz, ram_gb: ram as f64 / f64::from(1u32 << 30), driver }
 }
 
 /// The version of [`recommendation`]: a launcher that finds an older one in its settings
@@ -312,7 +379,18 @@ mod tests {
     use super::*;
 
     fn hw(gpu: &str, vram: f64, w: u32, h: u32, hz: u32) -> Hardware {
-        Hardware { gpu: gpu.into(), vram_gb: vram, screen_w: w, screen_h: h, hz, ram_gb: 32.0 }
+        Hardware { gpu: gpu.into(), vram_gb: vram, screen_w: w, screen_h: h, hz, ram_gb: 32.0, driver: None }
+    }
+
+    #[test]
+    fn driver_dates_and_ages() {
+        assert_eq!(driver_date("11-26-2025"), Some((2025, 11, 26)));
+        assert_eq!(driver_date("2-3-2026 "), Some((2026, 2, 3)));
+        assert_eq!(driver_date("13-1-2026"), None);
+        assert_eq!(driver_date("x"), None);
+        assert_eq!(days_of(1970, 1, 1), 0);
+        assert_eq!(days_of(2000, 3, 1), 11_017);
+        assert_eq!(days_of(2026, 12, 10) - days_of(2026, 6, 13), 180);
     }
 
     #[test]
