@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 268] = [
+static EN: [(&str, &str); 273] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -131,6 +131,8 @@ static EN: [(&str, &str); 268] = [
     ("metrics_note", "Into logs\\metrics-<time>.csv"),
     ("missing", "Something is missing: see Game"),
     ("missing_tip", "Click to see the Status list on the Game page"),
+    ("monitor", "Monitor"),
+    ("monitor_note", "Where the game opens, on a PC with two monitors or more"),
     ("mouse_camera", "Mouse camera 1:1"),
     ("mouse_camera_note", "F6 lets the mouse go; [ and ] change the sensitivity. The keys are the F10 menu's (Controls), and in a vehicle the camera stays where the mouse leaves it for 1.5 s (F10 Controls: vehicle auto-center). A bindings.ini from Darner, if there is one, decides the keys instead"),
     ("nav_tip", "Ctrl+{0}  (Ctrl+PgUp / Ctrl+PgDn: the one before / after)"),
@@ -250,6 +252,9 @@ static EN: [(&str, &str); 268] = [
     ("v_lang_auto", "Automatic (Windows' language)"),
     ("v_max", "strongest"),
     ("v_mnk", "Mouse and keyboard"),
+    ("v_mon_is_primary", "primary"),
+    ("v_mon_n", "Monitor {0}: {1} × {2}, {3} Hz"),
+    ("v_mon_primary", "The primary (Windows' choice)"),
     ("v_newest", "Newest"),
     ("v_off", "Off"),
     ("v_off_f", "Off"),
@@ -278,7 +283,7 @@ static EN: [(&str, &str); 268] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 268] = [
+static PT: [(&str, &str); 273] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -402,6 +407,8 @@ static PT: [(&str, &str); 268] = [
     ("metrics_note", "Em logs\\metrics-<hora>.csv"),
     ("missing", "Falta algo: veja Jogo"),
     ("missing_tip", "Clique para ver a lista de Status na página Jogo"),
+    ("monitor", "Monitor"),
+    ("monitor_note", "Onde o jogo abre, num PC com dois monitores ou mais"),
     ("mouse_camera", "Câmera 1:1 com o mouse"),
     ("mouse_camera_note", "F6 solta o mouse; [ e ] mudam a sensibilidade. As teclas são as do menu F10 (Controles), e no veículo a câmera fica onde o mouse deixou por 1,5 s (F10 Controles: recentrar do veículo). Um bindings.ini do Darner, se existir, decide as teclas no lugar"),
     ("nav_tip", "Ctrl+{0}  (Ctrl+PgUp / Ctrl+PgDn: a anterior / a seguinte)"),
@@ -521,6 +528,9 @@ static PT: [(&str, &str); 268] = [
     ("v_lang_auto", "Automático (idioma do Windows)"),
     ("v_max", "máxima"),
     ("v_mnk", "Mouse e teclado"),
+    ("v_mon_is_primary", "principal"),
+    ("v_mon_n", "Monitor {0}: {1} × {2}, {3} Hz"),
+    ("v_mon_primary", "O principal (o que o Windows escolhe)"),
     ("v_newest", "Mais nova"),
     ("v_off", "Desligado"),
     ("v_off_f", "Desligada"),

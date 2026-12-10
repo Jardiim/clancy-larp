@@ -631,6 +631,23 @@ impl App {
             .collect(),
             "prompts" => vec![("xbox".into(), t("v_xbox")), ("auto".into(), t("v_prompts_auto")), ("playstation".into(), t("v_playstation")), ("keys".into(), t("v_keys"))],
             "window_mode" => vec![("borderless".into(), t("v_borderless")), ("fullscreen".into(), t("v_fullscreen")), ("windowed".into(), t("v_windowed"))],
+            // The monitors of the desktop: the primary first (Windows' own choice), then each by
+            // its number, size and name.
+            "monitor" => {
+                let all = system::displays();
+                let mut v = vec![("primary".to_owned(), t("v_mon_primary"))];
+                for (i, d) in all.iter().enumerate() {
+                    let mut label = fmt(&t("v_mon_n"), &[&(i + 1).to_string(), &d.width.to_string(), &d.height.to_string(), &d.hz.to_string()]);
+                    if !d.name.is_empty() {
+                        label = format!("{label}, {}", d.name);
+                    }
+                    if d.primary {
+                        label = format!("{label} ({})", t("v_mon_is_primary"));
+                    }
+                    v.push((d.device.clone(), label));
+                }
+                v
+            }
             "resolution" => {
                 // On a monitor that is not 16:9 (ultrawide), the sizes of its own shape come
                 // first, as full screen; the others keep their shape with black bars.
@@ -650,7 +667,7 @@ impl App {
                 }
                 // The monitor's own size, whatever it is (2560x1600, 5120x2160), where the game
                 // takes it: always full screen.
-                let monitor = system::monitor_resolution()
+                let monitor = system::monitor_resolution(self.s.get("monitor"))
                     .map(|m| ("monitor".to_owned(), fmt(&t("v_res_monitor"), &[&m.replace('x', " × ")])));
                 std::iter::once(("default".to_owned(), t("v_res_default")))
                     .chain(monitor)
@@ -1508,6 +1525,9 @@ impl App {
     fn page_display(&mut self, ui: &mut egui::Ui) {
         head(ui, self.t("grp_window"), true);
         self.picker_card(ui, "window_mode", "window", "window_note", true);
+        if system::displays().len() > 1 || self.s.get("monitor") != "primary" {
+            self.picker_card(ui, "monitor", "monitor", "monitor_note", true);
+        }
         self.picker_card(ui, "resolution", "resolution", "resolution_note", true);
         self.toggle_card(ui, "screen_size", "screen", "screen_note", true);
         head(ui, self.t("grp_frame"), false);

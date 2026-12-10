@@ -166,11 +166,66 @@ fn screen() -> (u32, u32, u32) {
     (mode.dmPelsWidth.max(1), mode.dmPelsHeight.max(1), if mode.dmDisplayFrequency > 1 { mode.dmDisplayFrequency } else { 60 })
 }
 
-/// The primary screen's size as an output size the game takes (`<w>x<h>`, even sides, from
+/// The size of the monitor the game is shown on (`monitor`: `primary` or a device name, as
+/// [`displays`] lists them) as an output size the game takes (`<w>x<h>`, even sides, from
 /// 1280x720 to 7680x4320: the layer's own bounds), or `None`: the launcher's "the monitor's own".
-pub fn monitor_resolution() -> Option<String> {
-    let (w, h, _) = screen();
+pub fn monitor_resolution(monitor: &str) -> Option<String> {
+    let (w, h) = displays()
+        .into_iter()
+        .find(|d| if monitor == "primary" { d.primary } else { d.device.eq_ignore_ascii_case(monitor) })
+        .map_or_else(|| { let (w, h, _) = screen(); (w, h) }, |d| (d.width, d.height));
     fits_output(w, h).then(|| format!("{w}x{h}"))
+}
+
+/// A monitor of the desktop: Windows' device name (`\\.\DISPLAY2`, what `CLANCY_MONITOR` takes),
+/// the monitor's own name, its current mode, and whether it is the primary.
+#[derive(Clone, Debug)]
+pub struct Display {
+    pub device: String,
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub hz: u32,
+    pub primary: bool,
+}
+
+/// The monitors of the desktop, in Windows' order.
+pub fn displays() -> Vec<Display> {
+    use windows_sys::Win32::Graphics::Gdi::{
+        DEVMODEW, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP, DISPLAY_DEVICE_PRIMARY_DEVICE, DISPLAY_DEVICEW,
+        ENUM_CURRENT_SETTINGS, EnumDisplayDevicesW, EnumDisplaySettingsW,
+    };
+    fn text(w: &[u16]) -> String {
+        String::from_utf16_lossy(&w[..w.iter().position(|&c| c == 0).unwrap_or(w.len())]).trim().to_owned()
+    }
+    let mut out = Vec::new();
+    for i in 0..16 {
+        let mut dd = DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..unsafe { std::mem::zeroed() } };
+        // SAFETY: the i-th display adapter output, a structure of the size it says.
+        if unsafe { EnumDisplayDevicesW(std::ptr::null(), i, &mut dd, 0) } == 0 {
+            break;
+        }
+        if dd.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP == 0 {
+            continue;
+        }
+        let mut mon = DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..unsafe { std::mem::zeroed() } };
+        // SAFETY: the output's own (terminated) name, its first monitor.
+        let named = unsafe { EnumDisplayDevicesW(dd.DeviceName.as_ptr(), 0, &mut mon, 0) } != 0;
+        let mut mode = DEVMODEW { dmSize: size_of::<DEVMODEW>() as u16, ..Default::default() };
+        // SAFETY: the output's own (terminated) name, a sized mode structure.
+        if unsafe { EnumDisplaySettingsW(dd.DeviceName.as_ptr(), ENUM_CURRENT_SETTINGS, &mut mode) } == 0 {
+            continue;
+        }
+        out.push(Display {
+            device: text(&dd.DeviceName),
+            name: if named { text(&mon.DeviceString) } else { String::new() },
+            width: mode.dmPelsWidth,
+            height: mode.dmPelsHeight,
+            hz: mode.dmDisplayFrequency,
+            primary: dd.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE != 0,
+        });
+    }
+    out
 }
 
 /// Whether the layer takes `w` x `h` as an output size (`CLANCY_RESOLUTION`).

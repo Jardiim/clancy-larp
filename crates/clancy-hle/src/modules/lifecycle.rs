@@ -180,11 +180,19 @@ pub extern "system" fn CreateWindowExA(
 /// chain stretches).
 fn fit(parent: HWND, x: i32, y: i32, width: i32, height: i32) -> (i32, i32, i32, i32) {
     let mut area = RECT::default();
-    // SAFETY: `area` receives the primary monitor's work area.
-    let known =
-        unsafe { wm::SystemParametersInfoW(wm::SPI_GETWORKAREA, 0, (&raw mut area).cast(), 0) };
+    // The monitor `CLANCY_MONITOR` names: the window goes to its work area, centred, even
+    // when it fits (borderless and full screen then follow it there).
+    let chosen = if parent.is_null() { clancy_gpu::monitor::chosen() } else { None };
+    let known = if let Some(m) = chosen {
+        area = RECT { left: m.work.left, top: m.work.top, right: m.work.right, bottom: m.work.bottom };
+        1
+    } else {
+        // SAFETY: `area` receives the primary monitor's work area.
+        unsafe { wm::SystemParametersInfoW(wm::SPI_GETWORKAREA, 0, (&raw mut area).cast(), 0) }
+    };
     let fitted = fit_into(&area, width, height);
-    if !parent.is_null() || known == 0 || fitted == (width, height) {
+    // A size the title leaves to Windows (`CW_USEDEFAULT`) has nothing to centre.
+    if !parent.is_null() || known == 0 || width <= 0 || height <= 0 || (fitted == (width, height) && chosen.is_none()) {
         return (x, y, width, height);
     }
     tracing::debug!(width, height, to = ?fitted, "title window: fitted to the screen");

@@ -256,6 +256,10 @@ pub(crate) fn asked_display_size() -> Option<(u32, u32)> {
 /// desktop's DPI setting), if the system says it.
 fn host_display_size() -> Option<(u32, u32)> {
     use windows::Win32::Graphics::Gdi::{DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW};
+    // The monitor the game is shown on, where `CLANCY_MONITOR` names another than the primary.
+    if let Some(size) = crate::monitor::chosen_mode() {
+        return Some(size);
+    }
     let mut mode = DEVMODEW { dmSize: size_of::<DEVMODEW>() as u16, ..Default::default() };
     // SAFETY: the primary display (no name) and a mode structure of the
     // size it says.

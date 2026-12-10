@@ -12,6 +12,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("language", "auto"),
     ("skip_intro", "off"),
     ("window_mode", "borderless"),
+    ("monitor", "primary"),
     ("resolution", "default"),
     ("screen_size", "on"),
     ("frame_rate", "60"),
