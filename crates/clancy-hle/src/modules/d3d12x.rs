@@ -22,12 +22,34 @@ extern "system" fn create_device(
     device::create(adapter, parameters, iid, out)
 }
 
+/// The NVIDIA driver's shader heap is at its default 512 MB this run (the advisor's check):
+/// a device removal then names its fix.
+static NV_HEAP_DEFAULT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Says the NVIDIA shader heap is at its default (`apps/clancy` `advisor`).
+pub fn note_nv_heap_default() {
+    NV_HEAP_DEFAULT.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A host GPU failure's line in the crash log: with the NVIDIA shader heap at its default, its
+/// fix (11 device removals in the 1.6 reports had it, and the start's advice went unread).
+fn failure_line(what: &str, nv_heap_default: bool) -> String {
+    if nv_heap_default {
+        format!(
+            "clancy: host GPU failure: {what} (the NVIDIA shader heap is at its default 512 MB: run \
+             nvidia-shader-heap.cmd in the Clancy folder, or clancy.exe nv-profile --mb 2048 as administrator)"
+        )
+    } else {
+        format!("clancy: host GPU failure: {what}")
+    }
+}
+
 /// A host GPU failure ends the run like a crash: reported to the crash log,
 /// then the process ends as the console ends a title.
 fn host_gpu_failed(what: &str) -> ! {
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
     super::gameinput::shutdown();
-    clancy_loader::log_crash(&format!("clancy: host GPU failure: {what}"));
+    clancy_loader::log_crash(&failure_line(what, NV_HEAP_DEFAULT.load(std::sync::atomic::Ordering::Relaxed)));
     const DXGI_ERROR_DEVICE_REMOVED: u32 = 0x887A_0005;
     // SAFETY: ends our own process.
     unsafe { TerminateProcess(GetCurrentProcess(), DXGI_ERROR_DEVICE_REMOVED) };

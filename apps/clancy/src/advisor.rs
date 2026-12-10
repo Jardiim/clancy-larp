@@ -17,6 +17,7 @@ pub fn check(heap: Option<Option<u32>>) {
     if let Some(heap_mb) = heap
         && heap_mb.is_none_or(|mb| mb < 1024) {
             eprintln!("{}", clancy_core::i18n::text("advisor.nv_heap_warn"));
+            clancy_hle::modules::d3d12x::note_nv_heap_default();
             eprintln!("{}", nv_heap_fix(std::env::current_exe().ok().as_deref()));
         }
 
