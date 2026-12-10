@@ -439,7 +439,21 @@ pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
         std::thread::sleep(SUSPEND_DEADLINE);
         late("did not finish suspending in time");
     });
+    // The last word: the process ends by this time whatever holds the steps above (`then`, or
+    // [`end`]'s cleanup waiting on a lock a stuck thread keeps). A process left running with
+    // the game's window gone kept the launcher saying the game was open (1.7.1).
+    std::thread::spawn(|| {
+        clancy_tracy::thread_name("clancy: end deadline");
+        std::thread::sleep(SUSPEND_DEADLINE + END_DEADLINE);
+        tracing::warn!(seconds = (SUSPEND_DEADLINE + END_DEADLINE).as_secs(), "title: still running after the end began; the process is ended now");
+        // SAFETY: ends this process.
+        unsafe { TerminateProcess(GetCurrentProcess(), 0) };
+    });
 }
+
+/// How long [`end`]'s cleanup may take, and the end as a whole after the suspend's deadline.
+const CLEANUP_DEADLINE: Duration = Duration::from_secs(5);
+const END_DEADLINE: Duration = Duration::from_secs(14);
 
 /// Set in the environment of a relaunched `clancy`: an inherited handle
 /// of the process it replaces.
@@ -498,10 +512,25 @@ pub fn wait_for_previous() {
 }
 
 fn end() {
-    // Release any stiff DualSense triggers and stop pad rumble before terminating.
-    super::gameinput::shutdown();
-    // Compiled host pipelines kept for the next run.
-    clancy_gpu::pipeline::save_pipeline_cache();
+    // The cleanup on a thread of its own, for [`CLEANUP_DEADLINE`] at most: a step that waits
+    // for ever (a lock a stuck thread keeps) no longer keeps the process alive; which step it
+    // was is said.
+    let step = std::sync::Arc::new(Mutex::new("releasing the pads' triggers and rumble"));
+    let at = step.clone();
+    let (done, finished) = std::sync::mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        clancy_tracy::thread_name("clancy: end cleanup");
+        // Release any stiff DualSense triggers and stop pad rumble before terminating.
+        super::gameinput::shutdown();
+        *at.lock().unwrap_or_else(|e| e.into_inner()) = "saving the pipeline cache";
+        // Compiled host pipelines kept for the next run.
+        clancy_gpu::pipeline::save_pipeline_cache();
+        let _ = done.send(());
+    });
+    if finished.recv_timeout(CLEANUP_DEADLINE).is_err() {
+        let step = *step.lock().unwrap_or_else(|e| e.into_inner());
+        tracing::warn!(step, seconds = CLEANUP_DEADLINE.as_secs(), "title: the end's cleanup did not finish; the process is ended without it");
+    }
     // SAFETY: ends this process, as the console ends a suspended title.
     unsafe { TerminateProcess(GetCurrentProcess(), 0) };
 }
