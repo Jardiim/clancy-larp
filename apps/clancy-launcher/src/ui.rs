@@ -832,6 +832,12 @@ impl App {
             self.say_then(self.t("m_shaders"), Kind::Info, Then::Play(6));
             return;
         }
+        // Resizable BAR off: said once (the Status panel keeps it); the game starts all the same.
+        if from <= 6 && self.hw.as_ref().and_then(|h| h.rebar) == Some(false) && self.s.get("rebar_seen").is_empty() {
+            self.s.set("rebar_seen", "1");
+            self.say_then(fmt(self.t("m_rebar"), &[self.t("rebar_tip")]), Kind::Info, Then::Play(7));
+            return;
+        }
         let _ = self.s.save(&self.root.ini());
         self.saved = self.s.clone();
         match play::start(&self.s, &layer) {
@@ -1462,6 +1468,13 @@ impl App {
             } else {
                 rows.push(("st_sdl", Dot::Warn, self.t("sdl_missing").to_owned(), String::new(), Some(deps::Set::Sdl)));
             }
+        }
+        // Resizable BAR: the game's buffers written straight into the card's memory (1.7.1);
+        // without it each frame takes longer to prepare.
+        match self.hw.as_ref().and_then(|h| h.rebar) {
+            Some(true) => rows.push(("st_rebar", Dot::Good, self.t("rebar_on").to_owned(), self.t("rebar_tip").to_owned(), None)),
+            Some(false) => rows.push(("st_rebar", Dot::Warn, self.t("rebar_off").to_owned(), self.t("rebar_tip").to_owned(), None)),
+            None => {}
         }
         if let Some(d) = self.hw.as_ref().and_then(|h| h.driver.clone()) {
             let old = d.age_days() > system::DRIVER_OLD_DAYS;

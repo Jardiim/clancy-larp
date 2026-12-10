@@ -514,8 +514,9 @@ fn main() -> Result<()> {
         #[cfg(windows)]
         Command::Unzip { archive, dir, members } => fetch::unzip(&archive, &dir, &members),
         Command::Adapter => match clancy_hle::host_adapter() {
-            Some((name, bytes, vendor)) => {
-                println!("{name}\t{}\t{vendor:#06x}", bytes >> 20);
+            Some((name, bytes, vendor, maps)) => {
+                // The fourth field: Resizable BAR (the card's memory the processor maps).
+                println!("{name}\t{}\t{vendor:#06x}\trebar={}", bytes >> 20, if maps { "on" } else { "off" });
                 Ok(())
             }
             None => anyhow::bail!("no graphics card makes a device the layer can use"),

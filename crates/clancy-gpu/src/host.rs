@@ -2996,11 +2996,14 @@ unsafe fn create_host_device() -> windows::core::Result<ID3D12Device> {
 }
 
 /// The graphics card the layer runs on, for `clancy adapter` (the
-/// launcher's recommended settings): its name, its own memory in bytes and
-/// its vendor id, by the same choice as [`create_host_device`] (on a PC with
-/// an integrated and a separate card, the high-performance one). `None`:
-/// no card makes a device the layer can use.
-pub fn host_adapter() -> Option<(String, u64, u32)> {
+/// launcher's recommended settings and its Resizable BAR row): its name, its
+/// own memory in bytes, its vendor id, and whether the processor can map the
+/// card's memory (Resizable BAR on: D3D12's GPU upload heaps, or NVIDIA's
+/// CPU-visible memory past 256 MiB, as the layer's mapped buffers ask), by the
+/// same choice as [`create_host_device`] (on a PC with an integrated and a
+/// separate card, the high-performance one). `None`: no card makes a device the
+/// layer can use.
+pub fn host_adapter() -> Option<(String, u64, u32, bool)> {
     // SAFETY: device creation and plain queries; the device is dropped here.
     let (device, desc) = unsafe { select_host_adapter() }.ok()?;
     let desc = match desc {
@@ -3019,7 +3022,17 @@ pub fn host_adapter() -> Option<(String, u64, u32)> {
         }
     };
     let end = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
-    Some((String::from_utf16_lossy(&desc.Description[..end]), desc.DedicatedVideoMemory as u64, desc.VendorId))
+    let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS16::default();
+    // SAFETY: a plain query into a struct of its size.
+    let upload = unsafe {
+        device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS16, (&raw mut options).cast(), size_of_val(&options) as u32)
+    }
+    .is_ok()
+        && options.GPUUploadHeapSupported.as_bool();
+    let maps = upload
+        || (desc.VendorId == 0x10de
+            && crate::nvapi::cpu_visible_vidmem(&device).is_some_and(crate::nvapi::has_expanded_bar));
+    Some((String::from_utf16_lossy(&desc.Description[..end]), desc.DedicatedVideoMemory as u64, desc.VendorId, maps))
 }
 
 /// [`create_host_device`]'s choice: the device and, where the enumeration
