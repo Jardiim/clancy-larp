@@ -62,7 +62,7 @@ card. Where the code came from is in [NOTICE](NOTICE).
 | Windows | 10 or 11, x64 | Windows 11 |
 | CPU | 64-bit x86 (the release build targets plain x86-64) | Intel Core i5-13600KF |
 | Graphics | DirectX 12 Ultimate (mesh shaders, DXR 1.1 ray tracing, enhanced barriers): AMD Radeon RX 6000 or newer, NVIDIA GeForce GTX 16 or RTX 20 or newer, Intel Arc; 8 GB of memory or more. Older cards (RX 400/500/5000, GTX 10 and before) cannot run the game | AMD Radeon RX 7800 XT, 16 GB |
-| Memory | 32 GB recommended (the process commits 24-30 GB in a long session; with less, a large page file) | 32 GB |
+| Memory | 32 GB recommended, and RAM and page file together at least 40 GB (the process commits 24-30 GB in a long session; the launcher warns before Play when Windows can give less, and says how to set the page file) | 32 GB |
 | Disk | Room for the game plus ~2 GB of shader cache | NVMe SSD, 512 GB (game and cache on the same drive) |
 | Game | Your own copy of the Xbox Series title (the folder with `game_scarlett_master.exe`) | As the minimum |
 

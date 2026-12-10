@@ -222,6 +222,8 @@ enum Then {
     Reset,
     /// The new launcher opened, this one closed (after an update).
     Relaunch,
+    /// Windows' Performance Options opened (its Advanced tab has the page file).
+    VirtualMemory,
 }
 
 /// A question or a note, shown in the launcher's own window. Not Windows' message box:
@@ -426,6 +428,9 @@ impl App {
             Then::Reset => {
                 let dir = self.s.get("game_dir").to_owned();
                 self.s.reset(&dir);
+            }
+            Then::VirtualMemory => {
+                let _ = std::process::Command::new("SystemPropertiesPerformance.exe").spawn();
             }
             Then::Relaunch => {
                 let _ = self.s.save(&self.root.ini());
@@ -728,9 +733,16 @@ impl App {
             }
         }
         if from <= 1
-            && let Some(w) = system::memory_warning(self.lang)
+            && self.s.on("memory_check")
+            && let Some((w, block)) = system::memory_check(self.lang)
         {
-            self.ask(w, Kind::Warning, Then::Play(2));
+            // Under 32 GB the game runs out of memory for sure: not started; Windows' page file
+            // settings offered (Tools, Memory check turns the check off).
+            if block {
+                self.ask(w, Kind::Error, Then::VirtualMemory);
+            } else {
+                self.ask(w, Kind::Warning, Then::Play(2));
+            }
             return;
         }
         if from <= 2 && !play::has_agility(Some(&layer)) {
@@ -1618,6 +1630,7 @@ impl App {
         let layer = self.root.layer.clone();
         head(ui, self.t("grp_files"), true);
         self.toggle_card(ui, "save_backup", "save_backup", "save_backup_note", true);
+        self.toggle_card(ui, "memory_check", "mem_check", "mem_check_note", true);
         let mut act = "";
         card(ui, self.t("t_logs"), self.t("t_logs_note"), true, |ui| {
             if button(ui, self.t("b_open"), false, bw, 32.0).clicked() {

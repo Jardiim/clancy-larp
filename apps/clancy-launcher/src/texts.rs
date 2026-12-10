@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 262] = [
+static EN: [(&str, &str); 265] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -102,6 +102,7 @@ static EN: [(&str, &str); 262] = [
     ("m_game_cloud", "game_scarlett_master.exe in this folder is a cloud file (OneDrive or similar) that is not on this PC. Right-click the game folder > Always keep on this device, or copy it to a folder outside the cloud."),
     ("m_game_empty", "game_scarlett_master.exe in this folder is {0}: the game was not copied whole (a copy or an extraction cut short). Copy the game folder again."),
     ("m_memory", "Windows can give programs at most about {0:N0} GB of memory on this PC ({1:N0} GB of RAM and the page file{2}). The game commits up to about 30 GB, and Windows and other programs need their share: when it runs out, the game closes (often with \"Failed to allocate\").\n\nFix: {3}, then restart Windows.\n\nPlay anyway?"),
+    ("m_memory_block", "Windows can give programs at most about {0:N0} GB of memory on this PC ({1:N0} GB of RAM and the page file{2}). The game commits up to about 30 GB: with less than 32 GB it closes for lack of memory, so Clancy does not start it.\n\nFix: {3}, then restart Windows.\n\nOpen Windows' virtual memory settings now? (Tools, Memory check: turns this check off.)"),
     ("m_memory_disk", "free at least {0:N0} GB on {1}, where Windows grows the page file, or move the page file to a drive with more space (Start, type \"View advanced system settings\", Performance: Settings, Advanced, Virtual memory: Change)"),
     ("m_memory_fixed", "Start, type \"View advanced system settings\", Performance: Settings, Advanced, Virtual memory: Change; set a page file with a maximum of at least {0:N0} MB (or tick \"Automatically manage\")"),
     ("m_memory_now", ", which can grow to {0:N0} GB"),
@@ -124,6 +125,8 @@ static EN: [(&str, &str); 262] = [
     ("m_update", "Update Clancy from v{0} to v{1}?\n\nThe zip (about {2} MB) comes from this project's GitHub Releases and is checked against its published SHA-256 before anything is replaced. Your saves, settings, shader cache and the DirectX/FSR DLLs stay."),
     ("m_update_bad", "The update was not installed: {0}"),
     ("m_update_done", "Clancy is now v{0}. The launcher opens again."),
+    ("mem_check", "Memory check"),
+    ("mem_check_note", "Before PLAY: a warning when RAM and page file together are under 40 GB, and the game not started under 32 GB. Off: no check (the game may close for lack of memory)"),
     ("metrics", "Record frame times and memory"),
     ("metrics_note", "Into logs\\metrics-<time>.csv"),
     ("missing", "Something is missing: see Game"),
@@ -272,7 +275,7 @@ static EN: [(&str, &str); 262] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 262] = [
+static PT: [(&str, &str); 265] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -367,6 +370,7 @@ static PT: [(&str, &str); 262] = [
     ("m_game_cloud", "O game_scarlett_master.exe desta pasta é um arquivo da nuvem (OneDrive ou parecido) que não está neste PC. Clique com o botão direito na pasta do jogo > Sempre manter neste dispositivo, ou copie-a para uma pasta fora da nuvem."),
     ("m_game_empty", "O game_scarlett_master.exe desta pasta tem {0}: o jogo não foi copiado inteiro (uma cópia ou extração interrompida). Copie a pasta do jogo de novo."),
     ("m_memory", "O Windows pode dar aos programas no máximo uns {0:N0} GB de memória neste PC ({1:N0} GB de RAM e o arquivo de paginação{2}). O jogo usa até uns 30 GB, e o Windows e os outros programas precisam da parte deles: quando acaba, o jogo fecha (muitas vezes com \"Failed to allocate\").\n\nComo resolver: {3}, depois reinicie o Windows.\n\nJogar mesmo assim?"),
+    ("m_memory_block", "O Windows pode dar aos programas no máximo uns {0:N0} GB de memória neste PC ({1:N0} GB de RAM e o arquivo de paginação{2}). O jogo usa até uns 30 GB: com menos de 32 GB ele fecha por falta de memória, então o Clancy não abre o jogo.\n\nComo resolver: {3}, depois reinicie o Windows.\n\nAbrir agora as configurações de memória virtual do Windows? (Ferramentas, Checagem de memória: desliga esta checagem.)"),
     ("m_memory_disk", "libere pelo menos {0:N0} GB em {1}, onde o Windows aumenta o arquivo de paginação, ou mude o arquivo de paginação para um disco com mais espaço (Iniciar, digite \"Exibir configurações avançadas do sistema\", Desempenho: Configurações, Avançado, Memória virtual: Alterar)"),
     ("m_memory_fixed", "Iniciar, digite \"Exibir configurações avançadas do sistema\", Desempenho: Configurações, Avançado, Memória virtual: Alterar; defina um arquivo de paginação com máximo de pelo menos {0:N0} MB (ou marque \"Gerenciar automaticamente\")"),
     ("m_memory_now", ", que pode crescer até {0:N0} GB"),
@@ -389,6 +393,8 @@ static PT: [(&str, &str); 262] = [
     ("m_update", "Atualizar o Clancy da v{0} para a v{1}?\n\nO zip (uns {2} MB) vem das Releases deste projeto no GitHub e é conferido pelo SHA-256 publicado antes de qualquer arquivo ser trocado. Os seus saves, configurações, cache de shaders e as DLLs do DirectX/FSR ficam."),
     ("m_update_bad", "A atualização não foi instalada: {0}"),
     ("m_update_done", "O Clancy agora está na v{0}. O launcher vai abrir de novo."),
+    ("mem_check", "Checagem de memória"),
+    ("mem_check_note", "Antes de JOGAR: um aviso quando RAM e arquivo de paginação juntos ficam abaixo de 40 GB, e o jogo não abre abaixo de 32 GB. Desligada: sem checagem (o jogo pode fechar por falta de memória)"),
     ("metrics", "Gravar tempos de frame e memória"),
     ("metrics_note", "Em logs\\metrics-<hora>.csv"),
     ("missing", "Falta algo: veja Jogo"),

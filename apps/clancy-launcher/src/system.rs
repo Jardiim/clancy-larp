@@ -307,11 +307,19 @@ fn free_and_total(drive: &str) -> Option<(f64, f64)> {
     ok.then(|| (free as f64 / f64::from(1u32 << 30), total as f64 / f64::from(1u32 << 30)))
 }
 
-/// The warning when Windows can commit less than a run needs (RAM and page files, 40 GB), or
-/// `None`. A file of a fixed size counts at its maximum; one Windows manages grows only as far
+/// Below this (RAM and page files, GB) the game runs out of memory for sure: PLAY does not start it.
+pub const BLOCK_GB: f64 = 32.0;
+
+/// Whether a PC that can commit `reach_gb` (RAM and page files) is kept from PLAY.
+pub fn blocks(reach_gb: f64) -> bool {
+    reach_gb < BLOCK_GB
+}
+
+/// The warning when Windows can commit less than a run needs (RAM and page files, 40 GB), and
+/// whether PLAY is refused ([`blocks`]), or `None`. A file of a fixed size counts at its maximum; one Windows manages grows only as far
 /// as the drive's free space and Windows' own cap for it (three times the RAM, at least 4 GB, at
 /// most an eighth of the drive). Mixed or unreadable: not judged.
-pub fn memory_warning(lang: Lang) -> Option<String> {
+pub fn memory_check(lang: Lang) -> Option<(String, bool)> {
     const NEED_GB: f64 = 40.0;
     let (ram, limit) = memory();
     if ram == 0 {
@@ -363,7 +371,9 @@ pub fn memory_warning(lang: Lang) -> Option<String> {
             fmt(t("m_memory_fixed"), &[&n0((NEED_GB - ram_gb).ceil() * 1024.0, lang)])
         };
         let now = fmt(t("m_memory_now"), &[&n0((now_gb + free).min(cap), lang)]);
-        return Some(fmt(t("m_memory"), &[&n0(reach, lang), &n0(ram_gb, lang), &now, &fix]));
+        let block = blocks(reach);
+        let template = t(if block { "m_memory_block" } else { "m_memory" });
+        return Some((fmt(template, &[&n0(reach, lang), &n0(ram_gb, lang), &now, &fix]), block));
     }
     let reach = ram_gb + fixed_gb;
     if reach >= NEED_GB {
@@ -371,7 +381,9 @@ pub fn memory_warning(lang: Lang) -> Option<String> {
     }
     let now = fmt(t("m_memory_now"), &[&n0(fixed_gb, lang)]);
     let fix = fmt(t("m_memory_fixed"), &[&n0((NEED_GB - ram_gb).ceil() * 1024.0, lang)]);
-    Some(fmt(t("m_memory"), &[&n0(reach, lang), &n0(ram_gb, lang), &now, &fix]))
+    let block = blocks(reach);
+    let template = t(if block { "m_memory_block" } else { "m_memory" });
+    Some((fmt(template, &[&n0(reach, lang), &n0(ram_gb, lang), &now, &fix]), block))
 }
 
 #[cfg(test)]
@@ -380,6 +392,14 @@ mod tests {
 
     fn hw(gpu: &str, vram: f64, w: u32, h: u32, hz: u32) -> Hardware {
         Hardware { gpu: gpu.into(), vram_gb: vram, screen_w: w, screen_h: h, hz, ram_gb: 32.0, driver: None }
+    }
+
+    #[test]
+    fn play_is_kept_from_a_pc_under_32_gb() {
+        assert!(blocks(24.0));
+        assert!(blocks(31.9));
+        assert!(!blocks(32.0));
+        assert!(!blocks(38.0));
     }
 
     #[test]
