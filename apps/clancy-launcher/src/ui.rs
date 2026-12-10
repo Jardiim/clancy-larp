@@ -626,13 +626,13 @@ impl App {
             "upscaler" => {
                 let mut v = Vec::new();
                 if self.has_nvidia {
-                    for m in ["native", "quality", "balanced", "performance"] {
-                        let key = format!("v_dlss_{m}");
+                    for m in ["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"] {
+                        let key = format!("v_dlss_{}", m.replace(' ', "_"));
                         v.push((format!("dlss {m}"), self.t(&key).to_owned()));
                     }
                 }
-                for m in ["native", "quality", "balanced", "performance"] {
-                    let key = format!("v_fsr_{m}");
+                for m in ["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"] {
+                    let key = format!("v_fsr_{}", m.replace(' ', "_"));
                     v.push((format!("fsr {m}"), self.t(&key).to_owned()));
                 }
                 v.push(("game taa".into(), t("v_game_taa")));
@@ -1457,6 +1457,8 @@ impl App {
         head(ui, self.t("grp_memory"), false);
         self.picker_card(ui, "texture_detail", "texture", "texture_note", true);
         self.picker_card(ui, "stream_budget", "budget", "budget_note", true);
+        head(ui, self.t("grp_ultra"), false);
+        self.toggle_card(ui, "quality_ultra", "ultra", "ultra_note", true);
     }
 
     fn page_controls(&mut self, ui: &mut egui::Ui) {

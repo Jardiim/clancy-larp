@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 226] = [
+static EN: [(&str, &str); 233] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -70,6 +70,7 @@ static EN: [(&str, &str); 226] = [
     ("grp_pad", "Gamepad"),
     ("grp_pipelines", "Shaders and pipelines"),
     ("grp_status", "Status"),
+    ("grp_ultra", "Ultra quality (experimental)"),
     ("grp_weather", "Weather (experimental)"),
     ("grp_window", "Window and picture"),
     ("hdr", "HDR10 output"),
@@ -183,6 +184,8 @@ static EN: [(&str, &str); 226] = [
     ("texture_note", "Lower: for cards of 8-10 GB"),
     ("triggers", "DualSense adaptive triggers"),
     ("triggers_note", "Only with a DualSense (PlayStation 5) pad"),
+    ("ultra", "Ultra quality"),
+    ("ultra_note", "Experimental. Puts the game's own graphics options (shadows, lighting, reflections, water, trees, ray tracing and more) at their ultra level, above what the console uses. Costs frame rate and card memory, more on cards under 12 GB; not tested on every card. Turning it off puts back the game's own levels."),
     ("upd_banner", "v{0} is out: Tools > Updates"),
     ("upd_checking", "Looking for a newer version..."),
     ("upd_current", "Installed: v{0}. "),
@@ -202,10 +205,14 @@ static EN: [(&str, &str); 226] = [
     ("v_dlss_native", "DLSS native (DLAA)"),
     ("v_dlss_performance", "DLSS Performance (50%)"),
     ("v_dlss_quality", "DLSS Quality (67%)"),
+    ("v_dlss_ultra_performance", "DLSS Ultra Performance (33%)"),
+    ("v_dlss_ultra_quality", "DLSS Ultra Quality (77%)"),
     ("v_fsr_balanced", "FSR Balanced (58%)"),
     ("v_fsr_native", "FSR native (anti-aliasing only)"),
     ("v_fsr_performance", "FSR Performance (50%)"),
     ("v_fsr_quality", "FSR Quality (67%)"),
+    ("v_fsr_ultra_performance", "FSR Ultra Performance (33%)"),
+    ("v_fsr_ultra_quality", "FSR Ultra Quality (77%)"),
     ("v_full", "Full"),
     ("v_fullscreen", "Fullscreen"),
     ("v_game_taa", "The game's own TAA"),
@@ -236,7 +243,7 @@ static EN: [(&str, &str); 226] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 226] = [
+static PT: [(&str, &str); 233] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -299,6 +306,7 @@ static PT: [(&str, &str); 226] = [
     ("grp_pad", "Controle"),
     ("grp_pipelines", "Shaders e pipelines"),
     ("grp_status", "Status"),
+    ("grp_ultra", "Qualidade ultra (experimental)"),
     ("grp_weather", "Clima (experimental)"),
     ("grp_window", "Janela e imagem"),
     ("hdr", "Saída HDR10"),
@@ -412,6 +420,8 @@ static PT: [(&str, &str); 226] = [
     ("texture_note", "Menor: para placas de 8-10 GB"),
     ("triggers", "Gatilhos adaptativos do DualSense"),
     ("triggers_note", "Só com um controle DualSense (PlayStation 5)"),
+    ("ultra", "Qualidade ultra"),
+    ("ultra_note", "Experimental. Coloca as opções gráficas do próprio jogo (sombras, iluminação, reflexos, água, árvores, ray tracing e outras) no nível ultra, acima do que o console usa. Custa FPS e memória da placa, mais em placas com menos de 12 GB; não foi testado em todas as placas. Desligar volta aos níveis do próprio jogo."),
     ("upd_banner", "Saiu a v{0}: Ferramentas > Atualizações"),
     ("upd_checking", "Procurando uma versão mais nova..."),
     ("upd_current", "Instalada: v{0}. "),
@@ -431,10 +441,14 @@ static PT: [(&str, &str); 226] = [
     ("v_dlss_native", "DLSS nativo (DLAA)"),
     ("v_dlss_performance", "DLSS Desempenho (50%)"),
     ("v_dlss_quality", "DLSS Qualidade (67%)"),
+    ("v_dlss_ultra_performance", "DLSS Ultra Desempenho (33%)"),
+    ("v_dlss_ultra_quality", "DLSS Ultra Qualidade (77%)"),
     ("v_fsr_balanced", "FSR Equilibrado (58%)"),
     ("v_fsr_native", "FSR nativo (só antialiasing)"),
     ("v_fsr_performance", "FSR Desempenho (50%)"),
     ("v_fsr_quality", "FSR Qualidade (67%)"),
+    ("v_fsr_ultra_performance", "FSR Ultra Desempenho (33%)"),
+    ("v_fsr_ultra_quality", "FSR Ultra Qualidade (77%)"),
     ("v_full", "Completo"),
     ("v_fullscreen", "Tela cheia"),
     ("v_game_taa", "TAA do próprio jogo"),

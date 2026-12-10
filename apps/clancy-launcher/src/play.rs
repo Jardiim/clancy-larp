@@ -122,6 +122,37 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     (file, menu)
 }
 
+/// The title's quality options that have an `ultra` level (settings.ini's [untested] page), as
+/// the launcher's experimental ultra quality sets them.
+const ULTRA_KEYS: &[&str] = &[
+    "directional_shadow_quality", "global_illumination_quality", "lighting_quality", "local_shadow_quality",
+    "mirror_quality", "particle_quality", "reflection_quality", "subsurface_scatter_quality", "tessellation",
+    "volumetrics_quality", "water_quality", "alpha_transmission", "bvh_quality", "decal_quality",
+    "deepsurface_quality", "fur_display_quality", "hair_gpu_memory_budget", "hair_simulation_quality",
+    "texture_streaming_quality", "people_texture_limit", "people_props_texture_limit", "pom_quality",
+    "rt_directional_shadows", "rt_local_shadows", "shadow_alpha_shadow_quality", "shadow_grass_shadows",
+    "shadow_soft_shadows", "tree_quality", "imposter_quality", "vehicle_texture_limit",
+    "volumetrics_lighting_quality", "water_lighting_quality", "water_simulation_quality",
+    "water_surface_wave_sim_quality", "water_tessellation_quality", "weapon_texture_limit", "timecycle_quality",
+];
+
+/// The ultra quality switch as settings.ini lines: on, every option of [`ULTRA_KEYS`] at `ultra`;
+/// off, back to `default` (the title's own) only those that `current` (the file now) has at
+/// `ultra`, so that an option set by hand in F10 to another level stays as it is.
+fn ultra_values(on: bool, current: &str) -> Values {
+    let at_ultra = |k: &str| {
+        current.lines().rev().find_map(|l| {
+            let (key, value) = l.split_once('=')?;
+            key.trim().eq_ignore_ascii_case(k).then(|| value.trim().eq_ignore_ascii_case("ultra"))
+        }) == Some(true)
+    };
+    ULTRA_KEYS
+        .iter()
+        .filter(|k| on || at_ultra(k))
+        .map(|&k| (k, if on { "ultra" } else { "default" }.to_owned()))
+        .collect()
+}
+
 /// `values` set in the ini file at `path`, every other line kept: the last line of a key
 /// replaced (case ignored), a key with none appended. UTF-8 with no byte-order mark.
 pub fn set_ini_values(path: &Path, values: &Values) -> std::io::Result<()> {
@@ -301,7 +332,10 @@ pub fn start(s: &Settings, layer: &Layer) -> anyhow::Result<()> {
     if let Some(id) = &id {
         let (file, menu) = menu_choices(s, Some(layer));
         let data = layer.home.join("data").join(id);
-        set_ini_values(&data.join("settings.ini"), &file)?;
+        let ini = data.join("settings.ini");
+        let mut file = file;
+        file.extend(ultra_values(s.on("quality_ultra"), &std::fs::read_to_string(&ini).unwrap_or_default()));
+        set_ini_values(&ini, &file)?;
         set_ini_values(&data.join("menu_style.ini"), &menu)?;
     }
     let env = environment(s, layer, id.is_some(), &crate::paths::stamp_now());
@@ -356,6 +390,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn ultra_quality_sets_every_option_and_takes_back_only_its_own() {
+        let on = ultra_values(true, "");
+        assert_eq!(on.len(), ULTRA_KEYS.len());
+        assert!(on.iter().all(|(_, v)| v == "ultra"));
+        let now = "[untested]\r\ntree_quality = ultra\r\nwater_quality = high\r\nmirror_quality = default\r\n";
+        assert_eq!(ultra_values(false, now), vec![("tree_quality", "default".to_owned())]);
+        assert!(ultra_values(false, "").is_empty());
     }
 
     #[test]
