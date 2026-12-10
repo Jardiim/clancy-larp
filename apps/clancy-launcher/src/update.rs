@@ -25,6 +25,11 @@ pub fn order_of(text: &str) -> Option<(u32, u32, u32, u32)> {
         None => (t, None),
     };
     let (a, b, c) = version_of(base)?;
+    // A date-like tag (v2026.12.06, the first release's) is no version: read as one, it
+    // passed every 1.x and the test channel offered it (#316).
+    if a >= 100 {
+        return None;
+    }
     let n = match suffix {
         None => u32::MAX,
         Some(s) => s.strip_prefix("test.")?.parse().ok()?,
@@ -220,6 +225,7 @@ mod tests {
         assert!(order_of("v1.7.0-test.2") < order_of("1.7.0"));
         assert!(order_of("v1.7.0-test.1") > order_of("1.6.5"));
         assert_eq!(order_of("v1.7.0-linux.1"), None);
+        assert_eq!(order_of("v2026.12.06"), None);
         let r = release_of_tag("v1.7.0-test.1").unwrap();
         assert_eq!((r.version_text().as_str(), r.name().as_str(), r.is_test()), ("1.7.0-test.1", "Clancy-1.7.0-test.1.zip", true));
         let json = r#"[{"tag_name": "v1.7.0-test.1","prerelease":true},{"tag_name":"v1.6.5"},{"tag_name":"v1.7.0-linux.1"}]"#;
