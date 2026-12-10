@@ -16886,6 +16886,57 @@ impl Host {
         Some((buffer, heap, data.cast()))
     }
 
+    /// [`Host::buffer_heap`] in card memory the CPU maps
+    /// (`D3D12_HEAP_TYPE_GPU_UPLOAD`, where the host has it: a large BAR),
+    /// for buffers placed in it that the CPU writes and does not read
+    /// (`crate::copyheaps::mapped_buffer`). `None` where the host has no such
+    /// heaps or one could not be made.
+    #[track_caller]
+    pub(crate) fn mapped_buffer_heap(&self, pool: Pool, bytes: u64) -> Option<ID3D12Heap> {
+        static SUPPORTED: OnceLock<bool> = OnceLock::new();
+        let supported = *SUPPORTED.get_or_init(|| {
+            let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS16::default();
+            // SAFETY: a plain query into a struct of its size.
+            let asked = unsafe {
+                self.device.CheckFeatureSupport(
+                    D3D12_FEATURE_D3D12_OPTIONS16,
+                    (&raw mut options).cast(),
+                    size_of_val(&options) as u32,
+                )
+            };
+            asked.is_ok() && options.GPUUploadHeapSupported.as_bool()
+        });
+        if !supported {
+            return None;
+        }
+        crate::made::at("card heap", bytes);
+        MADE[4].fetch_add(1, Ordering::Relaxed);
+        MADE[5].fetch_add(bytes, Ordering::Relaxed);
+        let desc = D3D12_HEAP_DESC {
+            SizeInBytes: bytes.max(1),
+            Properties: D3D12_HEAP_PROPERTIES {
+                Type: D3D12_HEAP_TYPE_GPU_UPLOAD,
+                ..Default::default()
+            },
+            Alignment: 0,
+            Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
+        };
+        let mut heap: Option<ID3D12Heap> = None;
+        // SAFETY: plain creation.
+        let made = unsafe { self.device.CreateHeap(&desc, &mut heap) };
+        match made.as_ref().ok().and(heap) {
+            Some(heap) => {
+                crate::hostmem::heap(pool, &heap);
+                crate::residency::set_heap(&self.device, &heap, crate::residency::Priority::Elevated);
+                Some(heap)
+            }
+            None => {
+                tracing::warn!(error = ?made.err(), bytes, "host buffers: no heap in card memory the CPU maps");
+                None
+            }
+        }
+    }
+
     /// A heap of `bytes` in the card's memory for buffers only, made zeroed,
     /// counted in `pool` (`crate::hostmem`) until the host destroys it: for
     /// buffers placed in it by its maker ([`Host::uav_buffer_from`],

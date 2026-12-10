@@ -83,6 +83,9 @@ struct Filling {
 
 static FILLING: Mutex<Option<Filling>> = Mutex::new(None);
 
+/// The heap being filled of card memory the CPU maps ([`mapped_buffer`]).
+static FILLING_MAPPED: Mutex<Option<Filling>> = Mutex::new(None);
+
 /// Copies placed in heaps here, heaps made, and copies made committed for a
 /// place refused.
 static PLACED: AtomicU64 = AtomicU64::new(0);
@@ -92,14 +95,36 @@ static REFUSED: AtomicU64 = AtomicU64::new(0);
 /// A place for a copy of `size` bytes: a heap and the offset in it. A new
 /// heap where the one being filled has no room.
 fn place(size: u64) -> Option<(ID3D12Heap, u64)> {
-    let mut filling = FILLING.lock().unwrap_or_else(|e| e.into_inner());
+    place_in(&FILLING, size, || {
+        let heap = crate::host::host()?.buffer_heap(Pool::Copies, SLAB)?;
+        crate::host::name(&heap, || "small host copies, a heap of them".to_owned());
+        said_first_heap();
+        Some(heap)
+    })
+}
+
+/// A place for a copy of `size` bytes in the heap `filling` is filling, or
+/// in a new one from `new_heap` where it has no room.
+fn place_in(
+    filling: &Mutex<Option<Filling>>,
+    size: u64,
+    new_heap: impl FnOnce() -> Option<ID3D12Heap>,
+) -> Option<(ID3D12Heap, u64)> {
+    let mut filling = filling.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(f) = filling.as_mut()
         && let Some(offset) = f.cutter.cut(size)
     {
         return Some((f.heap.clone(), offset));
     }
-    let heap = crate::host::host()?.buffer_heap(Pool::Copies, SLAB)?;
-    crate::host::name(&heap, || "small host copies, a heap of them".to_owned());
+    let heap = new_heap()?;
+    let mut cutter = Cutter::default();
+    let offset = cutter.cut(size)?;
+    *filling = Some(Filling { heap: heap.clone(), cutter });
+    Some((heap, offset))
+}
+
+/// The first heap of copies made: said once.
+fn said_first_heap() {
     if HEAPS.fetch_add(1, Relaxed) == 0 {
         tracing::info!(
             slab = SLAB,
@@ -110,10 +135,33 @@ fn place(size: u64) -> Option<(ID3D12Heap, u64)> {
             SLAB >> 10
         );
     }
-    let mut cutter = Cutter::default();
-    let offset = cutter.cut(size)?;
-    *filling = Some(Filling { heap: heap.clone(), cutter });
-    Some((heap, offset))
+}
+
+/// [`buffer`] in heaps of card memory the CPU maps (`D3D12_HEAP_TYPE_GPU_UPLOAD`,
+/// `crate::host::Host::mapped_buffer_heap`), for the copies the CPU writes
+/// there (`crate::shadow`, `CLANCY_BUFOBJ_MAPPED`): packed whatever
+/// [`crate::cardmem::pack_copies`] says, since a committed one takes
+/// [`SLAB`] bytes of an AMD card's memory for 64 KiB. `None` where it is
+/// not packed or no such heap could be made: the caller makes it
+/// committed.
+pub(crate) fn mapped_buffer(
+    size: u64,
+    make: impl FnOnce(&ID3D12Heap, u64) -> Option<ID3D12Resource>,
+) -> Option<ID3D12Resource> {
+    if !packed(size) {
+        return None;
+    }
+    let placed = place_in(&FILLING_MAPPED, size, || {
+        let heap = crate::host::host()?.mapped_buffer_heap(Pool::Copies, SLAB)?;
+        crate::host::name(&heap, || "small host copies the CPU writes, a heap of them in card memory it maps".to_owned());
+        Some(heap)
+    })
+    .and_then(|(heap, offset)| make(&heap, offset).filter(|buffer| hold(buffer, &heap)));
+    match placed {
+        Some(_) => PLACED.fetch_add(1, Relaxed),
+        None => REFUSED.fetch_add(1, Relaxed),
+    };
+    placed
 }
 
 /// The buffer of a copy of `size` bytes, placed by `make` in a heap shared

@@ -85,6 +85,29 @@ pub fn opt_fence_wait() -> bool {
     env_bool(&ON, "CLANCY_OPT_FENCE_WAIT", "title fence wait")
 }
 
+/// Buffer objects' and taken buffers' copies in card memory the CPU maps,
+/// written at the title's events (`CLANCY_BUFOBJ_MAPPED`, on unless `0` /
+/// `off`; `crate::shadow` `upload_mapped_for`): no upload memory, no copy
+/// on the copy queue, no host queue waiting for one. Where the host has no
+/// such memory the copies stay. Measured on an RX 7800 XT, the first two
+/// minutes in the world (10/12): the card idle behind the copy queue 0.33
+/// -> 0.003 ms a frame, preparing 1.65 -> 1.22 ms a frame; at 1280x720 fps
+/// 37.70-38.22 against 38.66-39.83, P99 41.6-42.3 against 37.9-39.9; at
+/// 2560x1440 median 34.1-34.9 against 33.5-33.6 ms; debug layer clean,
+/// captures the same; ~700 MB of card memory.
+#[inline]
+pub(crate) fn bufobj_mapped() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = flag_on(std::env::var_os("CLANCY_BUFOBJ_MAPPED").as_deref());
+        tracing::info!(
+            on,
+            "perf: buffer objects' and taken buffers' copies in card memory the CPU maps (CLANCY_BUFOBJ_MAPPED)"
+        );
+        on
+    })
+}
+
 /// Off by default (`CLANCY_OPT_SKIP_UNTOUCHED_LISTS=1` turns it on): on the
 /// standard script on an RX 7800 XT, the first two minutes in the world ran at
 /// 39.1 to 40.6 ms a frame with it and 35.5 to 36.4 ms without, in the same

@@ -142,6 +142,14 @@ pub(crate) struct Shadow {
     held: crate::finals::Held,
     /// Its place in a heap shared with other copies (`crate::ownedslab`).
     slab: Option<crate::ownedslab::Placed>,
+    /// Of a buffer object's or a taken buffer's copy in card memory the
+    /// CPU maps (`CLANCY_BUFOBJ_MAPPED`, [`upload_mapped_for`]): `buffer`'s
+    /// first byte for the CPU, write-combined (written, never read). Its
+    /// uploads are written here at once ([`owned_upload_held`]), with no
+    /// upload memory and no copy on the copy queue. 0 where not.
+    written_in: usize,
+    /// Of such a copy: the bytes counted for it in [`UPLOAD_MAPPED`].
+    written_counted: u64,
 }
 
 /// The host heap a copy's buffer is placed in, from [`LEAD`] to its end,
@@ -426,6 +434,105 @@ fn window_mapped_for(size: u64) -> Option<(ID3D12Resource, *mut u8)> {
         MAPPED[1].fetch_add(1, Ordering::Relaxed);
     }
     made
+}
+
+/// Buffer objects' and taken buffers' copies in card memory the CPU maps
+/// (`CLANCY_BUFOBJ_MAPPED`, on unless `0` / `off`,
+/// `crate::perf_flags::bufobj_mapped`): where the
+/// host has such memory (`GPUUploadHeapSupported`, a large BAR), the copy
+/// of a buffer object (`crate::bufobj`) or of a taken buffer that is no
+/// readback object (`crate::wcheap`) is made there, and each of its uploads
+/// (first use, a write lock's close, a use under an open lock at a
+/// submission) is written into it by the CPU at that moment, as the fed
+/// heap's announcements are (`CLANCY_FED_MAPPED`): no upload memory, no
+/// copy on the copy queue, and no host submission waiting for one
+/// (`Host::behind_copies`).
+///
+/// What the card sees is as with the copies or nearer the console's: the
+/// copy queue waits for no host queue, so a copy sent at a submission
+/// already landed under lists of earlier submissions still running; here
+/// the bytes land at the title's event, as a CPU write on the console is
+/// seen by all GPU work that has not run. The title keeps lists still to
+/// run from depending on the bytes as they were (`Host::small_and_heap_send`).
+/// Readback objects stay on the graphics queue behind their writers.
+/// Packed into heaps they share (`crate::copyheaps::mapped_buffer`), else
+/// a committed buffer counted at what an AMD driver gives one
+/// ([`upload_mapped_bytes`]); made only while the card has room by the
+/// layer's budget.
+fn upload_mapped() -> bool {
+    crate::perf_flags::bufobj_mapped()
+}
+
+/// The most bytes of copies made by [`upload_mapped_for`] alive at once;
+/// past it copies are made as before.
+const UPLOAD_MAPPED_MOST: u64 = 1024 << 20;
+
+/// Copies made by [`upload_mapped_for`]: bytes alive (on 64 KiB), copies
+/// made, copies made as before for room or for want of such memory.
+pub(crate) static UPLOAD_MAPPED: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+
+/// The card memory a committed copy of `size` bytes (on 64 KiB) takes, as
+/// counted against [`UPLOAD_MAPPED_MOST`]: at least an AMD driver's
+/// allocation of a committed buffer ([`crate::copyheaps::SLAB`]).
+fn upload_mapped_bytes(size: u64) -> u64 {
+    size.max(crate::copyheaps::SLAB)
+}
+
+/// A buffer of `size` bytes (on 64 KiB) in card memory the CPU maps, for a
+/// buffer object's or a taken buffer's copy, where it is to be there
+/// ([`upload_mapped`], [`UPLOAD_MAPPED_MOST`], the card's room by the
+/// layer's budget): the buffer, its mapping and the bytes counted for it.
+/// The caller sets the copy's `written_in` and `written_counted`.
+fn upload_mapped_for(size: u64) -> Option<(ID3D12Resource, *mut u8, u64)> {
+    if !upload_mapped() {
+        return None;
+    }
+    let host = host()?;
+    // Packed with other copies where it fits one of their heaps.
+    if upload_mapped_reserve(size) {
+        let placed = crate::copyheaps::mapped_buffer(size, |heap, offset| host.uav_buffer_from(heap, offset, size));
+        let mapped = placed.and_then(|buffer| {
+            let mut data: *mut std::ffi::c_void = std::ptr::null_mut();
+            let range = windows::Win32::Graphics::Direct3D12::D3D12_RANGE { Begin: 0, End: 0 };
+            // SAFETY: a buffer placed in a CPU-visible heap; mapped for its
+            // life (no range read).
+            let ok = unsafe { buffer.Map(0, Some(&range), Some(&mut data)) }.is_ok() && !data.is_null();
+            ok.then_some((buffer, data.cast::<u8>()))
+        });
+        if let Some((buffer, data)) = mapped {
+            UPLOAD_MAPPED[1].fetch_add(1, Ordering::Relaxed);
+            return Some((buffer, data, size));
+        }
+        UPLOAD_MAPPED[0].fetch_sub(size, Ordering::Relaxed);
+    }
+    // Else committed.
+    let counted = upload_mapped_bytes(size);
+    if !upload_mapped_reserve(counted) {
+        UPLOAD_MAPPED[2].fetch_add(1, Ordering::Relaxed);
+        return None;
+    }
+    match host.card_mapped_buffer_as(crate::hostmem::Pool::Copies, size, true).filter(|(_, data)| !data.is_null()) {
+        Some((buffer, data)) => {
+            UPLOAD_MAPPED[1].fetch_add(1, Ordering::Relaxed);
+            Some((buffer, data, counted))
+        }
+        None => {
+            UPLOAD_MAPPED[0].fetch_sub(counted, Ordering::Relaxed);
+            UPLOAD_MAPPED[2].fetch_add(1, Ordering::Relaxed);
+            None
+        }
+    }
+}
+
+/// `bytes` more of [`upload_mapped_for`]'s copies counted alive, if they
+/// stay under [`UPLOAD_MAPPED_MOST`] and the card has room by the layer's
+/// budget; nothing counted where not.
+fn upload_mapped_reserve(bytes: u64) -> bool {
+    if UPLOAD_MAPPED[0].fetch_add(bytes, Ordering::Relaxed) + bytes > UPLOAD_MAPPED_MOST || !crate::cardmem::may_place(bytes) {
+        UPLOAD_MAPPED[0].fetch_sub(bytes, Ordering::Relaxed);
+        return false;
+    }
+    true
 }
 
 /// The copies in the card's memory whose CPU side changed since they were
@@ -1527,6 +1634,9 @@ impl Drop for Shadow {
         if self.mapped {
             MAPPED[0].fetch_sub(self.len, Ordering::Relaxed);
         }
+        if self.written_counted != 0 {
+            UPLOAD_MAPPED[0].fetch_sub(self.written_counted, Ordering::Relaxed);
+        }
         if self.uploaded.is_some() {
             UPLOADED_LIVE[0].fetch_sub(1, Ordering::Relaxed);
             UPLOADED_LIVE[1].fetch_sub(self.len.next_multiple_of(1 << 16), Ordering::Relaxed);
@@ -1744,6 +1854,15 @@ pub(crate) fn memory_line() {
         started.saturating_sub(finished),
         waiting,
     );
+    if upload_mapped() {
+        tracing::info!(
+            "  buffer objects' and taken buffers' copies written by the CPU in the card's memory (CLANCY_BUFOBJ_MAPPED): \
+             {} MB alive, {} made so far, {} made as before (room or no such memory)",
+            UPLOAD_MAPPED[0].load(Ordering::Relaxed) >> 20,
+            UPLOAD_MAPPED[1].load(Ordering::Relaxed),
+            UPLOAD_MAPPED[2].load(Ordering::Relaxed),
+        );
+    }
     tracing::info!(
         "  windows of title memory outside buffers {} alive {} MB ({} MB mapped in the card's memory), {} of them {} MB \
          held beside their table, {} of them {} MB shown by a view slot, {} let go so far {} MB",
@@ -2044,6 +2163,8 @@ impl Shadow {
             readback: None,
             held: Default::default(),
             slab: None,
+            written_in: 0,
+            written_counted: 0,
         }
     }
 
@@ -2084,28 +2205,40 @@ impl Shadow {
     /// placed before (`crate::ownedslab`), so it is still zeroed.
     fn owned_copy(start: u64, len: u64, window: bool) -> Option<Shadow> {
         let size = len.next_multiple_of(1 << 16);
-        let pooled = if window { None } else { crate::poolheap::buffer(start as usize, size) }.and_then(|(heap, offset)| {
-            let buffer = host()?.owned_title_buffer(size, Some((&heap, offset))).filter(|buffer| crate::poolheap::hold(buffer, &heap));
-            if buffer.is_none() {
-                crate::poolheap::refused();
-            }
-            buffer
-        });
-        // Else placed with other copies (`crate::ownedslab`), zeroed as a
-        // committed buffer is.
+        let taken = !window && crate::regions::in_taken(start as usize, len as usize);
+        // A taken buffer that is no readback object: in card memory the CPU
+        // maps where asked (`CLANCY_BUFOBJ_MAPPED`, [`upload_mapped_for`]).
+        let mapped = if taken && crate::copyback::readbacks::of(start as usize, len as usize).is_none() {
+            upload_mapped_for(size)
+        } else {
+            None
+        };
         let mut slab = None;
-        let pooled = pooled.or_else(|| {
-            let (heap, offset, placed) = crate::ownedslab::place(size)?;
-            let buffer = host()?
-                .owned_title_buffer(size, Some((&heap, offset)))
-                .filter(|buffer| crate::poolheap::hold(buffer, &heap))?;
-            slab = Some(placed);
-            Some(buffer)
-        });
-        let buffer = match pooled {
-            Some(buffer) => buffer,
-            None => crate::copyheaps::buffer(size, |heap, offset| host()?.owned_title_buffer(size, Some((heap, offset))))
-                .or_else(|| host()?.owned_title_buffer(size, None))?,
+        let buffer = if let Some((buffer, ..)) = &mapped {
+            buffer.clone()
+        } else {
+            let pooled = if window { None } else { crate::poolheap::buffer(start as usize, size) }.and_then(|(heap, offset)| {
+                let buffer = host()?.owned_title_buffer(size, Some((&heap, offset))).filter(|buffer| crate::poolheap::hold(buffer, &heap));
+                if buffer.is_none() {
+                    crate::poolheap::refused();
+                }
+                buffer
+            });
+            // Else placed with other copies (`crate::ownedslab`), zeroed as a
+            // committed buffer is.
+            let pooled = pooled.or_else(|| {
+                let (heap, offset, placed) = crate::ownedslab::place(size)?;
+                let buffer = host()?
+                    .owned_title_buffer(size, Some((&heap, offset)))
+                    .filter(|buffer| crate::poolheap::hold(buffer, &heap))?;
+                slab = Some(placed);
+                Some(buffer)
+            });
+            match pooled {
+                Some(buffer) => buffer,
+                None => crate::copyheaps::buffer(size, |heap, offset| host()?.owned_title_buffer(size, Some((heap, offset))))
+                    .or_else(|| host()?.owned_title_buffer(size, None))?,
+            }
         };
         crate::host::name(&buffer, || format!("title memory {start:#x}+{len:#x}, the GPU's"));
         // SAFETY: a live buffer.
@@ -2115,7 +2248,11 @@ impl Shadow {
         shadow.window = window;
         shadow.owned = true;
         shadow.slab = slab;
-        shadow.taken = !window && crate::regions::in_taken(start as usize, len as usize);
+        shadow.taken = taken;
+        if let Some((_, data, counted)) = mapped {
+            shadow.written_in = data as usize;
+            shadow.written_counted = counted;
+        }
         OWNED_LIVE[0].fetch_add(1, Ordering::Relaxed);
         OWNED_LIVE[1].fetch_add(size, Ordering::Relaxed);
         if window {
@@ -2176,6 +2313,14 @@ impl Shadow {
         shadow.fed = true;
         shadow.lines = Some(Lines { heap, bytes: size, made: Mutex::new(Vec::new()), mapped });
         Some(shadow)
+    }
+
+    /// Where the CPU writes this copy's uploads straight into card memory
+    /// it maps (`CLANCY_BUFOBJ_MAPPED`, [`upload_mapped_for`]): a buffer
+    /// object's or a taken buffer's copy made there that is no readback
+    /// object (those go up on the graphics queue behind their writers).
+    fn writes_in(&self) -> Option<*mut u8> {
+        (self.written_in != 0 && self.readback.is_none()).then_some(self.written_in as *mut u8)
     }
 
     /// The fed heap's card buffer as the CPU maps it (its first byte, the
@@ -2288,8 +2433,13 @@ impl Shadow {
     fn uploaded_copy(object: Arc<crate::bufobj::Object>) -> Option<Shadow> {
         let (start, len) = (object.start as u64, object.len as u64);
         let size = len.next_multiple_of(1 << 16);
-        let buffer = crate::copyheaps::buffer(size, |heap, offset| host()?.uav_buffer_from(heap, offset, size))
-            .or_else(|| host()?.uav_buffer(crate::hostmem::Pool::Copies, size))?;
+        // In card memory the CPU maps where asked (`CLANCY_BUFOBJ_MAPPED`).
+        let mapped = upload_mapped_for(size);
+        let buffer = match &mapped {
+            Some((buffer, ..)) => buffer.clone(),
+            None => crate::copyheaps::buffer(size, |heap, offset| host()?.uav_buffer_from(heap, offset, size))
+                .or_else(|| host()?.uav_buffer(crate::hostmem::Pool::Copies, size))?,
+        };
         crate::host::name(&buffer, || format!("buffer object {start:#x}+{len:#x}, uploaded"));
         // SAFETY: a live buffer.
         let gpu = unsafe { buffer.GetGPUVirtualAddress() };
@@ -2297,6 +2447,10 @@ impl Shadow {
         *shadow.watched.get_mut() = NOT_WATCHED;
         shadow.owned = true;
         shadow.uploaded = Some(object);
+        if let Some((_, data, counted)) = mapped {
+            shadow.written_in = data as usize;
+            shadow.written_counted = counted;
+        }
         UPLOADED_LIVE[0].fetch_add(1, Ordering::Relaxed);
         UPLOADED_LIVE[1].fetch_add(size, Ordering::Relaxed);
         Some(shadow)
@@ -3994,6 +4148,10 @@ fn first_sends(
 /// bytes, whichever threads make them. Upload memory is made with the lock
 /// let go (`crate::staging`): the submitting thread waits for this lock.
 fn owned_upload(shadow: &Arc<Shadow>, why: Upload) {
+    if shadow.writes_in().is_some() {
+        owned_upload_mapped(OWNED_SENDS.lock().unwrap_or_else(|e| e.into_inner()), shadow, why);
+        return;
+    }
     let mut made: Option<crate::staging::Made> = None;
     loop {
         let mut sends = OWNED_SENDS.lock().unwrap_or_else(|e| e.into_inner());
@@ -4046,6 +4204,38 @@ fn owned_upload_held(
     let crate::staging::Piece { buffer: upload, offset, data, arena } = piece;
     // SAFETY: the upload memory's mapping, `len` bytes at least.
     let into = unsafe { std::slice::from_raw_parts_mut(data, len as usize) };
+    write_up(into, shadow, why);
+    sends.sends.push(OwnedSend { copy: shadow.clone(), upload, offset, len, arena });
+    OWNED_WAITING.store(true, Ordering::Release);
+}
+
+/// [`owned_upload`] of a copy the CPU writes in card memory
+/// ([`Shadow::writes_in`]), with [`OWNED_SENDS`] held (`_sends`: a later
+/// upload holds later bytes, whichever threads make them): title memory's
+/// bytes go straight into the copy, and the CPU's write-combined stores are
+/// drained before the lock is let go, so that a submission made after this
+/// sees them. Nothing is queued.
+fn owned_upload_mapped(_sends: std::sync::MutexGuard<'static, Sends>, shadow: &Arc<Shadow>, why: Upload) {
+    let Some(data) = shadow.writes_in() else {
+        return;
+    };
+    // SAFETY: the copy's mapping, of its size on 64 KiB (`len` bytes at
+    // least), alive with the copy; written under the lock alone.
+    let into = unsafe { std::slice::from_raw_parts_mut(data, shadow.len as usize) };
+    write_up(into, shadow, why);
+    #[cfg(target_arch = "x86_64")]
+    // SAFETY: a plain store fence; SSE is in every x86-64 CPU.
+    unsafe {
+        std::arch::x86_64::_mm_sfence()
+    };
+    #[cfg(not(target_arch = "x86_64"))]
+    std::sync::atomic::fence(Ordering::SeqCst);
+}
+
+/// The bytes of title memory under the copy `shadow` now, into `into`
+/// (write-combined: written, not read), counted by `why`.
+fn write_up(into: &mut [u8], shadow: &Arc<Shadow>, why: Upload) {
+    let len = shadow.len;
     match &shadow.uploaded {
         Some(object) => {
             let why = match why {
@@ -4092,8 +4282,6 @@ fn owned_upload_held(
             }
         }
     }
-    sends.sends.push(OwnedSend { copy: shadow.clone(), upload, offset, len, arena });
-    OWNED_WAITING.store(true, Ordering::Release);
 }
 
 /// Whether uploads of taken buffers or buffer objects wait for a
@@ -4723,7 +4911,11 @@ fn lookup(address: u64, len: u64, end: u64) -> Option<Arc<Shadow>> {
             // submission, queued before another thread can find the copy
             // ([`first_sends`]).
             let first = copy.uploaded.is_some() || (entry.taken && entry.upload && copy.taken);
-            let sends = if first && !no_memory {
+            // A copy the CPU writes in card memory: the lock alone, no
+            // upload memory ([`owned_upload_mapped`]).
+            let mapped_first = (first && copy.writes_in().is_some())
+                .then(|| OWNED_SENDS.lock().unwrap_or_else(|e| e.into_inner()));
+            let sends = if first && mapped_first.is_none() && !no_memory {
                 match first_sends(copy.len, &mut upload) {
                     Ok(sends) => Some(sends),
                     Err(want) => {
@@ -4755,10 +4947,11 @@ fn lookup(address: u64, len: u64, end: u64) -> Option<Arc<Shadow>> {
             }
             entry.shadow = Some(copy.clone());
             drop(map);
-            match sends {
-                Some((sends, piece)) => owned_upload_held(sends, piece, &copy, Upload::First),
-                None if first => no_upload(&copy),
-                None => {}
+            match (sends, mapped_first) {
+                (_, Some(sends)) => owned_upload_mapped(sends, &copy, Upload::First),
+                (Some((sends, piece)), None) => owned_upload_held(sends, piece, &copy, Upload::First),
+                (None, None) if first => no_upload(&copy),
+                (None, None) => {}
             }
             if let Some(old) = old {
                 crate::host::retire(old);
