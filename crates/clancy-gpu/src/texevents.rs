@@ -575,16 +575,14 @@ impl Hosted {
         self.made
             .get_or_init(|| {
                 let _zone = clancy_tracy::zone!("texture events: a host texture for the placement");
-                let host = crate::host::host()?;
+                crate::host::host()?;
                 let Some(texture) = crate::resource::placed_host_texture(&self.title) else {
                     NOT_MADE.fetch_add(1, Relaxed);
                     return None;
                 };
-                // SAFETY: plain queries on a live resource and device.
-                let (made, bytes) = unsafe {
-                    let made = texture.GetDesc();
-                    (made, host.device.GetResourceAllocationInfo(0, &[made]).SizeInBytes)
-                };
+                // SAFETY: a plain query on a live resource.
+                let made = unsafe { texture.GetDesc() };
+                let bytes = crate::hostmem::allocation_bytes(&made).unwrap_or(0);
                 // What the footprints go by ([`footprints`]).
                 let d = &self.desc;
                 let unlike = (made.Dimension, made.Width, made.Height, made.DepthOrArraySize, made.MipLevels)

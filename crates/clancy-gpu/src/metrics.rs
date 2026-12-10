@@ -18,7 +18,10 @@
 //!   heaps' (`card_streamed_free_mb`), and the count of `crate::heaps`'
 //!   heaps (`layer_heaps`, 128 MB each); then those heaps by kind (`heaps_card`, the
 //!   buffers a frame makes and lets go, and `heaps_tiles`, reserved buffers' tiles), each
-//!   with its free MB.
+//!   with its free MB;
+//! - `page_faults`: the process's page faults since the last line (soft
+//!   ones included: first touches of fresh memory, write-watch and guard
+//!   faults), the last column.
 
 use std::io::Write;
 use std::sync::{Mutex, OnceLock};
@@ -34,6 +37,8 @@ struct Out {
     vram: [u64; 3],
     pools: Vec<u64>,
     lines: u64,
+    /// The process's page-fault count at the last line.
+    faults: u64,
 }
 
 /// The account's columns: a pool's name as in the code, lower case.
@@ -83,7 +88,7 @@ fn out() -> Option<&'static Mutex<Out>> {
         let mut file = std::io::BufWriter::new(std::fs::File::create(&path).ok()?);
         writeln!(
             file,
-            "frame,time_ms,frame_ms,draws,ram_commit_mb,ram_working_set_mb,vram_used_mb,vram_budget_mb,shared_used_mb,ab{}",
+            "frame,time_ms,frame_ms,draws,ram_commit_mb,ram_working_set_mb,vram_used_mb,vram_budget_mb,shared_used_mb,ab{},page_faults",
             pool_columns()
         )
         .ok()?;
@@ -96,6 +101,7 @@ fn out() -> Option<&'static Mutex<Out>> {
             vram: [0; 3],
             pools: vec![0; crate::hostmem::POOLS.len() + 6],
             lines: 0,
+            faults: 0,
         }))
     })
     .as_ref()
@@ -129,9 +135,13 @@ pub(crate) fn presented(frame: u64) {
     let [used, budget, shared] = o.vram.map(mb);
     let ab = crate::ab::bits();
     let pools: String = o.pools.iter().map(|v| format!(",{v}")).collect();
+    // The first line counts from the process's start.
+    let faults = u64::from(c.PageFaultCount);
+    let faulted = faults.saturating_sub(o.faults);
+    o.faults = faults;
     let _ = writeln!(
         o.file,
-        "{frame},{now:.3},{dt:.3},{draws},{},{},{used},{budget},{shared},{ab}{pools}",
+        "{frame},{now:.3},{dt:.3},{draws},{},{},{used},{budget},{shared},{ab}{pools},{faulted}",
         mb(c.PagefileUsage as u64),
         mb(c.WorkingSetSize as u64),
     );

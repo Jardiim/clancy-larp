@@ -303,8 +303,15 @@ const DROPPED: usize = 2 * EVENTS + 2;
 const FAULTED: usize = 2 * EVENTS + 4;
 const HELD_US: usize = 2 * EVENTS + 5;
 
+/// Counted only in diagnostics builds: [`line`] reports them at debug level,
+/// which a release build never logs (`clancy_core::logging`), and every title
+/// thread that announces would otherwise share these lines (~7,400
+/// announcements a frame, four counts each).
+#[inline]
 fn count(at: usize, n: u64) {
-    COUNTS[at].fetch_add(n, Ordering::Relaxed);
+    if cfg!(feature = "diagnostics") {
+        COUNTS[at].fetch_add(n, Ordering::Relaxed);
+    }
 }
 
 /// Upload buffers made for the feed since the start: arenas, buffers of
@@ -698,6 +705,8 @@ pub fn written(address: usize, len: usize, event: Event) {
     let mut refused = false;
     loop {
         let mut feed = feed();
+        // Timed in diagnostics builds only (the line that reports it is theirs).
+        #[cfg(feature = "diagnostics")]
         let held = std::time::Instant::now();
         let Some(heap) = &feed.heap else {
             drop(feed);
@@ -741,6 +750,7 @@ pub fn written(address: usize, len: usize, event: Event) {
             }
         }
         drop(feed);
+        #[cfg(feature = "diagnostics")]
         count(HELD_US, held.elapsed().as_micros() as u64);
         // Made for a range that came out otherwise: dropped unlocked.
         drop(made.take());
