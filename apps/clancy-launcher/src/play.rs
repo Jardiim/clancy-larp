@@ -86,6 +86,8 @@ fn mode_of(upscaler: &str, prefix: &str) -> Option<&'static str> {
 fn frame_generation(file: &mut Values, choice: &str) {
     let (generator, factor) = match choice {
         "dlss 2x" => ("dlss", "2x"),
+        "dlss 3x" => ("dlss", "3x"),
+        "dlss 4x" => ("dlss", "4x"),
         "fsr 2x" => ("fsr", "2x"),
         "mvfg 2x" => ("mvfg", "2x"),
         "mvfg 3x" => ("mvfg", "3x"),

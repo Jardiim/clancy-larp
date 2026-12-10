@@ -166,6 +166,16 @@ fn screen() -> (u32, u32, u32) {
     (mode.dmPelsWidth.max(1), mode.dmPelsHeight.max(1), if mode.dmDisplayFrequency > 1 { mode.dmDisplayFrequency } else { 60 })
 }
 
+/// Whether a card's name is an RTX 50 (5050 to 5090, laptop ones too): NVIDIA's multi frame
+/// generation (3x, 4x) is theirs alone.
+pub fn is_rtx_50(gpu: &str) -> bool {
+    let g = gpu.to_ascii_uppercase();
+    g.split("RTX").skip(1).any(|rest| {
+        let digits: String = rest.trim_start().chars().take_while(char::is_ascii_digit).collect();
+        digits.len() == 4 && digits.starts_with('5')
+    })
+}
+
 /// The size of the monitor the game is shown on (`monitor`: `primary` or a device name, as
 /// [`displays`] lists them) as an output size the game takes (`<w>x<h>`, even sides, from
 /// 1280x720 to 7680x4320: the layer's own bounds), or `None`: the launcher's "the monitor's own".
@@ -461,6 +471,16 @@ mod tests {
 
     fn hw(gpu: &str, vram: f64, w: u32, h: u32, hz: u32) -> Hardware {
         Hardware { gpu: gpu.into(), vram_gb: vram, screen_w: w, screen_h: h, hz, ram_gb: 32.0, driver: None }
+    }
+
+    #[test]
+    fn rtx_50_cards_are_known_by_name() {
+        assert!(is_rtx_50("NVIDIA GeForce RTX 5070 Ti"));
+        assert!(is_rtx_50("NVIDIA GeForce RTX 5090 Laptop GPU"));
+        assert!(!is_rtx_50("NVIDIA GeForce RTX 4090"));
+        assert!(!is_rtx_50("NVIDIA GeForce RTX 3060"));
+        assert!(!is_rtx_50("NVIDIA RTX A5000"));
+        assert!(!is_rtx_50("AMD Radeon RX 7800 XT"));
     }
 
     #[test]

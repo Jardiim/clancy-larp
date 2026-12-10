@@ -730,7 +730,13 @@ impl App {
                     ("mvfg 4x".to_owned(), "MVFG 4×".to_owned()),
                 ];
                 if self.has_nvidia {
-                    v.push(("dlss 2x".into(), "DLSS 2×".into()));
+                    // 3x and 4x: NVIDIA's multi frame generation, RTX 50 cards' own (the driver's
+                    // DLSSG.MultiFrameCountMax; the layer keeps to it on any other card).
+                    let rtx50 = self.hw.as_ref().is_some_and(|h| system::is_rtx_50(&h.gpu));
+                    let most: &[&str] = if rtx50 { &["2", "3", "4"] } else { &["2"] };
+                    for &n in most {
+                        v.push((format!("dlss {n}x"), format!("DLSS {n}×")));
+                    }
                 }
                 if play::has_xess(self.root.layer.as_ref()) {
                     // 3x and 4x are Intel's on its own cards only; elsewhere the library gives 2x.
