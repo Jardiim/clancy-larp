@@ -284,6 +284,8 @@ pub fn run(
     crate::hooks::global_tables(&hash, image.base());
     crate::hooks::descriptor_tables(&hash, image.base());
     crate::hooks::wcheap_final(&hash, image.base());
+    // After the other hooks, whose checks read the title's own bytes.
+    zero_loops(&image);
     dlss(&hash, &image)?;
     if clancy_hle::modules::d3d12x::virtual_hud()
         && let Some(mode) = clancy_game::hooks::hooks(&hash).and_then(|hooks| hooks.upscaler_mode)
@@ -1170,5 +1172,33 @@ mod crash_log_tests {
         assert!(!last_crash_was_gpu_failure(GPU, 1796682035 + 4 * 24 * 3600));
         assert!(!last_crash_was_gpu_failure("", now));
         assert!(!last_crash_was_gpu_failure("unix time x, process 1\nclancy: host GPU failure\n", now));
+    }
+}
+
+/// The title's `clzero` zeroing loops done by stores of ours where the
+/// processor has no `clzero` and `CLANCY_ZERO_LOOPS` asks
+/// (`clancy_loader::zeroloops`): one exception a loop otherwise.
+fn zero_loops(image: &clancy_loader::LoadedImage) {
+    if !clancy_loader::zeroloops::wanted() {
+        return;
+    }
+    const EXECUTE: u32 = 0x2000_0000;
+    let base = image.base();
+    let info = image.info();
+    let ranges: Vec<(usize, usize)> = info
+        .sections
+        .iter()
+        .filter(|s| s.characteristics & EXECUTE != 0)
+        .map(|s| (base + s.rva as usize, s.virtual_size as usize))
+        .collect();
+    // SAFETY: the image's executable sections, mapped at `base`; no title
+    // code runs yet.
+    match unsafe { clancy_loader::zeroloops::patch(base, info.size_of_image as usize, &ranges) } {
+        Ok((patched, refused)) => tracing::info!(
+            patched,
+            refused,
+            "console instructions: the title's clzero loops done by stores of ours (CLANCY_ZERO_LOOPS)"
+        ),
+        Err(e) => tracing::warn!("console instructions: clzero loops not patched: {e}"),
     }
 }
