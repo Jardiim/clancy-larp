@@ -159,7 +159,7 @@ fn ultra_values(on: bool, current: &str) -> Values {
 /// The frame-rate caps the title's menu (F10) and `settings.ini` take.
 const RATE_STEPS: [u32; 5] = [30, 40, 60, 120, 240];
 /// The frame-rate caps the launcher offers: any whole number between.
-pub const RATE_RANGE: std::ops::RangeInclusive<u32> = 20..=240;
+pub const RATE_RANGE: std::ops::RangeInclusive<u32> = 15..=240;
 
 /// The frame-rate cap a settings value asks for, within [`RATE_RANGE`]; 60 for anything else.
 pub fn frame_rate(value: &str) -> u32 {
@@ -429,7 +429,8 @@ mod tests {
     fn a_frame_rate_between_the_menu_steps_is_a_variable() {
         assert_eq!(frame_rate("45"), 45);
         assert_eq!(frame_rate(" 60 "), 60);
-        assert_eq!(frame_rate("19"), 60);
+        assert_eq!(frame_rate("15"), 15);
+        assert_eq!(frame_rate("14"), 60);
         assert_eq!(frame_rate("241"), 60);
         assert_eq!(frame_rate("x"), 60);
         let mut s = Settings::default();
