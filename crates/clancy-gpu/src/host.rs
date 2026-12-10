@@ -2717,6 +2717,8 @@ fn create() -> windows::core::Result<Host> {
         }
         tracing::info!(build = build_name(), "Clancy (github.com/ka1qux/clancy-larp): build {}", build_name());
         let native = !on_wine();
+        // Under Wine, vkd3d-proton's dxil-spirv reads the translated code: one return block.
+        clancy_shader::emit::set_single_return(!native);
         // PIX can also launch this process with the GPU capturer already loaded.
         let pix = native
             && (crate::pix::capturing() || GetModuleHandleW(w!("WinPixGpuCapturer.dll")).is_ok());

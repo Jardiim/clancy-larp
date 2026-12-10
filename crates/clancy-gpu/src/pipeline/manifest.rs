@@ -472,6 +472,8 @@ fn translation_settings_for(float_bits: u32) -> [u8; 32] {
     // under another mode must not be reused.
     hash.update(&float_bits.to_le_bytes());
     hash.update(&[u8::from(clancy_shader::emit::host_nvidia())]);
+    // Functions returning from one block (under Wine), as the shader cache hashes it.
+    hash.update(&[u8::from(clancy_shader::emit::single_return())]);
     hash.update(&clancy_shader::emit::shader_opt().to_le_bytes());
     hash.update(&(clancy_shader::SWITCHES.len() as u64).to_le_bytes());
     for name in clancy_shader::SWITCHES {
