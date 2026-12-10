@@ -637,17 +637,40 @@ impl App {
             .collect(),
             "prompts" => vec![("xbox".into(), t("v_xbox")), ("auto".into(), t("v_prompts_auto")), ("playstation".into(), t("v_playstation")), ("keys".into(), t("v_keys"))],
             "window_mode" => vec![("borderless".into(), t("v_borderless")), ("fullscreen".into(), t("v_fullscreen")), ("windowed".into(), t("v_windowed"))],
-            "resolution" => std::iter::once(("default".to_owned(), t("v_res_default")))
-                .chain(RES_SIZES.iter().map(|s| {
-                    let note = match *s {
-                        "3840x2160" => " (4K)",
-                        "5120x2160" | "3840x1600" | "3440x1440" | "2560x1080" => " (21:9)",
-                        "5120x1440" | "3840x1080" => " (32:9)",
-                        _ => "",
-                    };
-                    ((*s).to_owned(), format!("{}{note}", s.replace('x', " × ")))
-                }))
-                .collect(),
+            "resolution" => {
+                // On a monitor that is not 16:9 (ultrawide), the sizes of its own shape come
+                // first, as full screen; the others keep their shape with black bars.
+                let aspect = |s: &str| {
+                    let (w, h) = s.split_once('x').unwrap_or(("16", "9"));
+                    w.parse::<f64>().unwrap_or(16.0) / h.parse::<f64>().unwrap_or(9.0).max(1.0)
+                };
+                let screen = self
+                    .hw
+                    .as_ref()
+                    .filter(|h| h.screen_w > 0 && h.screen_h > 0)
+                    .map(|h| f64::from(h.screen_w) / f64::from(h.screen_h))
+                    .filter(|a| (a - 16.0 / 9.0).abs() > 0.05);
+                let mut sizes: Vec<&str> = RES_SIZES.to_vec();
+                if let Some(a) = screen {
+                    sizes.sort_by_key(|s| (aspect(s) - a).abs() >= 0.05);
+                }
+                std::iter::once(("default".to_owned(), t("v_res_default")))
+                    .chain(sizes.into_iter().map(|s| {
+                        let shape = match s {
+                            "3840x2160" => " (4K)",
+                            "5120x2160" | "3840x1600" | "3440x1440" | "2560x1080" => " (21:9)",
+                            "5120x1440" | "3840x1080" => " (32:9)",
+                            _ => "",
+                        };
+                        let fit = match screen {
+                            Some(a) if (aspect(s) - a).abs() < 0.05 => format!(", {}", t("v_res_full")),
+                            Some(_) => format!(", {}", t("v_res_bars")),
+                            None => String::new(),
+                        };
+                        (s.to_owned(), format!("{}{shape}{fit}", s.replace('x', " × ")))
+                    }))
+                    .collect()
+            }
             "frame_rate" => ["30", "40", "60"].iter().map(|v| ((*v).to_owned(), format!("{v} FPS"))).collect(),
             "upscaler" => {
                 let mut v = Vec::new();
