@@ -81,7 +81,9 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     let mut menu: Values = Vec::new();
     file.push(("language", if s.get("language") == "auto" { "default".into() } else { s.get("language").into() }));
     file.push(("resolution", s.get("resolution").into()));
-    file.push(("frame_rate", s.get("frame_rate").into()));
+    // The menu's own steps go to the file (F10 can change them); any other rate is a variable.
+    let rate = frame_rate(s.get("frame_rate"));
+    file.push(("frame_rate", if RATE_STEPS.contains(&rate) { rate.to_string() } else { "default".into() }));
     // A DLSS choice with no DLSS here (the DLL not fetched, or another card now): the same mode by FSR.
     let mut up = s.get("upscaler").to_owned();
     if let Some(mode) = mode_of(&up, "dlss ")
@@ -152,6 +154,16 @@ fn ultra_values(on: bool, current: &str) -> Values {
         .filter(|k| on || at_ultra(k))
         .map(|&k| (k, if on { "ultra" } else { "default" }.to_owned()))
         .collect()
+}
+
+/// The frame-rate caps the title's menu (F10) and `settings.ini` take.
+const RATE_STEPS: [u32; 5] = [30, 40, 60, 120, 240];
+/// The frame-rate caps the launcher offers: any whole number between.
+pub const RATE_RANGE: std::ops::RangeInclusive<u32> = 20..=240;
+
+/// The frame-rate cap a settings value asks for, within [`RATE_RANGE`]; 60 for anything else.
+pub fn frame_rate(value: &str) -> u32 {
+    value.trim().parse::<u32>().ok().filter(|r| RATE_RANGE.contains(r)).unwrap_or(60)
 }
 
 /// `values` set in the ini file at `path`, every other line kept: the last line of a key
@@ -246,6 +258,8 @@ pub fn environment(s: &Settings, layer: &Layer, files_written: bool, stamp: &str
                     "quality" => "0.667",
                     "balanced" => "0.58",
                     "performance" => "0.5",
+                    "ultra quality" => "0.77",
+                    "ultra performance" => "0.333",
                     _ => continue,
                 };
                 set(&mut e, "CLANCY_UPSCALER_SCALE", scale.into());
@@ -273,6 +287,14 @@ pub fn environment(s: &Settings, layer: &Layer, files_written: bool, stamp: &str
     // The weather fix (experimental, off by default): asked for here, else F10 and settings.ini decide.
     if s.on("weather_fix") {
         set(&mut e, "CLANCY_WEATHER_FIX", "1".into());
+    }
+    // A cap between the menu's steps (45, 50, 75...): the variable takes any whole number.
+    let rate = frame_rate(s.get("frame_rate"));
+    if !RATE_STEPS.contains(&rate) {
+        set(&mut e, "CLANCY_FRAME_RATE", rate.to_string());
+    }
+    if s.on("even_pacing") {
+        set(&mut e, "CLANCY_EVEN_PACING", "1".into());
     }
     if s.on("metrics") {
         set(&mut e, "CLANCY_METRICS", layer.home.join("logs").join(format!("metrics-{stamp}.csv")).display().to_string());
@@ -401,6 +423,20 @@ mod tests {
         let now = "[untested]\r\ntree_quality = ultra\r\nwater_quality = high\r\nmirror_quality = default\r\n";
         assert_eq!(ultra_values(false, now), vec![("tree_quality", "default".to_owned())]);
         assert!(ultra_values(false, "").is_empty());
+    }
+
+    #[test]
+    fn a_frame_rate_between_the_menu_steps_is_a_variable() {
+        assert_eq!(frame_rate("45"), 45);
+        assert_eq!(frame_rate(" 60 "), 60);
+        assert_eq!(frame_rate("19"), 60);
+        assert_eq!(frame_rate("241"), 60);
+        assert_eq!(frame_rate("x"), 60);
+        let mut s = Settings::default();
+        s.set("frame_rate", "45");
+        assert!(menu_choices(&s, None).0.contains(&("frame_rate", "default".to_owned())));
+        s.set("frame_rate", "40");
+        assert!(menu_choices(&s, None).0.contains(&("frame_rate", "40".to_owned())));
     }
 
     #[test]

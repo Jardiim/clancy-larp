@@ -1419,7 +1419,25 @@ impl App {
         self.picker_card(ui, "resolution", "resolution", "resolution_note", true);
         self.toggle_card(ui, "screen_size", "screen", "screen_note", true);
         head(ui, self.t("grp_frame"), false);
-        self.picker_card(ui, "frame_rate", "rate", "rate_note", true);
+        // The cap: any whole number of frames a second, typed, dragged or stepped one by one.
+        let mut rate = play::frame_rate(self.s.get("frame_rate"));
+        card(ui, self.t("rate"), self.t("rate_note"), true, |ui| {
+            if button(ui, "+", false, 32.0, 32.0).clicked() {
+                rate += 1;
+            }
+            ui.add_sized(vec2(90.0, 32.0), egui::DragValue::new(&mut rate).range(play::RATE_RANGE).speed(0.25).suffix(" FPS"));
+            if button(ui, "\u{2212}", false, 32.0, 32.0).clicked() {
+                rate -= 1;
+            }
+            for (v, label) in [(60, "60"), (30, "30")] {
+                if button(ui, label, rate == v, 44.0, 32.0).clicked() {
+                    rate = v;
+                }
+            }
+        });
+        let rate = rate.clamp(*play::RATE_RANGE.start(), *play::RATE_RANGE.end());
+        self.s.set("frame_rate", rate.to_string());
+        self.toggle_card(ui, "even_pacing", "pacing", "pacing_note", true);
         self.toggle_card(ui, "hdr", "hdr", "hdr_note", true);
         let mut tenths = (self.s.get("exposure").parse::<f64>().unwrap_or(0.0) * 10.0).round() as i32;
         let lang = self.lang;

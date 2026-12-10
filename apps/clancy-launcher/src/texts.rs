@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 237] = [
+static EN: [(&str, &str); 239] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -126,6 +126,8 @@ static EN: [(&str, &str); 237] = [
     ("not_found", "not found"),
     ("off", "Off"),
     ("on", "On"),
+    ("pacing", "Even frame pacing"),
+    ("pacing_note", "Each frame begins at least one frame interval after the last and never early to catch up after a slow one. Steadier frame times when the frame rate does not hold the cap; can feel slightly less responsive"),
     ("pad_note", "Close Steam and DS4Windows so they do not take a PlayStation pad."),
     ("perf", "Performance panel from the start"),
     ("perf_note", "F9 toggles it while playing"),
@@ -139,7 +141,7 @@ static EN: [(&str, &str); 237] = [
     ("prompts", "Button icons"),
     ("prompts_note", "The buttons the game shows, chosen once at the start"),
     ("rate", "Frame rate cap"),
-    ("rate_note", "The console's own steps"),
+    ("rate_note", "Any number from 20 to 240: type it, drag it or step it one by one. 30, 40, 60, 120 and 240 can also be changed in F10; another number is fixed for the session"),
     ("ready", "Ready to play"),
     ("reco", "Recommended settings"),
     ("reco_note", "For {0} ({1} GB), a {2}x{3} screen at {4} Hz and {5} GB of RAM"),
@@ -247,7 +249,7 @@ static EN: [(&str, &str); 237] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 237] = [
+static PT: [(&str, &str); 239] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -366,6 +368,8 @@ static PT: [(&str, &str); 237] = [
     ("not_found", "não encontrado"),
     ("off", "Desligado"),
     ("on", "Ligado"),
+    ("pacing", "Ritmo uniforme de quadros"),
+    ("pacing_note", "Cada quadro começa pelo menos um intervalo depois do anterior, e nunca antes para compensar um quadro lento. Frame time mais estável quando o FPS não segura o limite; a resposta pode ficar um pouco menos imediata"),
     ("pad_note", "Feche o Steam e o DS4Windows para não pegarem o controle de PlayStation."),
     ("perf", "Painel de desempenho desde o início"),
     ("perf_note", "F9 alterna durante o jogo"),
@@ -379,7 +383,7 @@ static PT: [(&str, &str); 237] = [
     ("prompts", "Ícones dos botões"),
     ("prompts_note", "Os botões que o jogo mostra, escolhidos uma vez ao abrir"),
     ("rate", "Limite de FPS"),
-    ("rate_note", "Os passos do próprio console"),
+    ("rate_note", "Qualquer número de 20 a 240: digite, arraste ou mude de 1 em 1. 30, 40, 60, 120 e 240 também podem ser trocados no F10; outro número fica fixo durante a sessão"),
     ("ready", "Pronto para jogar"),
     ("reco", "Configurações recomendadas"),
     ("reco_note", "Para {0} ({1} GB), tela de {2}x{3} a {4} Hz e {5} GB de RAM"),
