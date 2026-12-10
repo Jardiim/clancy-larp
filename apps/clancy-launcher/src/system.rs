@@ -251,7 +251,8 @@ pub fn recommendation(hw: &Hardware) -> Vec<(&'static str, String)> {
         };
         largest(aspect).or_else(|| largest(16.0 / 9.0)).unwrap_or_else(|| "1280x720".to_owned())
     };
-    let h: u32 = res.split_once('x').and_then(|(_, h)| h.parse().ok()).unwrap_or(1080);
+    // `monitor` (the screen's own size) has its height in the screen, not in its text.
+    let h: u32 = if res == "monitor" { hw.screen_h } else { res.split_once('x').and_then(|(_, h)| h.parse().ok()).unwrap_or(1080) };
     let v = hw.vram_gb;
     // Native size (DLAA, FSR's anti-aliasing alone) only up to 1080p, where it is cheap and a
     // part of it would be blurred (quality at 1080p draws 720 lines, at 720p 480); from 1440p
@@ -438,13 +439,16 @@ mod tests {
         assert_eq!(up("NVIDIA GeForce RTX 4070 SUPER", 12.0, 2560, 1440), "dlss quality");
         assert_eq!(up("NVIDIA GeForce RTX 4090", 24.0, 3840, 2160), "dlss balanced");
         assert_eq!(up("AMD Radeon RX 6600", 8.0, 1280, 720), "fsr native");
+        // A 2560x1600 screen gets its own size, and the upscaler of a 1600-line output.
+        let r = recommendation(&hw("NVIDIA GeForce RTX 4080", 16.0, 2560, 1600, 60));
+        assert_eq!((r[0].1.as_str(), r[1].1.as_str()), ("monitor", "dlss balanced"));
         // 1366x768 is in no list: the largest 16:9 that fits.
         let r = recommendation(&hw("Intel Arc", 6.0, 1366, 768, 50));
         assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1280x720", "fsr ultra quality", "40", "2 levels down", "series-s", "default", "default", "off"]);
-        // 2560x1600 (16:10): no 16:10 size fits, the largest 16:9 does.
+        // 2560x1600 (16:10): in no list, the monitor's own size (1.7.2), a 1600-line output.
         let r = recommendation(&hw("AMD", 12.0, 2560, 1600, 60));
-        assert_eq!(r[0].1, "2560x1440");
-        assert_eq!(r[1].1, "fsr quality");
+        assert_eq!(r[0].1, "monitor");
+        assert_eq!(r[1].1, "fsr balanced");
         // 12 GB: Series X, the card's own texture detail, more texture upgrades, frame
         // generation left as chosen.
         assert_eq!(r.iter().map(|x| x.1.as_str()).skip(3).collect::<Vec<_>>(), ["full", "series-x", "default", "20"]);
