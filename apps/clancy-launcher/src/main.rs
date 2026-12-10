@@ -44,9 +44,10 @@ fn main() -> eframe::Result<()> {
         "Clancy",
         options,
         Box::new(move |cc| {
-            ui::fonts(&cc.egui_ctx);
+            let app = ui::App::new(root, lang, page);
+            ui::fonts(&cc.egui_ctx, app.chinese());
             ui::style(&cc.egui_ctx);
-            Ok(Box::new(ui::App::new(root, lang, page)))
+            Ok(Box::new(app))
         }),
     )
 }

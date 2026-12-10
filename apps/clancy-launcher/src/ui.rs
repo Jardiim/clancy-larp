@@ -91,8 +91,9 @@ const PAGES: [(&str, &str, char); 6] = [
 ];
 
 /// The system fonts the launcher draws with (Segoe UI, Bahnschrift, Segoe's icons), egui's own
-/// where one is missing.
-pub fn fonts(ctx: &egui::Context) {
+/// where one is missing; with `cjk`, Windows' Chinese fonts (Microsoft YaHei, JhengHei) behind
+/// them, for the Chinese texts (Segoe UI has no Han characters). Loaded only then: 20 MB and more.
+pub fn fonts(ctx: &egui::Context, cjk: bool) {
     let mut defs = egui::FontDefinitions::default();
     let dir = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into())).join("Fonts");
     let mut load = |name: &str, files: &[&str]| -> bool {
@@ -108,7 +109,14 @@ pub fn fonts(ctx: &egui::Context) {
     let semi = load("segoe-semibold", &["seguisb.ttf"]);
     let bahn = load("bahnschrift", &["bahnschrift.ttf"]);
     let icons = load("icons", &["SegoeIcons.ttf", "segmdl2.ttf"]);
-    let fallback: Vec<String> = defs.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    let mut fallback: Vec<String> = defs.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    if cjk {
+        for (name, files) in [("jhenghei", ["msjh.ttc", "msjh.ttf"]), ("yahei", ["msyh.ttc", "msyh.ttf"])] {
+            if load(name, &files) {
+                fallback.insert(0, name.to_owned());
+            }
+        }
+    }
     let with = |first: &[&str]| -> Vec<String> { first.iter().map(|s| (*s).to_owned()).chain(fallback.iter().cloned()).collect() };
     if ui {
         defs.families.insert(FontFamily::Proportional, with(&["segoe"]));
@@ -292,17 +300,17 @@ impl App {
         }
     }
 
+    /// Whether the launcher speaks Chinese, so that the fonts carry Han characters.
+    pub fn chinese(&self) -> bool {
+        matches!(self.lang, Lang::ZhCn | Lang::ZhTw)
+    }
+
     fn lang_of(code: &str) -> Lang {
-        match code {
-            "pt" => Lang::Pt,
-            "en" => Lang::En,
-            _ => {
-                use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
-                // SAFETY: a plain query.
-                let id = unsafe { GetUserDefaultUILanguage() };
-                if id & 0x3ff == 0x16 { Lang::Pt } else { Lang::En }
-            }
-        }
+        Lang::from_code(code).unwrap_or_else(|| {
+            use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
+            // SAFETY: a plain query.
+            Lang::from_windows(unsafe { GetUserDefaultUILanguage() })
+        })
     }
 
     fn t(&self, key: &str) -> &'static str {
@@ -442,7 +450,7 @@ impl App {
     }
 
     fn num(&self, v: &str) -> String {
-        if self.lang == Lang::Pt { v.replace('.', ",") } else { v.to_owned() }
+        if self.lang.decimal_comma() { v.replace('.', ",") } else { v.to_owned() }
     }
 
     fn game_state(&self) -> GameExe {
@@ -1166,12 +1174,9 @@ impl App {
         };
         paint_text(ui, pos2(rect.left() + 23.0, brand.bottom() - 4.0), Align2::LEFT_TOP, &sub, desc(), color);
         // The language, then the status pill to its left.
-        let mut lang_value = match self.lang {
-            Lang::Pt => "pt".to_owned(),
-            Lang::En => "en".to_owned(),
-        };
-        let langs = ["en".to_owned(), "pt".to_owned()];
-        let names = ["English".to_owned(), "Português".to_owned()];
+        let mut lang_value = self.lang.code().to_owned();
+        let langs: Vec<String> = Lang::ALL.iter().map(|l| l.code().to_owned()).collect();
+        let names: Vec<String> = Lang::ALL.iter().map(|l| l.name().to_owned()).collect();
         let lang_rect = Rect::from_min_size(pos2(rect.right() - 24.0 - 150.0, rect.center().y - 16.0), vec2(150.0, 32.0));
         let mut changed = false;
         ui.scope_builder(egui::UiBuilder::new().max_rect(lang_rect), |ui| {
@@ -1182,6 +1187,9 @@ impl App {
         if changed {
             self.s.set("ui_language", lang_value.as_str());
             self.lang = App::lang_of(&lang_value);
+            if matches!(self.lang, Lang::ZhCn | Lang::ZhTw) {
+                fonts(ui.ctx(), true);
+            }
             self.lang_arg = None;
         }
         let ok = self.ok();
@@ -1556,7 +1564,7 @@ impl App {
         card(ui, self.t("exposure"), self.t("exposure_note"), true, |ui| {
             let v = f64::from(tenths) / 10.0;
             let mut shown = if tenths == 0 { "0.0".to_owned() } else { format!("{v:+.1}") };
-            if lang == Lang::Pt {
+            if lang.decimal_comma() {
                 shown = shown.replace('.', ",");
             }
             ui.label(RichText::new(shown).font(body()));

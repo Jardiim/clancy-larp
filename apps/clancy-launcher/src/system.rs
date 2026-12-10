@@ -363,7 +363,7 @@ pub fn recommendation(hw: &Hardware) -> Vec<(&'static str, String)> {
 
 /// A number as .NET's `N0` gives it in `lang`: rounded, thousands by `,` (English) or `.`.
 pub fn n0(value: f64, lang: Lang) -> String {
-    let sep = if lang == Lang::Pt { '.' } else { ',' };
+    let sep = lang.thousands();
     crate::paths::thousands(value.max(0.0).round() as u64, sep)
 }
 

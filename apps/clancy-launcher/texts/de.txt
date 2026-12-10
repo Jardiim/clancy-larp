@@ -1,0 +1,3 @@
+# The launcher's texts in Deutsch: one "key = text" a line, sorted by key.
+# In a text, \n is a new line and \\ a backslash; {0}, {1}... are filled in by the launcher.
+# A key missing here shows in English.

@@ -1,574 +1,165 @@
-//! The launcher's texts in English and Portuguese (Brazil): the tables `launcher.ps1` had,
-//! key for key. Generated from them; `{0}`, `{1}`... take [`fmt`]'s arguments.
+//! The launcher's texts, one file a language in `texts\` (`key = text` a line), embedded:
+//! English and Portuguese (Brazil) complete, the others falling back to English for a key they lack.
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// The launcher's languages: those of the game's own menu (F10).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
     En,
     Pt,
+    Es,
+    Fr,
+    De,
+    It,
+    Pl,
+    Ru,
+    Tr,
+    ZhCn,
+    ZhTw,
 }
 
-static EN: [(&str, &str); 273] = [
-    ("agility_missing", "missing (required)"),
-    ("all_pipes", "Make every known pipeline at the start"),
-    ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
-    ("audio_lock", "Keep the game's audio in memory"),
-    ("audio_lock_note", "For sound that crackles or stutters in long sessions; keeps up to 1 GB of RAM for it. Automatic: on with 24 GB of RAM or more"),
-    ("b_check", "Check now"),
-    ("b_clear", "Clear..."),
-    ("b_driver", "Get driver"),
-    ("b_driver_dismiss", "Don't warn again for this driver"),
-    ("b_no", "No"),
-    ("b_notes", "Release notes"),
-    ("b_ok", "OK"),
-    ("b_open", "Open"),
-    ("b_reco", "See suggestion"),
-    ("b_reset", "Reset..."),
-    ("b_update", "Update to v{0}"),
-    ("b_yes", "Yes"),
-    ("b_zip", "Make zip"),
-    ("browse", "Browse..."),
-    ("browse_desc", "The folder with game_scarlett_master.exe (your own copy of the game)"),
-    ("budget", "Streaming budget"),
-    ("budget_note", "Automatic: sized to your card (2300 MB on 6 GB, 2800 MB on 8 GB, the game's own from 10 GB). Below 2200 MB textures can stay blurry and loading never end; above the automatic on 6-8 GB the card runs out of memory"),
-    ("cache_empty", "empty (the first start compiles)"),
-    ("cache_mb", "{0} MB (later starts are quick)"),
-    ("close_on_play", "Close this window when the game starts"),
-    ("console", "Console"),
-    ("console_note", "Series S: less memory, lower settings"),
-    ("dlss_missing", "not there: Get it, or the FSR choices"),
-    ("drv_old", "Graphics driver out of date"),
-    ("drv_old_note", "Your card's driver is from {0} (version {1}). Old drivers bring crashes, black textures and lower frame rates in this game: install the newest from the card's maker"),
-    ("drv_state", "{0} (version {1})"),
-    ("drv_state_old", "{0} (version {1}): out of date"),
-    ("exposure", "Exposure (EV)"),
-    ("exposure_note", "Brighter or darker picture; double-click: back to 0"),
-    ("extra", "CLANCY_NAME=value; separated by ;  (docs\\environment-variables.md)"),
-    ("extra_title", "Environment variables"),
-    ("fg_backend", "DLSS frame generation backend"),
-    ("fg_backend_note", "Clancy's own, or NVIDIA Streamline (Tools > Status fetches it), which paces DLSS's frames itself and is OptiScaler's way in. Needs DLSS frame generation; takes effect at the next start"),
-    ("first_person", "First-person view at the start"),
-    ("first_person_note", "F7 switches while playing"),
-    ("found", "found"),
-    ("framegen", "Frame generation"),
-    ("framegen_note", "Smoother, a little more latency. MVFG: the layer's own, any card. Intel XeSS: any card, once got (Game, status); the recommended one"),
-    ("fsr_missing", "not there: the game's own AA"),
-    ("fsr_version", "FSR version"),
-    ("fsr_version_note", "Newest: FSR 4 where the card has it"),
-    ("game_cloud", "game_scarlett_master.exe is in the cloud, not on this PC"),
-    ("game_empty", "game_scarlett_master.exe is {0}: an incomplete copy of the game"),
-    ("game_folder", "Game folder"),
-    ("game_language", "Menu language"),
-    ("game_language_note", "The layer's menus and overlay (F10)"),
-    ("game_none", "not chosen"),
-    ("game_ok", "game_scarlett_master.exe found"),
-    ("game_wrong", "no game_scarlett_master.exe"),
-    ("get_it", "Get it"),
-    ("get_it_tip", "Downloads it from the official source (Microsoft, AMD) and checks its signature"),
-    ("grp_aa", "Anti-aliasing and upscaling"),
-    ("grp_audio", "Audio"),
-    ("grp_debug", "Diagnostics"),
-    ("grp_extra", "More variables"),
-    ("grp_files", "Logs and files"),
-    ("grp_frame", "Frames and light"),
-    ("grp_game", "Game"),
-    ("grp_input", "Input"),
-    ("grp_launcher", "This launcher"),
-    ("grp_memory", "Card memory"),
-    ("grp_mouse", "Mouse"),
-    ("grp_pad", "Gamepad"),
-    ("grp_pipelines", "Shaders and pipelines"),
-    ("grp_status", "Status"),
-    ("grp_ultra", "Ultra quality (experimental)"),
-    ("grp_weather", "Weather (experimental)"),
-    ("grp_window", "Window and picture"),
-    ("hdr", "HDR10 output"),
-    ("hdr_note", "Rec.2100 PQ; needs HDR on in Windows. Off: SDR, gamma 2.4"),
-    ("home_upd", "New version: v{0}"),
-    ("home_upd_note", "Update downloads it from GitHub, checks it and installs it over this folder; your saves, settings and cache stay"),
-    ("input", "Input"),
-    ("input_note", "Automatic: mouse and keyboard until a pad is used"),
-    ("invert", "Invert the vertical axis"),
-    ("invert_note", "Moving the mouse up looks down"),
-    ("lang_tip", "Language of this window"),
-    ("live_note", "These are written into the game's settings: F10 in the game still changes them; F9 shows the performance panel."),
-    ("m_agility", "bin\\D3D12 has no D3D12Core.dll: no device can be made. Start anyway?"),
-    ("m_clear", "Delete the shader cache ({0} MB)? The next start compiles every shader again (10 minutes or more)."),
-    ("m_close_game", "Close the game first."),
-    ("m_crash_found", "The game closed with an error the last time it ran ({0}):\n\n{1}\n\nMake a zip of the logs and report it? A zip is made (your Windows user name taken out) and shown, and a report on GitHub opens in your browser, filled in: drag the zip into it and send."),
-    ("m_deps_done", "Downloaded and checked:\n\n{0}"),
-    ("m_deps_first", "This folder does not have Microsoft's DirectX 12 Agility SDK yet, which Clancy needs to start the game, nor AMD's FSR (and NVIDIA's DLSS on an NVIDIA card), which it uses for a sharper picture.\n\nDownload them now from their official sources? (About 95 MB, once. Each file's SHA-256 and publisher's signature are checked.)"),
-    ("m_failed", "Could not start: {0}"),
-    ("m_folder", "Choose the folder of your copy of the game (the one with game_scarlett_master.exe)."),
-    ("m_game_cloud", "game_scarlett_master.exe in this folder is a cloud file (OneDrive or similar) that is not on this PC. Right-click the game folder > Always keep on this device, or copy it to a folder outside the cloud."),
-    ("m_game_empty", "game_scarlett_master.exe in this folder is {0}: the game was not copied whole (a copy or an extraction cut short). Copy the game folder again."),
-    ("m_memory", "Windows can give programs at most about {0:N0} GB of memory on this PC ({1:N0} GB of RAM and the page file{2}). The game commits up to about 30 GB, and Windows and other programs need their share: when it runs out, the game closes (often with \"Failed to allocate\").\n\nFix: {3}, then restart Windows.\n\nPlay anyway?"),
-    ("m_memory_block", "Windows can give programs at most about {0:N0} GB of memory on this PC ({1:N0} GB of RAM and the page file{2}). The game commits up to about 30 GB: with less than 32 GB it closes for lack of memory, so Clancy does not start it.\n\nFix: {3}, then restart Windows.\n\nOpen Windows' virtual memory settings now? (Tools, Memory check: turns this check off.)"),
-    ("m_memory_disk", "free at least {0:N0} GB on {1}, where Windows grows the page file, or move the page file to a drive with more space (Start, type \"View advanced system settings\", Performance: Settings, Advanced, Virtual memory: Change)"),
-    ("m_memory_fixed", "Start, type \"View advanced system settings\", Performance: Settings, Advanced, Virtual memory: Change; set a page file with a maximum of at least {0:N0} MB (or tick \"Automatically manage\")"),
-    ("m_memory_now", ", which can grow to {0:N0} GB"),
-    ("m_no_layer", "clancy.exe was not found."),
-    ("m_no_zip", "No zip was made (no logs yet?)."),
-    ("m_nv_heap", "Your NVIDIA card keeps compiled shaders in a heap of 512 MB by default, too small for this game: it can crash with \"Device Lost\" (0x887A0005) after a while.\n\nTo set it to 2048 MB (for clancy.exe only), right-click nvidia-shader-heap.cmd in the Clancy folder > Run as administrator. Once is enough.\n\nOpen the folder now? (No: not asked again.)"),
-    ("m_nv_heap_crash", "The game closed with the graphics card stopped (\"Device Lost\"), and the NVIDIA shader heap is still at 512 MB: a common cause of that crash on NVIDIA."),
-    ("m_reco", "For this PC ({0}):\n\n{1}\n\nApply these? (A starting point by the card's memory and the screen; change anything afterwards.)"),
-    ("m_reco_first", "Clancy can set its options for this PC ({0}):\n\n{1}\n\nApply them now? (The Game page keeps the suggestion: Recommended settings.)"),
-    ("m_reco_new", "The suggested settings changed in this version (streaming of textures by the card's memory, the console, frame generation on cards under 9 GB). For this PC ({0}):\n\n{1}\n\nApply these? (Nothing changes unless you say yes; the Game page keeps the suggestion.)"),
-    ("m_reco_same", "Your settings already match the suggestion for this PC ({0})."),
-    ("m_reset", "Put every option back to its default? The game folder and the language are kept."),
-    ("m_running", "The game is already running. Start another?"),
-    ("m_running_here", "Clancy from this folder is still running, maybe a session that did not close (its window may be gone). A second game over it fails to start, with its files in use. Close it and start the game?"),
-    ("m_running_stuck", "The running Clancy could not be closed. Close clancy.exe in the Task Manager (Ctrl+Shift+Esc), or restart the PC, then press PLAY again."),
-    ("m_saves_copied", "The saves were copied. Start the game as usual and load your progress."),
-    ("m_saves_failed", "The saves could not be copied ({0}). You can copy the data folder from the other Clancy folder by hand."),
-    ("m_saves_found", "This Clancy folder has no game saves yet, and another Clancy folder beside it has some:\n\n{0}\n({1} save files, the newest from {2})\n\nCopy its saves and game settings here? The other folder is left as it is."),
-    ("m_shaders", "This version translates part of the shaders again. The first start can take a few minutes more on the Compiling pipelines bar; the game has not stopped. Later starts are quick again."),
-    ("m_update", "Update Clancy from v{0} to v{1}?\n\nThe zip (about {2} MB) comes from this project's GitHub Releases and is checked against its published SHA-256 before anything is replaced. Your saves, settings, shader cache and the DirectX/FSR DLLs stay."),
-    ("m_update_bad", "The update was not installed: {0}"),
-    ("m_update_done", "Clancy is now v{0}. The launcher opens again."),
-    ("mem_check", "Memory check"),
-    ("mem_check_note", "Before PLAY: a warning when RAM and page file together are under 40 GB, and the game not started under 32 GB. Off: no check (the game may close for lack of memory)"),
-    ("metrics", "Record frame times and memory"),
-    ("metrics_note", "Into logs\\metrics-<time>.csv"),
-    ("missing", "Something is missing: see Game"),
-    ("missing_tip", "Click to see the Status list on the Game page"),
-    ("monitor", "Monitor"),
-    ("monitor_note", "Where the game opens, on a PC with two monitors or more"),
-    ("mouse_camera", "Mouse camera 1:1"),
-    ("mouse_camera_note", "F6 lets the mouse go; [ and ] change the sensitivity. The keys are the F10 menu's (Controls), and in a vehicle the camera stays where the mouse leaves it for 1.5 s (F10 Controls: vehicle auto-center). A bindings.ini from Darner, if there is one, decides the keys instead"),
-    ("nav_tip", "Ctrl+{0}  (Ctrl+PgUp / Ctrl+PgDn: the one before / after)"),
-    ("no_fsr", "No FSR DLLs in bin\\fsr: the game's own anti-aliasing is used (see Game)."),
-    ("not_found", "not found"),
-    ("off", "Off"),
-    ("on", "On"),
-    ("pacing", "Even frame pacing"),
-    ("pacing_note", "Each frame begins at least one frame interval after the last and never early to catch up after a slow one. Steadier frame times when the frame rate does not hold the cap; can feel slightly less responsive"),
-    ("pad_note", "Close Steam and DS4Windows so they do not take a PlayStation pad."),
-    ("perf", "Performance panel from the start"),
-    ("perf_note", "F9 toggles it while playing"),
-    ("play", "PLAY"),
-    ("play_tip", "Start the game (Enter)"),
-    ("pre_balanced", "Balanced"),
-    ("pre_best", "Best picture"),
-    ("pre_fps", "Most FPS"),
-    ("pre_tip", "Sets {0}, the newest FSR and FSR's default sharpening. Frame generation is left as it is."),
-    ("presets", "Presets"),
-    ("prompts", "Button icons"),
-    ("prompts_note", "The buttons the game shows, chosen once at the start"),
-    ("rate", "Frame rate cap"),
-    ("rate_note", "Any number from 15 to 240: type it, drag it or step it one by one. 30, 40, 60, 120 and 240 can also be changed in F10; another number is fixed for the session"),
-    ("ready", "Ready to play"),
-    ("reco", "Recommended settings"),
-    ("reco_note", "For {0} ({1} GB), a {2}x{3} screen at {4} Hz and {5} GB of RAM"),
-    ("reco_ram", "Under 16 GB of RAM: close other programs while playing."),
-    ("reco_wait", "Reading this PC..."),
-    ("resolution", "Render resolution"),
-    ("resolution_note", "Default: the game's own"),
-    ("save_backup", "Back up saves before playing"),
-    ("save_backup_note", "Copies your saves into the backups folder before each start and keeps the last five (a few MB). Tools > Saves opens the data folder; backups are beside it"),
-    ("screen", "Picture at the size of the screen"),
-    ("screen_note", "Sharper below 4K"),
-    ("sdl", "Nintendo and other controllers"),
-    ("sdl_missing", "missing (fetch it)"),
-    ("sdl_note", "For pads Windows does not read as Xbox pads: Switch Pro, Switch 2 Pro Controller (USB cable only), 8BitDo and others. Fetches SDL3 (about 3 MB, zlib licence) from its official page. With it on, a DualSense gets no adaptive triggers or light bar. Buttons go by position: the bottom button is the game's A"),
-    ("sens", "Mouse sensitivity"),
-    ("sharpening", "Sharpening"),
-    ("sharpening_note", "FSR's own"),
-    ("skip_intro", "Skip the intro movie"),
-    ("skip_intro_note", "Straight to the menu"),
-    ("st_agility", "Direct3D 12 Agility SDK"),
-    ("st_cache", "Shader cache"),
-    ("st_dlss", "NVIDIA DLSS, optional"),
-    ("st_driver", "Graphics driver"),
-    ("st_fsr", "AMD FidelityFX (FSR), optional"),
-    ("st_game", "Game folder"),
-    ("st_layer", "Layer (clancy.exe)"),
-    ("st_sdl", "SDL3 (other controllers)"),
-    ("st_streamline", "NVIDIA Streamline"),
-    ("st_xess", "Intel XeSS frame generation, optional"),
-    ("streamline_missing", "optional (DLSS frame generation backend; OptiScaler)"),
-    ("subtitle", "Xbox Series compatibility layer for Windows (Direct3D 12)"),
-    ("t_cache", "Shader cache"),
-    ("t_cache_note", "Clear it only after an update that breaks it"),
-    ("t_logs", "Logs"),
-    ("t_logs_note", "play.log is the last run's log"),
-    ("t_page", "Project page"),
-    ("t_page_note", "Source, issues, documentation"),
-    ("t_reset", "Default options"),
-    ("t_reset_note", "Every option back to its default; the game folder and the language stay"),
-    ("t_saves", "Saves and settings"),
-    ("t_saves_note", "The game's saves and settings.ini"),
-    ("t_update", "Updates"),
-    ("t_zip", "Logs for a bug report"),
-    ("t_zip_note", "A zip of the logs; your Windows user name is taken out"),
-    ("tab_advanced", "Advanced"),
-    ("tab_controls", "Controls"),
-    ("tab_display", "Display"),
-    ("tab_game", "Game"),
-    ("tab_quality", "Quality"),
-    ("tab_tools", "Tools"),
-    ("texture", "Texture detail"),
-    ("texture_note", "Lower: for cards of 8-10 GB"),
-    ("triggers", "DualSense adaptive triggers"),
-    ("triggers_note", "Only with a DualSense (PlayStation 5) pad"),
-    ("triggers_sdl", "Off with Nintendo and other controllers (SDL3) on: through SDL the DualSense gets no trigger effects or light bar"),
-    ("ultra", "Ultra quality"),
-    ("ultra_note", "Experimental. Puts the game's own graphics options (shadows, lighting, reflections, water, trees, ray tracing and more) at their ultra level, above what the console uses. Costs frame rate and card memory, more on cards under 12 GB; not tested on every card. Turning it off puts back the game's own levels."),
-    ("upd_banner", "v{0} is out: Tools > Updates"),
-    ("upd_checking", "Looking for a newer version..."),
-    ("upd_current", "Installed: v{0}. "),
-    ("upd_dev", "Updates install into a release folder (from the zip); this one runs from a source tree."),
-    ("upd_failed", "Could not reach GitHub ({0})."),
-    ("upd_latest", "This is the newest version."),
-    ("upd_new", "v{0} is out: Update downloads it from GitHub, checks it and installs it over this folder (your saves, settings, cache and the DLLs stay)."),
-    ("upd_tests", "Test builds"),
-    ("upd_tests_note", "Also offers test builds (pre-releases) as updates, to try fixes before they ship. They can have new problems: say what you see in an issue. Turning it off waits for the next release"),
-    ("upgrades", "Texture upgrades a frame"),
-    ("upgrades_note", "How many textures the game sharpens each frame. Default: the game's own (5). More fills a new scene with sharp textures sooner, for cards of 12 GB and more"),
-    ("upscaler", "Anti-aliasing / upscaler"),
-    ("upscaler_note", "Native: anti-aliasing only. %: the render size per side"),
-    ("upscaling_note", "Upscaling renders below the output size: faster, a little softer."),
-    ("v_1down", "1 level lower"),
-    ("v_2down", "2 levels lower"),
-    ("v_auto", "Automatic"),
-    ("v_borderless", "Borderless"),
-    ("v_default", "Default"),
-    ("v_dlss_balanced", "DLSS Balanced (58%)"),
-    ("v_dlss_native", "DLSS native (DLAA)"),
-    ("v_dlss_performance", "DLSS Performance (50%)"),
-    ("v_dlss_quality", "DLSS Quality (67%)"),
-    ("v_dlss_ultra_performance", "DLSS Ultra Performance (33%)"),
-    ("v_dlss_ultra_quality", "DLSS Ultra Quality (77%)"),
-    ("v_fg_clancy", "Clancy's own (default)"),
-    ("v_fsr_balanced", "FSR Balanced (58%)"),
-    ("v_fsr_native", "FSR native (anti-aliasing only)"),
-    ("v_fsr_performance", "FSR Performance (50%)"),
-    ("v_fsr_quality", "FSR Quality (67%)"),
-    ("v_fsr_ultra_performance", "FSR Ultra Performance (33%)"),
-    ("v_fsr_ultra_quality", "FSR Ultra Quality (77%)"),
-    ("v_full", "Full"),
-    ("v_fullscreen", "Fullscreen"),
-    ("v_game_taa", "The game's own TAA"),
-    ("v_keys", "Keyboard keys"),
-    ("v_lang_auto", "Automatic (Windows' language)"),
-    ("v_max", "strongest"),
-    ("v_mnk", "Mouse and keyboard"),
-    ("v_mon_is_primary", "primary"),
-    ("v_mon_n", "Monitor {0}: {1} × {2}, {3} Hz"),
-    ("v_mon_primary", "The primary (Windows' choice)"),
-    ("v_newest", "Newest"),
-    ("v_off", "Off"),
-    ("v_off_f", "Off"),
-    ("v_on", "On"),
-    ("v_pad", "Gamepad"),
-    ("v_playstation", "PlayStation"),
-    ("v_prompts_auto", "Automatic (by the pad in use)"),
-    ("v_recommended", "recommended"),
-    ("v_res_bars", "black bars on this monitor"),
-    ("v_res_default", "Game default"),
-    ("v_res_full", "full screen"),
-    ("v_res_monitor", "The monitor's own ({0}), full screen"),
-    ("v_sens_default", "default"),
-    ("v_series_s", "Xbox Series S"),
-    ("v_series_x", "Xbox Series X"),
-    ("v_sharp_default", "FSR default"),
-    ("v_upgrades_default", "Game's own (5)"),
-    ("v_windowed", "Windowed"),
-    ("v_xbox", "Xbox (the game's own)"),
-    ("wait", "Pipeline wait per frame"),
-    ("wait_note", "A new pipeline may show a frame late"),
-    ("weather", "Weather fix"),
-    ("weather_note", "Experimental, off by default. The game's weather can stay on one kind (often clear and sunny) and its season on the first chapter's winter for a whole playthrough; this lets go of weather a script left stuck and moves the season with the story. Game build 1.0.2.1 only; read at the start. Back up your saves first: saves made afterwards keep the new season, and turning it off does not take it back."),
-    ("window", "Window mode"),
-    ("window_note", "Alt+Enter switches while playing"),
-    ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
-];
+impl Lang {
+    pub const ALL: [Lang; 11] = [Lang::En, Lang::Pt, Lang::Es, Lang::Fr, Lang::De, Lang::It, Lang::Pl, Lang::Ru, Lang::Tr, Lang::ZhCn, Lang::ZhTw];
 
-static PT: [(&str, &str); 273] = [
-    ("agility_missing", "faltando (obrigatório)"),
-    ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
-    ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
-    ("audio_lock", "Manter o áudio do jogo na memória"),
-    ("audio_lock_note", "Para som que picota ou engasga em sessões longas; reserva até 1 GB de RAM para ele. Automático: ligado com 24 GB de RAM ou mais"),
-    ("b_check", "Procurar agora"),
-    ("b_clear", "Limpar..."),
-    ("b_driver", "Baixar driver"),
-    ("b_driver_dismiss", "Não avisar de novo para este driver"),
-    ("b_no", "Não"),
-    ("b_notes", "Ver notas da versão"),
-    ("b_ok", "OK"),
-    ("b_open", "Abrir"),
-    ("b_reco", "Ver sugestão"),
-    ("b_reset", "Restaurar..."),
-    ("b_update", "Atualizar para v{0}"),
-    ("b_yes", "Sim"),
-    ("b_zip", "Gerar zip"),
-    ("browse", "Procurar..."),
-    ("browse_desc", "A pasta com o game_scarlett_master.exe (a sua cópia do jogo)"),
-    ("budget", "Orçamento de streaming"),
-    ("budget_note", "Automático: calculado para a sua placa (2300 MB em 6 GB, 2800 MB em 8 GB, o do próprio jogo a partir de 10 GB). Abaixo de 2200 MB as texturas podem ficar borradas e o carregamento não terminar; acima do automático em 6-8 GB falta memória na placa"),
-    ("cache_empty", "vazio (a primeira abertura compila)"),
-    ("cache_mb", "{0} MB (as próximas aberturas são rápidas)"),
-    ("close_on_play", "Fechar esta janela quando o jogo abrir"),
-    ("console", "Console"),
-    ("console_note", "Series S: menos memória, ajustes menores"),
-    ("dlss_missing", "ausente: Baixar, ou as opções de FSR"),
-    ("drv_old", "Driver da placa desatualizado"),
-    ("drv_old_note", "O driver da sua placa é de {0} (versão {1}). Drivers antigos causam crashes, texturas pretas e menos FPS neste jogo: instale o mais novo do fabricante da placa"),
-    ("drv_state", "{0} (versão {1})"),
-    ("drv_state_old", "{0} (versão {1}): desatualizado"),
-    ("exposure", "Exposição (EV)"),
-    ("exposure_note", "Imagem mais clara ou mais escura; clique duplo: volta a 0"),
-    ("extra", "CLANCY_NOME=valor; separados por ;  (docs\\environment-variables.md)"),
-    ("extra_title", "Variáveis de ambiente"),
-    ("fg_backend", "Backend da geração de quadros DLSS"),
-    ("fg_backend_note", "O do Clancy, ou o NVIDIA Streamline (Ferramentas > Status baixa), que faz o ritmo dos quadros do DLSS e é o caminho do OptiScaler. Precisa da geração de quadros DLSS; vale na próxima abertura"),
-    ("first_person", "Primeira pessoa ao abrir"),
-    ("first_person_note", "F7 alterna durante o jogo"),
-    ("found", "encontrado"),
-    ("framegen", "Frame generation"),
-    ("framegen_note", "Mais fluido, um pouco mais de atraso. MVFG: o da camada, qualquer placa. Intel XeSS: qualquer placa, depois de baixado (Jogo, status); o recomendado"),
-    ("fsr_missing", "ausente: AA do próprio jogo"),
-    ("fsr_version", "Versão do FSR"),
-    ("fsr_version_note", "Mais nova: FSR 4 onde a placa tem"),
-    ("game_cloud", "game_scarlett_master.exe está na nuvem, não neste PC"),
-    ("game_empty", "game_scarlett_master.exe tem {0}: cópia incompleta do jogo"),
-    ("game_folder", "Pasta do jogo"),
-    ("game_language", "Idioma dos menus"),
-    ("game_language_note", "Menus e overlay da camada (F10)"),
-    ("game_none", "não escolhida"),
-    ("game_ok", "game_scarlett_master.exe encontrado"),
-    ("game_wrong", "sem game_scarlett_master.exe"),
-    ("get_it", "Baixar"),
-    ("get_it_tip", "Baixa da fonte oficial (Microsoft, AMD) e confere a assinatura"),
-    ("grp_aa", "Antialiasing e upscaling"),
-    ("grp_audio", "Áudio"),
-    ("grp_debug", "Diagnóstico"),
-    ("grp_extra", "Mais variáveis"),
-    ("grp_files", "Logs e arquivos"),
-    ("grp_frame", "Quadros e luz"),
-    ("grp_game", "Jogo"),
-    ("grp_input", "Entrada"),
-    ("grp_launcher", "Este launcher"),
-    ("grp_memory", "Memória da placa"),
-    ("grp_mouse", "Mouse"),
-    ("grp_pad", "Controle"),
-    ("grp_pipelines", "Shaders e pipelines"),
-    ("grp_status", "Status"),
-    ("grp_ultra", "Qualidade ultra (experimental)"),
-    ("grp_weather", "Clima (experimental)"),
-    ("grp_window", "Janela e imagem"),
-    ("hdr", "Saída HDR10"),
-    ("hdr_note", "Rec.2100 PQ; precisa do HDR ligado no Windows. Desligado: SDR, gama 2,4"),
-    ("home_upd", "Nova versão disponível: v{0}"),
-    ("home_upd_note", "Atualizar baixa do GitHub, confere e instala por cima desta pasta; os saves, as configurações e o cache ficam"),
-    ("input", "Entrada"),
-    ("input_note", "Automático: mouse e teclado até um controle ser usado"),
-    ("invert", "Inverter o eixo vertical"),
-    ("invert_note", "Mover o mouse para cima olha para baixo"),
-    ("lang_tip", "Idioma desta janela"),
-    ("live_note", "Estes vão para os ajustes do jogo: no jogo, o F10 ainda os muda; o F9 mostra o painel de desempenho."),
-    ("m_agility", "bin\\D3D12 não tem o D3D12Core.dll: nenhum dispositivo pode ser criado. Abrir mesmo assim?"),
-    ("m_clear", "Apagar o cache de shaders ({0} MB)? A próxima abertura compila todos os shaders de novo (10 minutos ou mais)."),
-    ("m_close_game", "Feche o jogo primeiro."),
-    ("m_crash_found", "O jogo fechou com um erro na última vez que rodou ({0}):\n\n{1}\n\nGerar o pacote de logs e relatar? O zip é gerado (sem o seu usuário do Windows) e mostrado, e um relato no GitHub abre no navegador já preenchido: arraste o zip para ele e envie."),
-    ("m_deps_done", "Baixado e conferido:\n\n{0}"),
-    ("m_deps_first", "Esta pasta ainda não tem o DirectX 12 Agility SDK da Microsoft, que o Clancy precisa para abrir o jogo, nem o FSR da AMD (e o DLSS da NVIDIA numa placa NVIDIA), que ele usa para uma imagem mais nítida.\n\nBaixar agora das fontes oficiais? (Uns 95 MB, uma vez só. O SHA-256 e a assinatura de quem publicou cada arquivo são conferidos.)"),
-    ("m_failed", "Não foi possível abrir: {0}"),
-    ("m_folder", "Escolha a pasta da sua cópia do jogo (a que tem o game_scarlett_master.exe)."),
-    ("m_game_cloud", "O game_scarlett_master.exe desta pasta é um arquivo da nuvem (OneDrive ou parecido) que não está neste PC. Clique com o botão direito na pasta do jogo > Sempre manter neste dispositivo, ou copie-a para uma pasta fora da nuvem."),
-    ("m_game_empty", "O game_scarlett_master.exe desta pasta tem {0}: o jogo não foi copiado inteiro (uma cópia ou extração interrompida). Copie a pasta do jogo de novo."),
-    ("m_memory", "O Windows pode dar aos programas no máximo uns {0:N0} GB de memória neste PC ({1:N0} GB de RAM e o arquivo de paginação{2}). O jogo usa até uns 30 GB, e o Windows e os outros programas precisam da parte deles: quando acaba, o jogo fecha (muitas vezes com \"Failed to allocate\").\n\nComo resolver: {3}, depois reinicie o Windows.\n\nJogar mesmo assim?"),
-    ("m_memory_block", "O Windows pode dar aos programas no máximo uns {0:N0} GB de memória neste PC ({1:N0} GB de RAM e o arquivo de paginação{2}). O jogo usa até uns 30 GB: com menos de 32 GB ele fecha por falta de memória, então o Clancy não abre o jogo.\n\nComo resolver: {3}, depois reinicie o Windows.\n\nAbrir agora as configurações de memória virtual do Windows? (Ferramentas, Checagem de memória: desliga esta checagem.)"),
-    ("m_memory_disk", "libere pelo menos {0:N0} GB em {1}, onde o Windows aumenta o arquivo de paginação, ou mude o arquivo de paginação para um disco com mais espaço (Iniciar, digite \"Exibir configurações avançadas do sistema\", Desempenho: Configurações, Avançado, Memória virtual: Alterar)"),
-    ("m_memory_fixed", "Iniciar, digite \"Exibir configurações avançadas do sistema\", Desempenho: Configurações, Avançado, Memória virtual: Alterar; defina um arquivo de paginação com máximo de pelo menos {0:N0} MB (ou marque \"Gerenciar automaticamente\")"),
-    ("m_memory_now", ", que pode crescer até {0:N0} GB"),
-    ("m_no_layer", "O clancy.exe não foi encontrado."),
-    ("m_no_zip", "Nenhum zip foi gerado (ainda não há logs?)."),
-    ("m_nv_heap", "A sua placa NVIDIA guarda os shaders compilados num espaço de 512 MB por padrão, pequeno demais para este jogo: ele pode fechar com \"Device Lost\" (0x887A0005) depois de um tempo.\n\nPara ajustar para 2048 MB (só para o clancy.exe), clique com o botão direito em nvidia-shader-heap.cmd, na pasta do Clancy > Executar como administrador. Uma vez basta.\n\nAbrir a pasta agora? (Não: não pergunta de novo.)"),
-    ("m_nv_heap_crash", "O jogo fechou com a placa de vídeo parada (\"Device Lost\"), e o espaço de shaders da NVIDIA continua em 512 MB: uma causa comum desse crash na NVIDIA."),
-    ("m_reco", "Para este PC ({0}):\n\n{1}\n\nAplicar? (Um ponto de partida pela memória da placa e pela tela; dá para mudar qualquer coisa depois.)"),
-    ("m_reco_first", "O Clancy pode ajustar as opções para este PC ({0}):\n\n{1}\n\nAplicar agora? (A sugestão fica na página Jogo: Configurações recomendadas.)"),
-    ("m_reco_new", "As configurações sugeridas mudaram nesta versão (streaming de texturas pela memória da placa, o console, frame generation em placas com menos de 9 GB). Para este PC ({0}):\n\n{1}\n\nAplicar? (Nada muda se você não aceitar; a página Jogo guarda a sugestão.)"),
-    ("m_reco_same", "As suas configurações já são as sugeridas para este PC ({0})."),
-    ("m_reset", "Voltar todas as opções ao padrão? A pasta do jogo e o idioma são mantidos."),
-    ("m_running", "O jogo já está aberto. Abrir outro?"),
-    ("m_running_here", "O Clancy desta pasta ainda está aberto, talvez uma sessão que não fechou (a janela pode ter sumido). Um segundo jogo por cima dele não abre, com os arquivos em uso. Fechar e abrir o jogo?"),
-    ("m_running_stuck", "Não deu para fechar o Clancy aberto. Feche o clancy.exe no Gerenciador de Tarefas (Ctrl+Shift+Esc), ou reinicie o PC, e aperte JOGAR de novo."),
-    ("m_saves_copied", "Os saves foram copiados. Abra o jogo normalmente e carregue o seu progresso."),
-    ("m_saves_failed", "Não foi possível copiar os saves ({0}). Você pode copiar a pasta data da outra pasta do Clancy manualmente."),
-    ("m_saves_found", "Esta pasta do Clancy ainda não tem saves do jogo, e outra pasta do Clancy ao lado dela tem:\n\n{0}\n({1} arquivos de save, o mais novo de {2})\n\nCopiar os saves e as configurações do jogo para cá? A outra pasta fica como está."),
-    ("m_shaders", "Esta versão traduz parte dos shaders de novo. A primeira abertura pode levar alguns minutos a mais na barra de Compilando pipelines; o jogo não travou. As aberturas seguintes voltam a ser rápidas."),
-    ("m_update", "Atualizar o Clancy da v{0} para a v{1}?\n\nO zip (uns {2} MB) vem das Releases deste projeto no GitHub e é conferido pelo SHA-256 publicado antes de qualquer arquivo ser trocado. Os seus saves, configurações, cache de shaders e as DLLs do DirectX/FSR ficam."),
-    ("m_update_bad", "A atualização não foi instalada: {0}"),
-    ("m_update_done", "O Clancy agora está na v{0}. O launcher vai abrir de novo."),
-    ("mem_check", "Checagem de memória"),
-    ("mem_check_note", "Antes de JOGAR: um aviso quando RAM e arquivo de paginação juntos ficam abaixo de 40 GB, e o jogo não abre abaixo de 32 GB. Desligada: sem checagem (o jogo pode fechar por falta de memória)"),
-    ("metrics", "Gravar tempos de frame e memória"),
-    ("metrics_note", "Em logs\\metrics-<hora>.csv"),
-    ("missing", "Falta algo: veja Jogo"),
-    ("missing_tip", "Clique para ver a lista de Status na página Jogo"),
-    ("monitor", "Monitor"),
-    ("monitor_note", "Onde o jogo abre, num PC com dois monitores ou mais"),
-    ("mouse_camera", "Câmera 1:1 com o mouse"),
-    ("mouse_camera_note", "F6 solta o mouse; [ e ] mudam a sensibilidade. As teclas são as do menu F10 (Controles), e no veículo a câmera fica onde o mouse deixou por 1,5 s (F10 Controles: recentrar do veículo). Um bindings.ini do Darner, se existir, decide as teclas no lugar"),
-    ("nav_tip", "Ctrl+{0}  (Ctrl+PgUp / Ctrl+PgDn: a anterior / a seguinte)"),
-    ("no_fsr", "Sem as DLLs do FSR em bin\\fsr: usa o antialiasing do próprio jogo (veja Jogo)."),
-    ("not_found", "não encontrado"),
-    ("off", "Desligado"),
-    ("on", "Ligado"),
-    ("pacing", "Ritmo uniforme de quadros"),
-    ("pacing_note", "Cada quadro começa pelo menos um intervalo depois do anterior, e nunca antes para compensar um quadro lento. Frame time mais estável quando o FPS não segura o limite; a resposta pode ficar um pouco menos imediata"),
-    ("pad_note", "Feche o Steam e o DS4Windows para não pegarem o controle de PlayStation."),
-    ("perf", "Painel de desempenho desde o início"),
-    ("perf_note", "F9 alterna durante o jogo"),
-    ("play", "JOGAR"),
-    ("play_tip", "Abrir o jogo (Enter)"),
-    ("pre_balanced", "Equilibrado"),
-    ("pre_best", "Melhor imagem"),
-    ("pre_fps", "Mais FPS"),
-    ("pre_tip", "Usa {0}, o FSR mais novo e a nitidez padrão do FSR. A frame generation fica como está."),
-    ("presets", "Predefinições"),
-    ("prompts", "Ícones dos botões"),
-    ("prompts_note", "Os botões que o jogo mostra, escolhidos uma vez ao abrir"),
-    ("rate", "Limite de FPS"),
-    ("rate_note", "Qualquer número de 15 a 240: digite, arraste ou mude de 1 em 1. 30, 40, 60, 120 e 240 também podem ser trocados no F10; outro número fica fixo durante a sessão"),
-    ("ready", "Pronto para jogar"),
-    ("reco", "Configurações recomendadas"),
-    ("reco_note", "Para {0} ({1} GB), tela de {2}x{3} a {4} Hz e {5} GB de RAM"),
-    ("reco_ram", "Menos de 16 GB de RAM: feche outros programas enquanto joga."),
-    ("reco_wait", "Lendo este PC..."),
-    ("resolution", "Resolução de render"),
-    ("resolution_note", "Padrão: a do próprio jogo"),
-    ("save_backup", "Backup dos saves antes de jogar"),
-    ("save_backup_note", "Copia os seus saves para a pasta backups antes de cada abertura e guarda os cinco últimos (poucos MB). Ferramentas > Saves abre a pasta de dados; os backups ficam ao lado"),
-    ("screen", "Imagem no tamanho da tela"),
-    ("screen_note", "Mais nítida abaixo de 4K"),
-    ("sdl", "Controles Nintendo e outros"),
-    ("sdl_missing", "faltando (baixar)"),
-    ("sdl_note", "Para controles que o Windows não lê como de Xbox: Switch Pro, Pro Controller do Switch 2 (só por cabo USB), 8BitDo e outros. Baixa o SDL3 (cerca de 3 MB, licença zlib) da página oficial. Com isto ligado, o DualSense fica sem gatilhos adaptativos e sem barra de luz. Os botões valem pela posição: o botão de baixo é o A do jogo"),
-    ("sens", "Sensibilidade do mouse"),
-    ("sharpening", "Nitidez"),
-    ("sharpening_note", "A do próprio FSR"),
-    ("skip_intro", "Pular o vídeo de abertura"),
-    ("skip_intro_note", "Direto para o menu"),
-    ("st_agility", "Direct3D 12 Agility SDK"),
-    ("st_cache", "Cache de shaders"),
-    ("st_dlss", "NVIDIA DLSS, opcional"),
-    ("st_driver", "Driver da placa"),
-    ("st_fsr", "AMD FidelityFX (FSR), opcional"),
-    ("st_game", "Pasta do jogo"),
-    ("st_layer", "Camada (clancy.exe)"),
-    ("st_sdl", "SDL3 (outros controles)"),
-    ("st_streamline", "NVIDIA Streamline"),
-    ("st_xess", "Geração de quadros Intel XeSS, opcional"),
-    ("streamline_missing", "opcional (backend de geração de quadros DLSS; OptiScaler)"),
-    ("subtitle", "Camada de compatibilidade Xbox Series para Windows (Direct3D 12)"),
-    ("t_cache", "Cache de shaders"),
-    ("t_cache_note", "Limpe só depois de uma atualização que o quebre"),
-    ("t_logs", "Logs"),
-    ("t_logs_note", "play.log é o log da última sessão"),
-    ("t_page", "Página do projeto"),
-    ("t_page_note", "Código, issues, documentação"),
-    ("t_reset", "Opções padrão"),
-    ("t_reset_note", "Todas as opções voltam ao padrão; a pasta do jogo e o idioma ficam"),
-    ("t_saves", "Saves e ajustes"),
-    ("t_saves_note", "Os saves do jogo e o settings.ini"),
-    ("t_update", "Atualizações"),
-    ("t_zip", "Logs para relatar um bug"),
-    ("t_zip_note", "Um zip dos logs; o seu usuário do Windows é removido"),
-    ("tab_advanced", "Avançado"),
-    ("tab_controls", "Controles"),
-    ("tab_display", "Tela"),
-    ("tab_game", "Jogo"),
-    ("tab_quality", "Qualidade"),
-    ("tab_tools", "Ferramentas"),
-    ("texture", "Detalhe de textura"),
-    ("texture_note", "Menor: para placas de 8-10 GB"),
-    ("triggers", "Gatilhos adaptativos do DualSense"),
-    ("triggers_note", "Só com um controle DualSense (PlayStation 5)"),
-    ("triggers_sdl", "Desligado com Controles Nintendo e outros (SDL3) ligado: pelo SDL o DualSense fica sem efeitos nos gatilhos e sem barra de luz"),
-    ("ultra", "Qualidade ultra"),
-    ("ultra_note", "Experimental. Coloca as opções gráficas do próprio jogo (sombras, iluminação, reflexos, água, árvores, ray tracing e outras) no nível ultra, acima do que o console usa. Custa FPS e memória da placa, mais em placas com menos de 12 GB; não foi testado em todas as placas. Desligar volta aos níveis do próprio jogo."),
-    ("upd_banner", "Saiu a v{0}: Ferramentas > Atualizações"),
-    ("upd_checking", "Procurando uma versão mais nova..."),
-    ("upd_current", "Instalada: v{0}. "),
-    ("upd_dev", "As atualizações se instalam numa pasta de release (do zip); esta roda a partir do código-fonte."),
-    ("upd_failed", "Não foi possível acessar o GitHub ({0})."),
-    ("upd_latest", "Esta é a versão mais nova."),
-    ("upd_new", "Saiu a v{0}: Atualizar baixa do GitHub, confere e instala por cima desta pasta (os saves, as configurações, o cache e as DLLs ficam)."),
-    ("upd_tests", "Versões de teste"),
-    ("upd_tests_note", "Também oferece as versões de teste (pré-releases) como atualização, para experimentar correções antes de saírem. Podem ter problemas novos: conte o que viu numa issue. Desligado, espera a próxima versão normal"),
-    ("upgrades", "Texturas melhoradas por quadro"),
-    ("upgrades_note", "Quantas texturas o jogo deixa nítidas a cada quadro. Padrão: o do próprio jogo (5). Mais deixa uma cena nova nítida mais cedo, para placas de 12 GB ou mais"),
-    ("upscaler", "Antialiasing / upscaler"),
-    ("upscaler_note", "Nativo: só antialiasing. %: o tamanho do render por lado"),
-    ("upscaling_note", "O upscaling renderiza abaixo da saída: mais rápido, um pouco mais suave."),
-    ("v_1down", "1 nível abaixo"),
-    ("v_2down", "2 níveis abaixo"),
-    ("v_auto", "Automático"),
-    ("v_borderless", "Sem bordas"),
-    ("v_default", "Padrão"),
-    ("v_dlss_balanced", "DLSS Equilibrado (58%)"),
-    ("v_dlss_native", "DLSS nativo (DLAA)"),
-    ("v_dlss_performance", "DLSS Desempenho (50%)"),
-    ("v_dlss_quality", "DLSS Qualidade (67%)"),
-    ("v_dlss_ultra_performance", "DLSS Ultra Desempenho (33%)"),
-    ("v_dlss_ultra_quality", "DLSS Ultra Qualidade (77%)"),
-    ("v_fg_clancy", "O do Clancy (padrão)"),
-    ("v_fsr_balanced", "FSR Equilibrado (58%)"),
-    ("v_fsr_native", "FSR nativo (só antialiasing)"),
-    ("v_fsr_performance", "FSR Desempenho (50%)"),
-    ("v_fsr_quality", "FSR Qualidade (67%)"),
-    ("v_fsr_ultra_performance", "FSR Ultra Desempenho (33%)"),
-    ("v_fsr_ultra_quality", "FSR Ultra Qualidade (77%)"),
-    ("v_full", "Completo"),
-    ("v_fullscreen", "Tela cheia"),
-    ("v_game_taa", "TAA do próprio jogo"),
-    ("v_keys", "Teclas do teclado"),
-    ("v_lang_auto", "Automático (idioma do Windows)"),
-    ("v_max", "máxima"),
-    ("v_mnk", "Mouse e teclado"),
-    ("v_mon_is_primary", "principal"),
-    ("v_mon_n", "Monitor {0}: {1} × {2}, {3} Hz"),
-    ("v_mon_primary", "O principal (o que o Windows escolhe)"),
-    ("v_newest", "Mais nova"),
-    ("v_off", "Desligado"),
-    ("v_off_f", "Desligada"),
-    ("v_on", "Ligado"),
-    ("v_pad", "Controle"),
-    ("v_playstation", "PlayStation"),
-    ("v_prompts_auto", "Automático (pelo controle em uso)"),
-    ("v_recommended", "recomendado"),
-    ("v_res_bars", "barras pretas neste monitor"),
-    ("v_res_default", "Padrão do jogo"),
-    ("v_res_full", "tela cheia"),
-    ("v_res_monitor", "A do monitor ({0}), tela cheia"),
-    ("v_sens_default", "padrão"),
-    ("v_series_s", "Xbox Series S"),
-    ("v_series_x", "Xbox Series X"),
-    ("v_sharp_default", "Padrão do FSR"),
-    ("v_upgrades_default", "Do jogo (5)"),
-    ("v_windowed", "Em janela"),
-    ("v_xbox", "Xbox (os do próprio jogo)"),
-    ("wait", "Espera por pipeline por frame"),
-    ("wait_note", "Um pipeline novo pode aparecer um frame depois"),
-    ("weather", "Correção do clima"),
-    ("weather_note", "Experimental, desligada por padrão. O clima do jogo pode ficar preso num tipo só (muitas vezes céu limpo) e a estação no inverno do primeiro capítulo durante toda a campanha; isto solta o clima que um script deixou travado e faz a estação acompanhar a história. Só na build 1.0.2.1 do jogo; vale ao abrir. Faça backup dos saves antes: os saves feitos depois guardam a nova estação, e desligar não a desfaz."),
-    ("window", "Modo de janela"),
-    ("window_note", "Alt+Enter alterna durante o jogo"),
-    ("xess_missing", "ausente: Baixar (73 MB) para as opções de geração de quadros Intel XeSS"),
-];
-
-/// The text of `key` in `lang` (the key itself where it has none, so that a missing one shows).
-pub fn text(lang: Lang, key: &str) -> &'static str {
-    let table: &[(&str, &str)] = match lang {
-        Lang::En => &EN,
-        Lang::Pt => &PT,
-    };
-    match table.binary_search_by(|e| e.0.cmp(key)) {
-        Ok(i) => table[i].1,
-        Err(_) => Box::leak(key.to_owned().into_boxed_str()),
+    /// The code kept in `launcher.ini` (`ui_language`) and the file's name in `texts\`.
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::En => "en",
+            Lang::Pt => "pt",
+            Lang::Es => "es",
+            Lang::Fr => "fr",
+            Lang::De => "de",
+            Lang::It => "it",
+            Lang::Pl => "pl",
+            Lang::Ru => "ru",
+            Lang::Tr => "tr",
+            Lang::ZhCn => "zh-CN",
+            Lang::ZhTw => "zh-TW",
+        }
     }
+
+    /// The language's own name, for the picker.
+    pub fn name(self) -> &'static str {
+        match self {
+            Lang::En => "English",
+            Lang::Pt => "Português",
+            Lang::Es => "Español",
+            Lang::Fr => "Français",
+            Lang::De => "Deutsch",
+            Lang::It => "Italiano",
+            Lang::Pl => "Polski",
+            Lang::Ru => "Русский",
+            Lang::Tr => "Türkçe",
+            Lang::ZhCn => "简体中文",
+            Lang::ZhTw => "繁體中文",
+        }
+    }
+
+    /// The language of a code (`pt`, `pt-BR`, `zh-TW`, any case), or `None`.
+    pub fn from_code(code: &str) -> Option<Lang> {
+        let c = code.trim().to_ascii_lowercase();
+        if c == "zh-tw" || c == "zh-hk" || c == "zh-hant" {
+            return Some(Lang::ZhTw);
+        }
+        if c == "zh-cn" || c == "zh" || c == "zh-hans" {
+            return Some(Lang::ZhCn);
+        }
+        let primary = c.split('-').next().unwrap_or("");
+        Lang::ALL.into_iter().find(|l| l.code() == primary)
+    }
+
+    /// The language of Windows' display language (a LANGID), English where there is none.
+    pub fn from_windows(id: u16) -> Lang {
+        match id & 0x3ff {
+            0x16 => Lang::Pt,
+            0x0a => Lang::Es,
+            0x0c => Lang::Fr,
+            0x07 => Lang::De,
+            0x10 => Lang::It,
+            0x15 => Lang::Pl,
+            0x19 => Lang::Ru,
+            0x1f => Lang::Tr,
+            // Chinese: Simplified in the PRC and Singapore, Traditional elsewhere.
+            0x04 => match id >> 10 {
+                0x02 | 0x04 => Lang::ZhCn,
+                _ => Lang::ZhTw,
+            },
+            _ => Lang::En,
+        }
+    }
+
+    /// The decimal mark: a comma in every language here but English and Chinese.
+    pub fn decimal_comma(self) -> bool {
+        !matches!(self, Lang::En | Lang::ZhCn | Lang::ZhTw)
+    }
+
+    /// What groups thousands (`12,288`, `12.288`, `12 288`).
+    pub fn thousands(self) -> char {
+        match self {
+            Lang::En | Lang::ZhCn | Lang::ZhTw => ',',
+            Lang::Fr | Lang::Pl | Lang::Ru => '\u{a0}',
+            _ => '.',
+        }
+    }
+}
+
+/// A language's file, embedded.
+fn file(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => include_str!("../texts/en.txt"),
+        Lang::Pt => include_str!("../texts/pt.txt"),
+        Lang::Es => include_str!("../texts/es.txt"),
+        Lang::Fr => include_str!("../texts/fr.txt"),
+        Lang::De => include_str!("../texts/de.txt"),
+        Lang::It => include_str!("../texts/it.txt"),
+        Lang::Pl => include_str!("../texts/pl.txt"),
+        Lang::Ru => include_str!("../texts/ru.txt"),
+        Lang::Tr => include_str!("../texts/tr.txt"),
+        Lang::ZhCn => include_str!("../texts/zh-CN.txt"),
+        Lang::ZhTw => include_str!("../texts/zh-TW.txt"),
+    }
+}
+
+/// A file's text with its escapes made: `\n` a new line, `\\` a backslash.
+fn unescape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('n') => out.push('\n'),
+                Some(other) => out.push(other),
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// A language's texts by key (read once, kept for the run).
+fn table(lang: Lang) -> &'static std::collections::HashMap<&'static str, &'static str> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    static TABLES: [OnceLock<HashMap<&'static str, &'static str>>; 11] = [const { OnceLock::new() }; 11];
+    let i = Lang::ALL.iter().position(|l| *l == lang).unwrap_or(0);
+    TABLES[i].get_or_init(|| {
+        file(lang)
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+            .filter_map(|l| l.split_once(" = "))
+            .map(|(k, v)| (k.trim(), &*Box::leak(unescape(v).into_boxed_str())))
+            .collect()
+    })
+}
+
+/// The text of `key` in `lang`, else in English, else the key itself (so that a missing one shows).
+pub fn text(lang: Lang, key: &str) -> &'static str {
+    table(lang)
+        .get(key)
+        .or_else(|| table(Lang::En).get(key))
+        .copied()
+        .unwrap_or_else(|| Box::leak(key.to_owned().into_boxed_str()))
 }
 
 /// `template` with `{n}` (and `{n:...}`) replaced by `args[n]`, already formatted by the caller.
@@ -603,12 +194,47 @@ mod tests {
     use super::*;
 
     #[test]
-    fn both_tables_have_every_key_in_order() {
-        assert_eq!(EN.len(), PT.len());
-        for (e, p) in EN.iter().zip(PT.iter()) {
-            assert_eq!(e.0, p.0);
+    fn every_language_has_every_key_and_its_arguments() {
+        let en = table(Lang::En);
+        let args = |t: &str| {
+            let mut v: Vec<String> = t.match_indices('{').filter_map(|(i, _)| t[i + 1..].split('}').next().map(|a| a.split(':').next().unwrap_or("").to_owned())).collect();
+            v.sort();
+            v
+        };
+        for lang in Lang::ALL {
+            let t = table(lang);
+            for (k, v) in &t {
+                let english = en.get(k).unwrap_or_else(|| panic!("{}: {k} is no English key", lang.code()));
+                assert_eq!(args(v), args(english), "{}: {k}'s arguments", lang.code());
+            }
+            if matches!(lang, Lang::En | Lang::Pt) {
+                assert_eq!(t.len(), en.len(), "{}: every key", lang.code());
+            }
         }
-        assert!(EN.windows(2).all(|w| w[0].0 < w[1].0));
+    }
+
+    #[test]
+    fn the_files_are_sorted_and_have_no_key_twice() {
+        for lang in Lang::ALL {
+            let keys: Vec<&str> = file(lang).lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).map(|l| l.split(" = ").next().unwrap_or("")).collect();
+            assert!(keys.windows(2).all(|w| w[0] < w[1]), "{}: sorted, once each", lang.code());
+        }
+    }
+
+    #[test]
+    fn a_language_is_found_by_its_code_and_windows_ids() {
+        assert_eq!(Lang::from_code("pt-BR"), Some(Lang::Pt));
+        assert_eq!(Lang::from_code("zh-TW"), Some(Lang::ZhTw));
+        assert_eq!(Lang::from_windows(0x0416), Lang::Pt);
+        assert_eq!(Lang::from_windows(0x0804), Lang::ZhCn);
+        assert_eq!(Lang::from_windows(0x0404), Lang::ZhTw);
+        assert_eq!(Lang::from_windows(0x0c04), Lang::ZhTw);
+        assert_eq!(Lang::from_windows(0x0419), Lang::Ru);
+        assert_eq!(Lang::from_windows(0x0411), Lang::En);
+        assert_eq!(unescape(r"a\nb\\c"), "a\nb\\c");
+b\c"), "a
+b\c".replace("\n", "
+"));
     }
 
     #[test]
