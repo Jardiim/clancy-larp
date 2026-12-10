@@ -263,57 +263,7 @@ fn hook(hwnd: HWND) {
         }
     }
     super::theme::apply(hwnd);
-    super::gameinput::mnk::register_raw_mouse(hwnd);
     detach_ime(hwnd);
-}
-
-/// Mouse and keyboard's share of the window's messages
-/// (`super::gameinput::mnk`): `Some` answers the message, the title does not see it.
-fn mouse_and_keyboard(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
-    use super::gameinput::mnk;
-    if !mnk::enabled() {
-        return None;
-    }
-    match message {
-        wm::WM_INPUT if mnk::mouse_captured() => {
-            mnk::on_raw_input(lparam);
-            return Some(0);
-        }
-        wm::WM_SETCURSOR if mnk::native_mouse_enabled() && (lparam & 0xffff) == wm::HTCLIENT as isize => {
-            // SAFETY: plain cursor calls on the window's thread.
-            unsafe {
-                wm::SetCursor(if mnk::mouse_captured() {
-                    std::ptr::null_mut()
-                } else {
-                    wm::LoadCursorW(std::ptr::null_mut(), wm::IDC_ARROW)
-                });
-            }
-            return Some(1);
-        }
-        wm::WM_LBUTTONDOWN | wm::WM_LBUTTONUP | wm::WM_RBUTTONDOWN | wm::WM_RBUTTONUP | wm::WM_MBUTTONDOWN
-        | wm::WM_MBUTTONUP => {
-            if mnk::on_button(message) {
-                return Some(0);
-            }
-        }
-        wm::WM_KILLFOCUS | wm::WM_NCDESTROY => mnk::on_focus_lost(),
-        wm::WM_MOVE | wm::WM_SIZE => mnk::refresh_cursor_clip(hwnd),
-        wm::WM_KEYDOWN if (lparam & (1 << 30)) == 0 => match wparam as u32 {
-            mnk::VK_TOGGLE => {
-                mnk::toggle_capture();
-                return Some(0);
-            }
-            mnk::VK_SENS_DOWN if mnk::native_mouse_enabled() => {
-                mnk::adjust_mouse_sensitivity(1.0 / 1.15);
-            }
-            mnk::VK_SENS_UP if mnk::native_mouse_enabled() => {
-                mnk::adjust_mouse_sensitivity(1.15);
-            }
-            _ => {}
-        },
-        _ => {}
-    }
-    None
 }
 
 /// Detaches the Windows IME from `hwnd` so CJK input methods (MS Pinyin,
@@ -375,12 +325,7 @@ extern "system" fn window_proc(
     if clancy_gpu::alt_enter(hwnd, message, wparam, lparam) {
         return 0;
     }
-    // Darner's mouse and keyboard (`CLANCY_MNK=1`) take the window's mouse and key messages
-    // in place of the built-in mouse and keyboard, which then sees none of them.
-    if let Some(answer) = mouse_and_keyboard(hwnd, message, wparam, lparam) {
-        return answer;
-    }
-    if !super::gameinput::mnk::enabled() && super::gameinput::mouse::handle_window_message(hwnd, message, wparam, lparam) {
+    if super::gameinput::mouse::handle_window_message(hwnd, message, wparam, lparam) {
         return 0;
     }
     let title = {
@@ -626,6 +571,10 @@ mod wndproc_tests {
 
     #[test]
     fn subclassed_ansi_window_forwards_paint_and_cleans_up_without_window_props() {
+        // `CreateWindowExA` hooks the window into `mouse::handle_window_message`
+        // and registers the presenter callback; serialize with `mouse` tests that
+        // install process-global `MockOsGuard` / capture state under `MOUSE_TEST_LOCK`.
+        let _mouse_guard = crate::modules::gameinput::mouse::test_lock();
         PAINT_COUNT.store(0, Ordering::SeqCst);
         CUSTOM_COUNT.store(0, Ordering::SeqCst);
 

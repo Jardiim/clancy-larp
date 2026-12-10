@@ -70,8 +70,6 @@ pub enum Target {
     /// The title's first-person view (`clancy_hle::firstperson`): 0 off,
     /// 1 on.
     FirstPerson,
-    /// Mouse and keyboard as in Darner (`clancy_hle` `gameinput::mnk`): 0 off, 1 on.
-    DarnerMouse,
     /// The title's stuck weather put right (`clancy_hle::weather`): 0 off,
     /// 1 on.
     WeatherFix,
@@ -121,7 +119,6 @@ impl Target {
             Target::NvapiCvv => Some("off"),
             Target::Language => Some("English"),
             Target::FirstPerson => Some("off"),
-            Target::DarnerMouse => Some("off"),
             Target::WeatherFix => Some("off"),
             Target::Vignette | Target::FilmGrain | Target::LensFlares => Some("on"),
             Target::Fov(_) => Some("the title's own"),
@@ -151,7 +148,6 @@ impl Target {
             | Target::WeatherFix
             | Target::NvapiCvv
             | Target::FirstPerson
-            | Target::DarnerMouse
             | Target::Vignette
             | Target::FilmGrain
             | Target::LensFlares
@@ -619,16 +615,6 @@ pub const SETTINGS: &[Setting] = &[
     fov("fov_third_vehicle", "FOV: third person, vehicle", "Width of the view behind a vehicle you are in, in horizontal degrees at 16:9. Default is the title's own. Game build 1.0.2.1 only. The number is exact for the title's normal view; where its camera is wider or tighter, so is yours.", FovView::ThirdVehicle),
     fov("fov_first_on_foot", "FOV: first person, on foot", "Width of the first-person view on foot, in horizontal degrees at 16:9. Default is the title's own. Game build 1.0.2.1 only. The number is exact for the title's normal view; where its camera is wider or tighter, so is yours.", FovView::FirstOnFoot),
     fov("fov_first_vehicle", "FOV: first person, vehicle", "Width of the first-person view in a vehicle, in horizontal degrees at 16:9. Default is the title's own. Game build 1.0.2.1 only. The number is exact for the title's normal view; where its camera is wider or tighter, so is yours.", FovView::FirstVehicle),
-    Setting {
-        key: "darner_mouse",
-        page: Page::Picture,
-        label: "Mouse and keyboard (Darner)",
-        about: "Keys come from bindings.ini (Darner's format); click into the window to capture the mouse, F6 lets it go. The mouse turns the camera 1:1 when darner_mouse = on in options.ini (or the launcher) at the start; switched on here only, it turns the right stick.",
-        target: Target::DarnerMouse,
-        choices: SWITCH,
-        when: When::Now,
-        env: Some("CLANCY_MNK"),
-    },
     Setting {
         key: "weather_fix",
         page: Page::Picture,

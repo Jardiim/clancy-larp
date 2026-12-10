@@ -113,28 +113,20 @@ enum MapMouse {
     /// captured (no cursor), its buttons press what they press in play, and
     /// the map is moved with the keys.
     Wheel,
-    /// `1`, or any other value: cursor, click, drag and wheel.
+    /// Anything else: cursor, click, drag and wheel.
     Full,
 }
 
-/// The map's mouse for `CLANCY_MAP_MOUSE`'s `value`, `mnk_asked` being
-/// `CLANCY_MNK=1`. Unset, it is off unless mouse and keyboard were asked for at
-/// the start: its hooks are placed in the title's code before it runs, and
-/// some players' games stopped at the start with the hooks of
-/// 2026.12.05-amd-4 in place (cause not known).
-fn map_mouse(value: Option<&str>, mnk_asked: bool) -> MapMouse {
+fn map_mouse(value: Option<&str>) -> MapMouse {
     match value.map(str::trim) {
         Some("0") => MapMouse::Off,
         Some(v) if v.eq_ignore_ascii_case("wheel") => MapMouse::Wheel,
-        Some(_) => MapMouse::Full,
-        None if mnk_asked => MapMouse::Full,
-        None => MapMouse::Off,
+        _ => MapMouse::Full,
     }
 }
 
-static MODE: LazyLock<MapMouse> = LazyLock::new(|| {
-    map_mouse(std::env::var("CLANCY_MAP_MOUSE").ok().as_deref(), var_is("CLANCY_MNK", "1"))
-});
+static MODE: LazyLock<MapMouse> =
+    LazyLock::new(|| map_mouse(std::env::var("CLANCY_MAP_MOUSE").ok().as_deref()));
 /// Whether mouse cursor/clicks/drag/wheel drive the world map.
 static ON: LazyLock<bool> =
     LazyLock::new(|| crate::modules::gameinput::mouse::mnk_enabled() && *MODE != MapMouse::Off);
@@ -1140,15 +1132,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn map_mouse_is_off_unless_asked_for_and_full_unless_0_or_wheel() {
-        // Unset: off, unless mouse and keyboard were asked for at the start.
-        assert_eq!(map_mouse(None, false), MapMouse::Off);
-        assert_eq!(map_mouse(None, true), MapMouse::Full);
-        assert_eq!(map_mouse(Some(""), false), MapMouse::Full);
-        assert_eq!(map_mouse(Some("1"), false), MapMouse::Full);
-        assert_eq!(map_mouse(Some(" 0 "), true), MapMouse::Off);
-        assert_eq!(map_mouse(Some("wheel"), false), MapMouse::Wheel);
-        assert_eq!(map_mouse(Some("Wheel "), false), MapMouse::Wheel);
+    fn map_mouse_is_full_unless_set_to_0_or_wheel() {
+        assert_eq!(map_mouse(None), MapMouse::Full);
+        assert_eq!(map_mouse(Some("")), MapMouse::Full);
+        assert_eq!(map_mouse(Some("1")), MapMouse::Full);
+        assert_eq!(map_mouse(Some(" 0 ")), MapMouse::Off);
+        assert_eq!(map_mouse(Some("wheel")), MapMouse::Wheel);
+        assert_eq!(map_mouse(Some("Wheel ")), MapMouse::Wheel);
     }
 
     #[test]

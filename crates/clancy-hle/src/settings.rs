@@ -328,7 +328,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         }
         // The levels down, 0 to 2 (0 or 1 for a switch), or one of the
         // option's own values.
-        Target::TextureDetail | Target::FirstPerson | Target::DarnerMouse => match text.trim() {
+        Target::TextureDetail | Target::FirstPerson => match text.trim() {
             "0" => Some(0.0),
             "1" => Some(1.0),
             "2" if s.target == Target::TextureDetail => Some(2.0),
@@ -412,7 +412,6 @@ fn ours(target: Target, value: Option<f64>) {
         Target::TextureDetail => clancy_gpu::cardmem::ask_texture_drop(value.unwrap_or(0.0) as u32),
         Target::NvapiCvv => clancy_gpu::nvapi::ask(value.is_some_and(|v| v >= 0.5)),
         Target::FirstPerson => crate::firstperson::set(value == Some(1.0)),
-        Target::DarnerMouse => crate::modules::gameinput::mnk::set_enabled(value == Some(1.0)),
         Target::WeatherFix => crate::weather::set(value.map(|v| v >= 0.5)),
         Target::Vignette => crate::screenfx::set(crate::screenfx::Effect::Vignette, value == Some(0.0)),
         Target::FilmGrain => crate::screenfx::set(crate::screenfx::Effect::FilmGrain, value == Some(0.0)),
@@ -480,7 +479,6 @@ fn ours_status(target: Target) -> String {
         Target::WeatherFix => crate::weather::status(),
         Target::Language
         | Target::FirstPerson
-        | Target::DarnerMouse
         | Target::Vignette
         | Target::FilmGrain
         | Target::LensFlares
@@ -992,7 +990,6 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::WeatherFix
             | Target::NvapiCvv
             | Target::FirstPerson
-            | Target::DarnerMouse
             | Target::Vignette
             | Target::FilmGrain
             | Target::LensFlares
@@ -1052,7 +1049,6 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::WeatherFix
             | Target::NvapiCvv
             | Target::FirstPerson
-            | Target::DarnerMouse
             | Target::Vignette
             | Target::FilmGrain
             | Target::LensFlares

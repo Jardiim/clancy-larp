@@ -150,53 +150,59 @@ pub fn run(
 
     // Native PlayStation button prompts (Cross / Circle / Square / Triangle / L1-R2 / Touchpad)
     // and PC Keyboard key-cap prompts:
-    //   CLANCY_PROMPTS=xbox (default): keep stock Xbox prompts
-    //   CLANCY_PROMPTS=auto, chosen once at start:
-    //     CLANCY_CONTROLS=mnk                      -> keyboard key caps
-    //     a DualSense/DS4 pad is connected       -> PlayStation prompts
-    //     CLANCY_CONTROLS=pad, or an XInput pad    -> stock Xbox prompts
-    //     no controller at all                   -> keyboard key caps
+    //   CLANCY_PROMPTS=auto (default):
+    //     CLANCY_CONTROLS=auto: follow the last device used, prompts already on
+    //       screen included (key caps after a key or the mouse; PlayStation
+    //       symbols after a DualSense/DS4; stock Xbox prompts after another
+    //       pad). Until anything is used, as below.
+    //     otherwise, chosen once at start:
+    //       CLANCY_CONTROLS=mnk                      -> keyboard key caps
+    //       a DualSense/DS4 pad is connected       -> PlayStation prompts
+    //       CLANCY_CONTROLS=pad, or an XInput pad    -> stock Xbox prompts
+    //       no controller at all                   -> keyboard key caps
     //   CLANCY_PROMPTS=playstation|ps|dualsense: force PlayStation prompts
     //   CLANCY_PROMPTS=keys|keycaps|keyboard|kb: force PC keyboard key-cap prompts
-    // The settings file first: mouse and keyboard is a setting of the title's (`darner_mouse`, the
-    // launcher's and F10's), and the key caps are drawn from the keys of the input it switches on
-    // (ported from the AMD fork's d9a350dc).
-    clancy_hle::settings::load(clancy_hle::runtime::title().settings_file());
+    //   CLANCY_PROMPTS=xbox: keep stock Xbox prompts
     {
-        let style = match prompts_asked(std::env::var_os("CLANCY_PROMPTS").as_deref()) {
+        use clancy_game::prompts::Style;
+        let asked = prompts_asked(std::env::var_os("CLANCY_PROMPTS").as_deref());
+        let at_start = match asked {
             PromptsAsked::Auto => auto_prompt_style(),
             PromptsAsked::Xbox => None,
             PromptsAsked::Forced(style) => Some(style),
         };
-        if let Some(style) = style {
-            let label = match style {
-                clancy_game::prompts::Style::PlayStation => "PlayStation symbols",
-                clancy_game::prompts::Style::KeyCaps => "Keyboard key caps",
-            };
-            
-            if style == clancy_game::prompts::Style::KeyCaps {
-                // The keys of the input in use: Darner's (`bindings.ini`) where that file is there
-                // and read, else the F10 menu's (`controls.ini`), as the keys pressed are since 1.7; the
-                // letters as the keyboard's layout prints them where Darner reads them by position
-                // (ported from the AMD fork's 7fe65fc5).
-                if let Some(keys) = clancy_hle::modules::gameinput::mnk::prompt_keys() {
-                    println!("prompts        key caps: Darner's keys (bindings.ini)");
-                    clancy_game::prompts::use_bound_keys(keys);
-                    clancy_game::prompts::use_printed_letters(
-                        clancy_hle::modules::gameinput::mnk::printed_letters(),
-                    );
-                } else if clancy_hle::modules::gameinput::mnk::uses_menu_keys()
-                    || clancy_hle::modules::gameinput::mouse::mnk_enabled()
-                {
-                    println!("prompts        key caps: the F10 menu's keys (controls.ini)");
-                    clancy_game::prompts::use_bound_keys(
-                        clancy_hle::modules::gameinput::mouse::bound_keys(),
-                    );
-                }
+        let live = asked == PromptsAsked::Auto
+            && clancy_hle::modules::gameinput::mouse::controls_mode()
+                == clancy_hle::modules::gameinput::mouse::ControlsMode::Auto;
+        let plan: Option<(Vec<Style>, clancy_game::prompts::hook::Pick, &str)> = if live {
+            Some((
+                vec![Style::KeyCaps, Style::PlayStation],
+                Box::new(move || {
+                    follow_last_input(clancy_hle::modules::gameinput::last_input(), at_start)
+                }),
+                "Following the last device used",
+            ))
+        } else {
+            at_start.map(|style| {
+                let label = match style {
+                    Style::PlayStation => "PlayStation symbols",
+                    Style::KeyCaps => "Keyboard key caps",
+                };
+                let pick: clancy_game::prompts::hook::Pick = Box::new(move || Some(style));
+                (vec![style], pick, label)
+            })
+        };
+        if let Some((styles, pick, label)) = plan {
+            if styles.contains(&Style::KeyCaps)
+                && clancy_hle::modules::gameinput::mouse::mnk_enabled()
+            {
+                clancy_game::prompts::use_bound_keys(
+                    clancy_hle::modules::gameinput::mouse::bound_keys(),
+                );
             }
-            
+
             if let Some(b) = build {
-                match unsafe { clancy_game::prompts::hook::install(&image, b.key_prompts, style) } {
+                match unsafe { clancy_game::prompts::hook::install(&image, b.key_prompts, styles, pick) } {
                     Ok(()) => println!("prompts        {label}: hook placed"),
                     Err(refused) => println!("prompts        {label}: {refused}"),
                 }
@@ -219,8 +225,8 @@ pub fn run(
     let _pad_release = PadReleaseGuard;
     // Which processors title threads run on, before anything starts one.
     clancy_hle::modules::placement::start();
-    // (The settings file was loaded above, before the button prompts, and so before the hooks
-    // that read it.)
+    // The settings file before the hooks that read it.
+    clancy_hle::settings::load(clancy_hle::runtime::title().settings_file());
     if let Some(res) = clancy_hle::settings::requested_resolution() {
         let series_s = matches!(console, Console::SeriesS);
         // Wider than 16:9 (21:9, 32:9): the title's mode and its HUD set up for
@@ -320,7 +326,7 @@ pub fn run(
     crate::hooks::speech(&hash, image.base());
     crate::hooks::video_planes(&hash, image.base());
     crate::heap_events::heap_events(&hash, image.base());
-    // Mouse and keyboard (`CLANCY_MNK=1`): the mouse camera hook, before the title runs.
+    // Direct 1:1 mouse camera (`CLANCY_MOUSE_CAMERA=direct`), before the title runs.
     // SAFETY: the mapped title image; no title thread runs yet.
     unsafe { clancy_hle::mousehook::install(image.base()) };
     // Keyboard driving and the vehicle camera auto-center switch (both opt-in).
@@ -795,13 +801,9 @@ mod loader_lock_tests {
 /// What `CLANCY_PROMPTS` asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PromptsAsked {
-    /// `auto`: chosen at start.
+    /// `auto`, and unset, empty or unknown: chosen at start.
     Auto,
-    /// `xbox`, and unset, empty or unknown: the title's own prompts. The
-    /// default the launcher and the F10 menu show; the F10 menu keeps no
-    /// value for it, so unset must mean it too (with `auto` as the default, a
-    /// player who chose Xbox, or chose nothing, got key caps whenever no
-    /// controller was seen at the start).
+    /// `xbox`: the title's own prompts.
     Xbox,
     /// `playstation` (`ps`, `dualsense`) or `keys` (`keycaps`, `keyboard`, `kb`).
     Forced(clancy_game::prompts::Style),
@@ -822,10 +824,10 @@ fn prompts_asked(value: Option<&std::ffi::OsStr>) -> PromptsAsked {
         "xbox",
     ];
     match clancy_core::switch::word_in("CLANCY_PROMPTS", value, &words) {
-        Some("auto") => PromptsAsked::Auto,
+        Some("xbox") => PromptsAsked::Xbox,
         Some("playstation" | "ps" | "dualsense") => PromptsAsked::Forced(Style::PlayStation),
         Some("keys" | "keycaps" | "keyboard" | "kb") => PromptsAsked::Forced(Style::KeyCaps),
-        _ => PromptsAsked::Xbox,
+        _ => PromptsAsked::Auto,
     }
 }
 
@@ -857,6 +859,26 @@ fn auto_prompt_style() -> Option<clancy_game::prompts::Style> {
     style
 }
 
+/// What `CLANCY_PROMPTS=auto` shows under `CLANCY_CONTROLS=auto` for the last
+/// device used: key caps for the keyboard and mouse, PlayStation symbols for
+/// a native DualSense/DS4, and for another pad (XInput or SDL, which do not
+/// say what it is) PlayStation symbols when a PlayStation pad was there at
+/// start, else the stock Xbox prompts (`None`). `at_start` until anything is
+/// used.
+fn follow_last_input(
+    last: Option<clancy_hle::modules::gameinput::LastInput>,
+    at_start: Option<clancy_game::prompts::Style>,
+) -> Option<clancy_game::prompts::Style> {
+    use clancy_game::prompts::Style;
+    use clancy_hle::modules::gameinput::LastInput;
+    match last {
+        None => at_start,
+        Some(LastInput::KeyboardMouse) => Some(Style::KeyCaps),
+        Some(LastInput::PlayStationPad) => Some(Style::PlayStation),
+        Some(LastInput::Pad) => (at_start == Some(Style::PlayStation)).then_some(Style::PlayStation),
+    }
+}
+
 /// [`auto_prompt_style`]'s choice; the pad checks are asked only when needed
 /// (an empty XInput slot is slow to answer).
 fn pick_prompt_style(
@@ -879,7 +901,8 @@ fn pick_prompt_style(
 
 #[cfg(test)]
 mod prompt_style_tests {
-    use super::{PromptsAsked, pick_prompt_style, prompts_asked};
+    use super::{PromptsAsked, follow_last_input, pick_prompt_style, prompts_asked};
+    use clancy_hle::modules::gameinput::LastInput;
     use clancy_game::prompts::Style;
     use clancy_hle::modules::gameinput::mouse::ControlsMode;
     use std::ffi::OsStr;
@@ -887,7 +910,7 @@ mod prompt_style_tests {
     #[test]
     fn prompts_variable_maps_each_word_to_its_style() {
         let asked = |v: &str| prompts_asked(Some(OsStr::new(v)));
-        assert_eq!(prompts_asked(None), PromptsAsked::Xbox, "unset");
+        assert_eq!(prompts_asked(None), PromptsAsked::Auto, "unset");
         assert_eq!(asked("auto"), PromptsAsked::Auto);
         assert_eq!(asked("xbox"), PromptsAsked::Xbox);
         for v in ["playstation", "ps", "dualsense", " PS "] {
@@ -899,10 +922,10 @@ mod prompt_style_tests {
     }
 
     #[test]
-    fn prompts_variable_reads_empty_and_unknown_as_xbox() {
+    fn prompts_variable_reads_empty_and_unknown_as_auto() {
         for v in ["", "key", "playstation5", "1"] {
             let asked = prompts_asked(Some(OsStr::new(v)));
-            assert_eq!(asked, PromptsAsked::Xbox, "{v:?}");
+            assert_eq!(asked, PromptsAsked::Auto, "{v:?}");
         }
     }
 
@@ -921,6 +944,30 @@ mod prompt_style_tests {
     fn xbox_pad_or_pad_mode_keeps_xbox_prompts() {
         assert_eq!(pick_prompt_style(ControlsMode::Auto, || false, || true), None);
         assert_eq!(pick_prompt_style(ControlsMode::Pad, || false, || false), None);
+    }
+
+    #[test]
+    fn auto_prompts_follow_the_last_device_used() {
+        for at_start in [None, Some(Style::KeyCaps), Some(Style::PlayStation)] {
+            assert_eq!(follow_last_input(None, at_start), at_start, "nothing used yet");
+            assert_eq!(
+                follow_last_input(Some(LastInput::KeyboardMouse), at_start),
+                Some(Style::KeyCaps),
+                "{at_start:?}"
+            );
+            assert_eq!(
+                follow_last_input(Some(LastInput::PlayStationPad), at_start),
+                Some(Style::PlayStation),
+                "{at_start:?}"
+            );
+        }
+        // Started on key caps with no pad, then picked up an Xbox pad.
+        assert_eq!(follow_last_input(Some(LastInput::Pad), Some(Style::KeyCaps)), None);
+        assert_eq!(follow_last_input(Some(LastInput::Pad), None), None);
+        assert_eq!(
+            follow_last_input(Some(LastInput::Pad), Some(Style::PlayStation)),
+            Some(Style::PlayStation)
+        );
     }
 
     #[test]
