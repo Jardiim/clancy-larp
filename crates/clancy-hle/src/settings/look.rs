@@ -79,7 +79,8 @@ const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
         &[
             ("look.section.output", &["*console", "+output", "+display_mode", "resolution", "frame_rate", "sync_interval"]),
             ("look.section.image", &["gamma", "exposure"]),
-            ("look.section.effects", &["vignette"]),
+            ("look.section.hdr", &["hdr", "hdr_paper_white", "hdr_peak_nits"]),
+            ("look.section.effects", &["vignette", "film_grain", "lens_flares"]),
             ("look.section.language", &["language"]),
             ("look.section.weather", &["weather_fix"]),
             ("look.section.output", &["+stretch"]),
@@ -1767,6 +1768,21 @@ mod tests {
         // Its strings are in the catalog (every locale has every English key: `clancy_core::i18n`).
         for key in ["look.section.weather", "setting.weather_fix.label", "setting.weather_fix.about"] {
             assert_ne!(clancy_core::i18n::text(key), key, "{key} has no text");
+        }
+    }
+
+    #[test]
+    fn the_display_tab_has_the_hdr_and_screen_effect_rows_and_each_is_an_option() {
+        let display = LAYOUT.iter().find(|(tab, _)| *tab == "look.tab.display").expect("display tab");
+        let section = |title: &str| display.1.iter().find(|(t, _)| *t == title).map(|(_, keys)| *keys);
+        assert_eq!(section("look.section.hdr"), Some(&["hdr", "hdr_paper_white", "hdr_peak_nits"][..]));
+        assert_eq!(section("look.section.effects"), Some(&["vignette", "film_grain", "lens_flares"][..]));
+        for key in ["hdr", "hdr_paper_white", "hdr_peak_nits", "vignette", "film_grain", "lens_flares", "motion_blur"] {
+            assert!(clancy_game::settings::SETTINGS.iter().any(|s| s.key == key), "{key} is no option");
+            assert!(
+                LAYOUT.iter().flat_map(|(_, sections)| sections.iter()).any(|(_, keys)| keys.contains(&key)),
+                "{key} has no row"
+            );
         }
     }
 
