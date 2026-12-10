@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 225] = [
+static EN: [(&str, &str); 226] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -16,6 +16,7 @@ static EN: [(&str, &str); 225] = [
     ("b_check", "Check now"),
     ("b_clear", "Clear..."),
     ("b_no", "No"),
+    ("b_notes", "Release notes"),
     ("b_ok", "OK"),
     ("b_open", "Open"),
     ("b_reco", "See suggestion"),
@@ -235,7 +236,7 @@ static EN: [(&str, &str); 225] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 225] = [
+static PT: [(&str, &str); 226] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -244,6 +245,7 @@ static PT: [(&str, &str); 225] = [
     ("b_check", "Procurar agora"),
     ("b_clear", "Limpar..."),
     ("b_no", "Não"),
+    ("b_notes", "Ver notas da versão"),
     ("b_ok", "OK"),
     ("b_open", "Abrir"),
     ("b_reco", "Ver sugestão"),

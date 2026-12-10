@@ -1215,10 +1215,15 @@ impl App {
         if let Check::New(r) = &self.check {
             let title = fmt(self.t("home_upd"), &[&r.version_text()]);
             let b = fmt(self.t("b_update"), &[&r.version_text()]);
-            let mut go = false;
+            let url = r.notes_url();
+            let (mut go, mut notes) = (false, false);
             card(ui, &title, self.t("home_upd_note"), self.task.is_none(), |ui| {
                 go = button(ui, &b, false, 120.0, 32.0).clicked();
+                notes = button(ui, self.t("b_notes"), false, 120.0, 32.0).clicked();
             });
+            if notes {
+                paths::open(&url);
+            }
             if go {
                 self.on_update();
             }
@@ -1550,6 +1555,11 @@ impl App {
                     act = "update";
                 }
             });
+            if let Check::New(r) = &self.check
+                && button(ui, self.t("b_notes"), false, bw, 32.0).clicked()
+            {
+                paths::open(&r.notes_url());
+            }
         });
         if let Some(task) = &self.task
             && let Work::Update(_) = task.work
