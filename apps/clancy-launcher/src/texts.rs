@@ -203,7 +203,7 @@ mod tests {
         };
         for lang in Lang::ALL {
             let t = table(lang);
-            for (k, v) in &t {
+            for (k, v) in t {
                 let english = en.get(k).unwrap_or_else(|| panic!("{}: {k} is no English key", lang.code()));
                 assert_eq!(args(v), args(english), "{}: {k}'s arguments", lang.code());
             }

@@ -200,7 +200,7 @@ fn output_size_alias(text: &str) -> &str {
 fn any_output_size(text: &str) -> Option<(u32, u32)> {
     let (w, h) = text.trim().split_once(['x', 'X'])?;
     let (w, h): (u32, u32) = (w.trim().parse().ok()?, h.trim().parse().ok()?);
-    ((1280..=7680).contains(&w) && (720..=4320).contains(&h) && w % 2 == 0 && h % 2 == 0).then_some((w, h))
+    ((1280..=7680).contains(&w) && (720..=4320).contains(&h) && w.is_multiple_of(2) && h.is_multiple_of(2)).then_some((w, h))
 }
 
 /// The choice of `s` whose text is `value` (any case) or whose number it

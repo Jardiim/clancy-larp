@@ -240,7 +240,7 @@ pub fn displays() -> Vec<Display> {
 
 /// Whether the layer takes `w` x `h` as an output size (`CLANCY_RESOLUTION`).
 pub fn fits_output(w: u32, h: u32) -> bool {
-    (1280..=7680).contains(&w) && (720..=4320).contains(&h) && w % 2 == 0 && h % 2 == 0
+    (1280..=7680).contains(&w) && (720..=4320).contains(&h) && w.is_multiple_of(2) && h.is_multiple_of(2)
 }
 
 /// What `clancy.exe adapter` says: the card the layer runs on (`name\tMiB\t0xVVVV`).
@@ -517,9 +517,9 @@ mod tests {
         // A 2560x1600 screen gets its own size, and the upscaler of a 1600-line output.
         let r = recommendation(&hw("NVIDIA GeForce RTX 4080", 16.0, 2560, 1600, 60));
         assert_eq!((r[0].1.as_str(), r[1].1.as_str()), ("monitor", "dlss balanced"));
-        // 1366x768 is in no list: the largest 16:9 that fits.
+        // 1366x768 is in no list: its own size (1.7.2), a 768-line output.
         let r = recommendation(&hw("Intel Arc", 6.0, 1366, 768, 50));
-        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1280x720", "fsr ultra quality", "40", "2 levels down", "series-s", "default", "default", "off"]);
+        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["monitor", "fsr quality", "40", "2 levels down", "series-s", "default", "default", "off"]);
         // 2560x1600 (16:10): in no list, the monitor's own size (1.7.2), a 1600-line output.
         let r = recommendation(&hw("AMD", 12.0, 2560, 1600, 60));
         assert_eq!(r[0].1, "monitor");
