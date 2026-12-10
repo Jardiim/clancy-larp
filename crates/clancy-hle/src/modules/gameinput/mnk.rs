@@ -405,6 +405,17 @@ fn parse(file: &str) -> Result<Bindings, String> {
     Ok(b)
 }
 
+/// Whether the keys are Darner's (its table and `bindings.ini`) rather than the F10 menu's
+/// (`controls.ini`, the Classic PC layout and its rebinds, `super::mouse`): only when a
+/// `bindings.ini` was found or named, or `CLANCY_BINDINGS_ONLY=1`. The mouse (the 1:1
+/// camera, the buttons by seat) is this module's either way.
+static DARNER_KEYS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn darner_keys() -> bool {
+    LazyLock::force(&BINDINGS);
+    *BINDINGS_ONLY || DARNER_KEYS.load(Ordering::Relaxed)
+}
+
 static BINDINGS: LazyLock<Bindings> = LazyLock::new(|| {
     let (from, text) = match std::env::var_os("CLANCY_MNK_BINDINGS") {
         Some(path) => match std::fs::read_to_string(&path) {
@@ -426,6 +437,11 @@ static BINDINGS: LazyLock<Bindings> = LazyLock::new(|| {
             .and_then(|file| std::fs::read_to_string(&file).ok().map(|text| (file.display().to_string(), text)))
             .unwrap_or_else(|| ("the defaults".to_owned(), DEFAULT_BINDINGS.to_owned())),
     };
+    let file = from != "the defaults";
+    DARNER_KEYS.store(file, Ordering::Relaxed);
+    if !file {
+        tracing::info!("mouse and keyboard: keys from the F10 menu's layout (controls.ini); no bindings.ini");
+    }
     match parse(&text) {
         Ok(b) => {
             tracing::info!(
@@ -711,6 +727,10 @@ pub(crate) fn on_raw_input(lparam: isize) {
     if (mouse.usFlags & MOUSE_MOVE_ABSOLUTE) == 0 {
         RAW_DX.fetch_add(mouse.lLastX, Ordering::Relaxed);
         RAW_DY.fetch_add(mouse.lLastY, Ordering::Relaxed);
+        // The vehicle camera's automatic re-centre waits while the mouse moves it.
+        if mouse.lLastX != 0 || mouse.lLastY != 0 {
+            crate::vehicle::note_mouse_motion();
+        }
     }
 }
 
@@ -896,7 +916,8 @@ pub(super) fn pad(keys: &[KeyState]) -> PadState {
     let in_menu = mousehook::is_menu_or_paused() || crate::settings::is_open();
     apply_capture(USER_WANTS.load(Ordering::Relaxed) && focused() && !in_menu);
     let seat = mousehook::vehicle_seat();
-    let k = stand_in_pad(keys, seat);
+    // The keys: the F10 menu's layout, unless Darner's bindings.ini is there.
+    let k = if darner_keys() { stand_in_pad(keys, seat) } else { super::mouse::mnk_pad(keys) };
     let m = mouse_pad(seat);
     let further = |a: f32, b: f32| if b.abs() > a.abs() { b } else { a };
     PadState {

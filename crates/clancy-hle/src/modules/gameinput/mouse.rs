@@ -1065,7 +1065,9 @@ fn store() -> &'static Mutex<LiveStore> {
             .or_else(|_| std::env::var("DARNER_VEHICLE_AUTO_CENTER"))
             .ok()
             .and_then(|v| AutoCenterMode::parse(&v))
-            .unwrap_or(AutoCenterMode::On);
+            // With the 1:1 mouse camera (`CLANCY_MNK=1`) the vehicle camera stays where the
+            // mouse leaves it for 1.5 s; the stock re-centre (On) otherwise.
+            .unwrap_or(if super::mnk::enabled() { AutoCenterMode::Auto } else { AutoCenterMode::On });
         let mut enabled = controls_mode() != ControlsMode::Pad;
 
         let mut custom: HashMap<String, String> = HashMap::new();
