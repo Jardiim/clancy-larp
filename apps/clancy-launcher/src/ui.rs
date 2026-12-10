@@ -455,8 +455,10 @@ impl App {
             return;
         }
         let (tx, rx) = channel();
+        let tests = self.s.on("update_tests");
         std::thread::spawn(move || {
-            let _ = tx.send(update::latest().map_err(|e| e.to_string()));
+            let r = if tests { update::latest_with_tests() } else { update::latest() };
+            let _ = tx.send(r.map_err(|e| e.to_string()));
         });
         self.check = Check::Checking(rx);
     }
@@ -853,9 +855,9 @@ impl App {
         if let Check::Checking(rx) = &self.check
             && let Ok(r) = rx.try_recv()
         {
-            let mine = update::version_of(&self.root.version);
+            let mine = update::order_of(&self.root.version);
             self.check = match r {
-                Ok(Some(rel)) if mine.is_some_and(|m| rel.version > m) => Check::New(rel),
+                Ok(Some(rel)) if mine.is_some_and(|m| rel.order > m) => Check::New(rel),
                 Ok(_) => Check::Latest,
                 Err(e) => Check::Failed(e),
             };
@@ -1656,6 +1658,13 @@ impl App {
                 paths::open(&r.notes_url());
             }
         });
+        // The test channel: test builds (pre-releases) offered as updates too; a check again
+        // when it changes.
+        let tests_were = self.s.on("update_tests");
+        self.toggle_card(ui, "update_tests", "upd_tests", "upd_tests_note", true);
+        if tests_were != self.s.on("update_tests") && self.task.is_none() && !matches!(self.check, Check::Dev) {
+            self.start_check();
+        }
         if let Some(task) = &self.task
             && let Work::Update(_) = task.work
         {

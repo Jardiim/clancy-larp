@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 pub const REPO_URL: &str = "https://github.com/ka1qux/clancy-larp";
 pub const RELEASE_LATEST: &str = "https://github.com/ka1qux/clancy-larp/releases/latest";
 pub const RELEASE_API: &str = "https://api.github.com/repos/ka1qux/clancy-larp/releases/latest";
+/// The last 30 releases and pre-releases (the test channel).
+pub const RELEASES_API: &str = "https://api.github.com/repos/ka1qux/clancy-larp/releases?per_page=30";
 pub const RELEASE_DOWNLOAD: &str = "https://github.com/ka1qux/clancy-larp/releases/download";
 pub const AGILITY_PAGE: &str = "https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.620.2";
 pub const FSR_PAGE: &str = "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/main/Kits/FidelityFX/signedbin";

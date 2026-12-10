@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::paths::{LAUNCHER_EXE, RELEASE_API, RELEASE_DOWNLOAD, RELEASE_LATEST, REPO_URL, Root};
+use crate::paths::{LAUNCHER_EXE, RELEASE_API, RELEASE_DOWNLOAD, RELEASE_LATEST, RELEASES_API, REPO_URL, Root};
 use crate::services::robocopy;
 
 /// A release's version as numbers (`v1.5.6` or `1.5.6`).
@@ -16,15 +16,38 @@ pub fn version_of(text: &str) -> Option<(u32, u32, u32)> {
     p.next().is_none().then_some((a, b, c))
 }
 
+/// A version's place in order: its numbers, then a release (`u32::MAX`) after its test builds
+/// (`-test.N`: N). `v1.7.0` and `1.7.0-test.2`; anything else is `None`.
+pub fn order_of(text: &str) -> Option<(u32, u32, u32, u32)> {
+    let t = text.trim().trim_start_matches('v');
+    let (base, suffix) = match t.split_once('-') {
+        Some((b, s)) => (b, Some(s)),
+        None => (t, None),
+    };
+    let (a, b, c) = version_of(base)?;
+    let n = match suffix {
+        None => u32::MAX,
+        Some(s) => s.strip_prefix("test.")?.parse().ok()?,
+    };
+    Some((a, b, c, n))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
     pub version: (u32, u32, u32),
     pub tag: String,
+    /// [`order_of`] the tag.
+    pub order: (u32, u32, u32, u32),
 }
 
 impl Release {
+    /// The version as its tag names it, with a test build's suffix (`1.7.0-test.1`).
     pub fn version_text(&self) -> String {
-        format!("{}.{}.{}", self.version.0, self.version.1, self.version.2)
+        self.tag.trim_start_matches('v').to_owned()
+    }
+    /// A test build (from the test channel).
+    pub fn is_test(&self) -> bool {
+        self.order.3 != u32::MAX
     }
     pub fn name(&self) -> String {
         format!("Clancy-{}.zip", self.version_text())
@@ -39,7 +62,29 @@ impl Release {
 }
 
 pub fn release_of_tag(tag: &str) -> Option<Release> {
-    Some(Release { version: version_of(tag)?, tag: tag.trim().to_owned() })
+    let order = order_of(tag)?;
+    Some(Release { version: (order.0, order.1, order.2), tag: tag.trim().to_owned(), order })
+}
+
+/// The newest release or test build (`-test.N`, published as pre-releases) of the last 30, by
+/// [`order_of`]: the test channel's (`update_channel = test`).
+pub fn latest_with_tests() -> anyhow::Result<Option<Release>> {
+    let json = clancy_net::text(RELEASES_API)?;
+    Ok(tags_in_json(&json).iter().filter_map(|t| release_of_tag(t)).max_by_key(|r| r.order))
+}
+
+/// Every `tag_name` of a JSON list of releases.
+fn tags_in_json(json: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = json;
+    while let Some(at) = rest.find("\"tag_name\"") {
+        rest = &rest[at..];
+        if let Some(t) = tag_in_json(rest) {
+            out.push(t);
+        }
+        rest = &rest["\"tag_name\"".len()..];
+    }
+    out
 }
 
 /// The latest release (`Ok(None)`: none the launcher can read).
@@ -170,6 +215,15 @@ mod tests {
 
     #[test]
     fn versions_and_tags() {
+        assert_eq!(order_of("v1.7.0"), Some((1, 7, 0, u32::MAX)));
+        assert_eq!(order_of("v1.7.0-test.2"), Some((1, 7, 0, 2)));
+        assert!(order_of("v1.7.0-test.2") < order_of("1.7.0"));
+        assert!(order_of("v1.7.0-test.1") > order_of("1.6.5"));
+        assert_eq!(order_of("v1.7.0-linux.1"), None);
+        let r = release_of_tag("v1.7.0-test.1").unwrap();
+        assert_eq!((r.version_text().as_str(), r.name().as_str(), r.is_test()), ("1.7.0-test.1", "Clancy-1.7.0-test.1.zip", true));
+        let json = r#"[{"tag_name": "v1.7.0-test.1","prerelease":true},{"tag_name":"v1.6.5"},{"tag_name":"v1.7.0-linux.1"}]"#;
+        assert_eq!(tags_in_json(json), ["v1.7.0-test.1", "v1.6.5", "v1.7.0-linux.1"]);
         assert_eq!(version_of("v1.5.6"), Some((1, 5, 6)));
         assert_eq!(version_of("1.10.0"), Some((1, 10, 0)));
         assert_eq!(version_of("v2026.12.06.1"), None);

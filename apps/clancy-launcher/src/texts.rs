@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 253] = [
+static EN: [(&str, &str); 255] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -210,6 +210,8 @@ static EN: [(&str, &str); 253] = [
     ("upd_failed", "Could not reach GitHub ({0})."),
     ("upd_latest", "This is the newest version."),
     ("upd_new", "v{0} is out: Update downloads it from GitHub, checks it and installs it over this folder (your saves, settings, cache and the DLLs stay)."),
+    ("upd_tests", "Test builds"),
+    ("upd_tests_note", "Also offers test builds (pre-releases) as updates, to try fixes before they ship. They can have new problems: say what you see in an issue. Turning it off waits for the next release"),
     ("upgrades", "Texture upgrades a frame"),
     ("upgrades_note", "How many textures the game sharpens each frame. Default: the game's own (5). More fills a new scene with sharp textures sooner, for cards of 12 GB and more"),
     ("upscaler", "Anti-aliasing / upscaler"),
@@ -263,7 +265,7 @@ static EN: [(&str, &str); 253] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 253] = [
+static PT: [(&str, &str); 255] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -466,6 +468,8 @@ static PT: [(&str, &str); 253] = [
     ("upd_failed", "Não foi possível acessar o GitHub ({0})."),
     ("upd_latest", "Esta é a versão mais nova."),
     ("upd_new", "Saiu a v{0}: Atualizar baixa do GitHub, confere e instala por cima desta pasta (os saves, as configurações, o cache e as DLLs ficam)."),
+    ("upd_tests", "Versões de teste"),
+    ("upd_tests_note", "Também oferece as versões de teste (pré-releases) como atualização, para experimentar correções antes de saírem. Podem ter problemas novos: conte o que viu numa issue. Desligado, espera a próxima versão normal"),
     ("upgrades", "Texturas melhoradas por quadro"),
     ("upgrades_note", "Quantas texturas o jogo deixa nítidas a cada quadro. Padrão: o do próprio jogo (5). Mais deixa uma cena nova nítida mais cedo, para placas de 12 GB ou mais"),
     ("upscaler", "Antialiasing / upscaler"),
