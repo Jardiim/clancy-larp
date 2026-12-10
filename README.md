@@ -226,7 +226,7 @@ change them while playing; the rest are passed as `CLANCY_*` variables.
 | **Game** | The game folder, Series X or S, the language of the layer's menus, skipping the intro. A status panel checks the layer, the Agility SDK, FSR, the game folder and the shader cache, with a link to whatever is missing. |
 | **Display** | Borderless / windowed, the render resolution, the picture at the size of the screen, the frame-rate cap, the output (SDR, gamma 2.4, or HDR10, Rec.2100 PQ), exposure. |
 | **Quality** | Presets; FSR native (anti-aliasing only), quality, balanced or performance, or the game's own TAA; FSR version; sharpening; frame generation (FSR 2x, MVFG 2x-4x); texture detail; streaming budget. |
-| **Controls** | Input (auto / mouse and keyboard / pad), the 1:1 mouse camera, sensitivity, inverted Y, button prompts (Xbox / PlayStation / keys), DualSense triggers, first-person view. |
+| **Controls** | Input (auto / mouse and keyboard / pad), sensitivity, inverted Y, button prompts (Xbox / PlayStation / keys), DualSense triggers, first-person view. |
 | **Advanced** | The performance panel from the start, a metrics CSV per run, building every pipeline at the start, the pipeline wait, extra `CLANCY_*` variables. |
 | **Tools** | The logs, saves and settings folders, a zip of the logs for a bug report, clearing the shader cache (asked first), the project page. |
 

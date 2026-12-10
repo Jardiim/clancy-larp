@@ -4,6 +4,11 @@
 
 use std::path::Path;
 
+/// `prompts_version` of a file written since the button icons' default became `auto` (1.7.4):
+/// the icons follow the last device used. A file without it had `xbox` as the default, written
+/// out whether chosen or not; it is read as `auto` once.
+pub const PROMPTS_VERSION: &str = "2";
+
 /// Every key with its default, in the order they are written.
 pub const DEFAULTS: &[(&str, &str)] = &[
     ("ui_language", ""),
@@ -28,10 +33,10 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("stream_budget", "default"),
     ("texture_upgrades", "default"),
     ("input", "auto"),
-    ("darner_mouse", "on"),
     ("mouse_sens", "1.0"),
     ("invert_y", "off"),
-    ("prompts", "xbox"),
+    ("prompts", "auto"),
+    ("prompts_version", PROMPTS_VERSION),
     ("ds_triggers", "off"),
     ("sdl_pads", "off"),
     ("first_person", "off"),
@@ -60,7 +65,8 @@ pub const DEFAULTS: &[(&str, &str)] = &[
 
 /// The keys a Reset puts back to their defaults: every choice of the pages (the game folder is
 /// kept by the caller); the language of the launcher and the hidden keys are not touched.
-pub const RESET_KEEPS: &[&str] = &["ui_language", "game_dir", "last_tab", "nv_heap", "nv_heap_crash", "update_check", "saves_import", "crash_seen"];
+pub const RESET_KEEPS: &[&str] =
+    &["ui_language", "game_dir", "last_tab", "nv_heap", "nv_heap_crash", "update_check", "saves_import", "crash_seen", "prompts_version"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
@@ -91,6 +97,7 @@ impl Settings {
     /// The defaults with every line of `text` that names a known key (`key = value`).
     pub fn parse(text: &str) -> Settings {
         let mut s = Settings::default();
+        let mut prompts_version = None;
         for line in text.lines() {
             let line = line.trim_start_matches('\u{feff}');
             let Some((key, value)) = line.split_once('=') else { continue };
@@ -98,7 +105,17 @@ impl Settings {
             if key.is_empty() || !key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
                 continue;
             }
+            if key == "prompts_version" {
+                prompts_version = Some(value.trim());
+            }
             s.set(key, value.trim());
+        }
+        // Written before 1.7.4 (see [`PROMPTS_VERSION`]): `xbox`, the old default, becomes `auto`.
+        if prompts_version != Some(PROMPTS_VERSION) {
+            if s.get("prompts") == "xbox" {
+                s.set("prompts", "auto");
+            }
+            s.set("prompts_version", PROMPTS_VERSION);
         }
         s
     }
@@ -147,6 +164,21 @@ mod tests {
         assert_eq!(s.get("bogus"), "");
         let back = Settings::parse(&s.text());
         assert_eq!(back, s);
+    }
+
+    #[test]
+    fn a_file_from_before_auto_icons_reads_xbox_as_auto_once() {
+        // Before 1.7.4: `xbox` was the default and always written.
+        let old = Settings::parse("prompts = xbox\r\n");
+        assert_eq!(old.get("prompts"), "auto");
+        assert_eq!(old.get("prompts_version"), PROMPTS_VERSION);
+        // Another choice of then is kept.
+        assert_eq!(Settings::parse("prompts = playstation\r\n").get("prompts"), "playstation");
+        // Xbox chosen since: kept.
+        let mut s = Settings::default();
+        assert_eq!(s.get("prompts"), "auto");
+        s.set("prompts", "xbox");
+        assert_eq!(Settings::parse(&s.text()).get("prompts"), "xbox");
     }
 
     #[test]

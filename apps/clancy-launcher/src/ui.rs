@@ -637,7 +637,7 @@ impl App {
             .into_iter()
             .map(|(v, l)| (v.to_owned(), l))
             .collect(),
-            "prompts" => vec![("xbox".into(), t("v_xbox")), ("auto".into(), t("v_prompts_auto")), ("playstation".into(), t("v_playstation")), ("keys".into(), t("v_keys"))],
+            "prompts" => vec![("auto".into(), t("v_prompts_auto")), ("xbox".into(), t("v_xbox")), ("playstation".into(), t("v_playstation")), ("keys".into(), t("v_keys"))],
             "window_mode" => vec![("borderless".into(), t("v_borderless")), ("fullscreen".into(), t("v_fullscreen")), ("windowed".into(), t("v_windowed"))],
             // The monitors of the desktop: the primary first (Windows' own choice), then each by
             // its number, size and name.
@@ -1644,7 +1644,6 @@ impl App {
         self.picker_card(ui, "input", "input", "input_note", true);
         self.toggle_card(ui, "first_person", "first_person", "first_person_note", true);
         head(ui, self.t("grp_mouse"), false);
-        self.toggle_card(ui, "darner_mouse", "mouse_camera", "mouse_camera_note", true);
         self.picker_card(ui, "mouse_sens", "sens", "", true);
         self.toggle_card(ui, "invert_y", "invert", "invert_note", true);
         head(ui, self.t("grp_pad"), false);

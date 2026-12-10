@@ -159,9 +159,6 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     file.push(("texture_detail", s.get("texture_detail").into()));
     file.push(("texture_upgrades_a_frame", s.get("texture_upgrades").into()));
     file.push(("first_person", s.get("first_person").into()));
-    // The F10 menu keeps its own switch in the same file and applies it over CLANCY_MNK: the
-    // launcher's choice goes there too.
-    file.push(("darner_mouse", s.get("darner_mouse").into()));
     if s.get("window_mode") != "fullscreen" {
         menu.push(("display_mode", s.get("window_mode").into()));
     }
@@ -374,7 +371,6 @@ pub fn environment(s: &Settings, layer: &Layer, files_written: bool, stamp: &str
             }
         }
     }
-    set(&mut e, "CLANCY_MNK", if s.on("darner_mouse") { "1" } else { "0" }.into());
     if s.get("mouse_sens") != "1.0" {
         set(&mut e, "CLANCY_MOUSE_SENS", s.get("mouse_sens").into());
     }
@@ -687,7 +683,6 @@ mod tests {
         assert_eq!(get("CLANCY_GAME_DIR"), Some("D:\\G"));
         assert_eq!(get("CLANCY_AUDIO_LOCK"), Some("1"));
         assert_eq!(get("CLANCY_X"), Some("y"));
-        assert_eq!(get("CLANCY_MNK"), Some("1"));
         assert_eq!(e.iter().filter(|(n, _)| n.eq_ignore_ascii_case("CLANCY_AUDIO_LOCK")).count(), 1);
         assert!(get("BAD").is_none() && get("CLANCY_").is_none());
         let a = arguments(&s);
