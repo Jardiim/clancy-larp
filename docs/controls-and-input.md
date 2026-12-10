@@ -100,6 +100,8 @@ Enhanced `clancy.exe` includes **native HID support** over **both USB and Blueto
 
 ## 3. Other Controllers via SDL3 (Switch Pro, 8BitDo, Generic Bluetooth/USB Pads)
 
+**With the launcher (1.7 and later):** *Controls > Nintendo and other controllers* fetches SDL 3.4.22 into `Clancy\bin\sdl` (SHA-256 checked) and has the game read pads through it; turning it off goes back to XInput. That covers the steps below. The **Nintendo Switch 2 Pro Controller** works over a **USB cable** only (SDL has no Bluetooth support for it on Windows yet).
+
 Without extra files, `clancy.exe` reads pads through **XInput**, which only sees Xbox controllers (and pads that pretend to be one). A Nintendo Switch Pro Controller, 8BitDo pads in Switch/Android mode, or a generic Bluetooth gamepad can work everywhere else in Windows and still do nothing in the game.
 
 `clancy.exe` can read those through **SDL3**'s gamepad API. It loads `SDL3.dll` at startup if the file is there; the package does not ship it.

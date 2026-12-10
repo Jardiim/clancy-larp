@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 246] = [
+static EN: [(&str, &str); 250] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -157,6 +157,9 @@ static EN: [(&str, &str); 246] = [
     ("resolution_note", "Default: the game's own"),
     ("screen", "Picture at the size of the screen"),
     ("screen_note", "Sharper below 4K"),
+    ("sdl", "Nintendo and other controllers"),
+    ("sdl_missing", "missing (fetch it)"),
+    ("sdl_note", "For pads Windows does not read as Xbox pads: Switch Pro, Switch 2 Pro Controller (USB cable only), 8BitDo and others. Fetches SDL3 (about 3 MB, zlib licence) from its official page. With it on, a DualSense gets no adaptive triggers or light bar. Buttons go by position: the bottom button is the game's A"),
     ("sens", "Mouse sensitivity"),
     ("sharpening", "Sharpening"),
     ("sharpening_note", "FSR's own"),
@@ -169,6 +172,7 @@ static EN: [(&str, &str); 246] = [
     ("st_fsr", "AMD FidelityFX (FSR), optional"),
     ("st_game", "Game folder"),
     ("st_layer", "Layer (clancy.exe)"),
+    ("st_sdl", "SDL3 (other controllers)"),
     ("st_xess", "Intel XeSS frame generation, optional"),
     ("subtitle", "Xbox Series compatibility layer for Windows (Direct3D 12)"),
     ("t_cache", "Shader cache"),
@@ -256,7 +260,7 @@ static EN: [(&str, &str); 246] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 246] = [
+static PT: [(&str, &str); 250] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -406,6 +410,9 @@ static PT: [(&str, &str); 246] = [
     ("resolution_note", "Padrão: a do próprio jogo"),
     ("screen", "Imagem no tamanho da tela"),
     ("screen_note", "Mais nítida abaixo de 4K"),
+    ("sdl", "Controles Nintendo e outros"),
+    ("sdl_missing", "faltando (baixar)"),
+    ("sdl_note", "Para controles que o Windows não lê como de Xbox: Switch Pro, Pro Controller do Switch 2 (só por cabo USB), 8BitDo e outros. Baixa o SDL3 (cerca de 3 MB, licença zlib) da página oficial. Com isto ligado, o DualSense fica sem gatilhos adaptativos e sem barra de luz. Os botões valem pela posição: o botão de baixo é o A do jogo"),
     ("sens", "Sensibilidade do mouse"),
     ("sharpening", "Nitidez"),
     ("sharpening_note", "A do próprio FSR"),
@@ -418,6 +425,7 @@ static PT: [(&str, &str); 246] = [
     ("st_fsr", "AMD FidelityFX (FSR), opcional"),
     ("st_game", "Pasta do jogo"),
     ("st_layer", "Camada (clancy.exe)"),
+    ("st_sdl", "SDL3 (outros controles)"),
     ("st_xess", "Geração de quadros Intel XeSS, opcional"),
     ("subtitle", "Camada de compatibilidade Xbox Series para Windows (Direct3D 12)"),
     ("t_cache", "Cache de shaders"),

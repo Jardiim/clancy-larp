@@ -43,12 +43,20 @@ const XESS_FILES: [(&str, &str); 2] = [
     ("libxell.dll", "D2030DCD694FDA8F2EC7E044B13E6DB8F0B56D4BA9113A5EFAD334E3F3DED8C7"),
 ];
 
+/// SDL3 (zlib licence), its official Windows build: pads XInput does not see (Nintendo's,
+/// the Switch 2 Pro Controller over USB, 8BitDo and others), read by `clancy.exe` from
+/// `bin\sdl` when the launcher's switch asks for it (`CLANCY_SDL_PATH`).
+const SDL_URL: &str = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22-win32-x64.zip";
+const SDL_SHA: &str = "274A51D063F1E66DC4A529AF80E52E5F9DE382BE3F045B84F0560D76B277F417";
+const SDL_DLL_SHA: &str = "6CFFCF8ABEA2D0368AC7685E1E9BDF02A4F8D02BC33F623801F5898DE70C9AA1";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Set {
     Agility,
     Fsr,
     Dlss,
     Xess,
+    Sdl,
 }
 
 fn has_sha(path: &Path, sha: &str) -> bool {
@@ -147,6 +155,30 @@ pub fn install(bin: &Path, set: Set, progress: &Progress) -> Result<Vec<String>>
                 let _ = std::fs::remove_dir_all(&x);
                 let _ = std::fs::remove_file(&pkg);
                 done.push(format!("XeSS: installed in {} (signed by Intel, SHA-256 checked)", dir.display()));
+            }
+        }
+        Set::Sdl => {
+            let dir = bin.join("sdl");
+            std::fs::create_dir_all(&dir)?;
+            if has_sha(&dir.join("SDL3.dll"), SDL_DLL_SHA) {
+                done.push(format!("SDL3: already in {}", dir.display()));
+            } else {
+                let pkg = temp.join("SDL3-3.4.22-win32-x64.zip");
+                save_checked(SDL_URL, &pkg, SDL_SHA, &say)?;
+                let x = temp.join("sdl");
+                let _ = std::fs::remove_dir_all(&x);
+                clancy_net::unzip(&pkg, &x, &["SDL3.dll".to_owned(), "LICENSE.txt".to_owned()])?;
+                let to = dir.join("SDL3.dll");
+                std::fs::copy(x.join("SDL3.dll"), &to)?;
+                if !has_sha(&to, SDL_DLL_SHA) {
+                    let _ = std::fs::remove_file(&to);
+                    bail!("SDL3.dll failed its SHA-256 check");
+                }
+                // SDL's licence goes with its file.
+                let _ = std::fs::copy(x.join("LICENSE.txt"), dir.join("LICENSE.txt"));
+                let _ = std::fs::remove_dir_all(&x);
+                let _ = std::fs::remove_file(&pkg);
+                done.push(format!("SDL3 3.4.22: installed in {} (SHA-256 checked)", dir.display()));
             }
         }
         Set::Fsr | Set::Dlss => {

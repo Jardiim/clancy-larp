@@ -31,6 +31,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("invert_y", "off"),
     ("prompts", "xbox"),
     ("ds_triggers", "off"),
+    ("sdl_pads", "off"),
     ("first_person", "off"),
     ("perf_panel", "off"),
     ("audio_lock", "auto"),

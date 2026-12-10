@@ -1362,6 +1362,13 @@ impl App {
         } else {
             rows.push(("st_xess", Dot::Warn, self.t("xess_missing").to_owned(), String::new(), Some(deps::Set::Xess)));
         }
+        if self.s.on("sdl_pads") {
+            if play::has_sdl(l) {
+                rows.push(("st_sdl", Dot::Good, found.clone(), l.map(|l| l.bin.join("sdl").display().to_string()).unwrap_or_default(), None));
+            } else {
+                rows.push(("st_sdl", Dot::Warn, self.t("sdl_missing").to_owned(), String::new(), Some(deps::Set::Sdl)));
+            }
+        }
         if let Some(d) = self.hw.as_ref().and_then(|h| h.driver.clone()) {
             let old = d.age_days() > system::DRIVER_OLD_DAYS;
             let text = fmt(self.t(if old { "drv_state_old" } else { "drv_state" }), &[&d.month_year(), &d.version]);
@@ -1411,6 +1418,7 @@ impl App {
                                 deps::Set::Fsr => paths::FSR_PAGE,
                                 deps::Set::Dlss => paths::DLSS_PAGE,
                                 deps::Set::Xess => paths::XESS_PAGE,
+                                deps::Set::Sdl => paths::SDL_PAGE,
                             };
                             let r = ui.add_enabled_ui(!busy && self.root.layer.is_some(), |ui| button(ui, self.t("get_it"), false, 60.0, 26.0)).inner;
                             if r.on_hover_text(format!("{}\n{url}", self.t("get_it_tip"))).clicked() {
@@ -1537,6 +1545,18 @@ impl App {
         self.toggle_card(ui, "invert_y", "invert", "invert_note", true);
         head(ui, self.t("grp_pad"), false);
         self.toggle_card(ui, "ds_triggers", "triggers", "triggers_note", true);
+        let was = self.s.on("sdl_pads");
+        self.toggle_card(ui, "sdl_pads", "sdl", "sdl_note", true);
+        // Turned on with SDL3 not here: fetched at once (as the status row's Get would).
+        if !was && self.s.on("sdl_pads") && !play::has_sdl(self.root.layer.as_ref()) && self.task.is_none() && self.root.layer.is_some() {
+            self.start_task(Work::Deps(vec![deps::Set::Sdl]));
+        }
+        if let Some(task) = &self.task
+            && let Work::Deps(_) = task.work
+        {
+            let p = task.progress.lock().map(|p| p.clone()).unwrap_or_default();
+            banner(ui, &format!("… {p}"), false);
+        }
         banner(ui, self.t("pad_note"), false);
     }
 

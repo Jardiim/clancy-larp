@@ -14,6 +14,11 @@ pub fn has_dlss(layer: Option<&Layer>) -> bool {
     layer.is_some_and(|l| l.bin.join("dlss").join("nvngx_dlss.dll").is_file())
 }
 
+/// SDL3 for other pads, in `bin\sdl` ([`crate::deps::Set::Sdl`]).
+pub fn has_sdl(layer: Option<&Layer>) -> bool {
+    layer.is_some_and(|l| l.bin.join("sdl").join("SDL3.dll").is_file())
+}
+
 pub fn has_xess(layer: Option<&Layer>) -> bool {
     layer.is_some_and(|l| l.bin.join("xess").join("libxess_fg.dll").is_file() && l.bin.join("xess").join("libxell.dll").is_file())
 }
@@ -292,6 +297,11 @@ pub fn environment(s: &Settings, layer: &Layer, files_written: bool, stamp: &str
     let rate = frame_rate(s.get("frame_rate"));
     if !RATE_STEPS.contains(&rate) {
         set(&mut e, "CLANCY_FRAME_RATE", rate.to_string());
+    }
+    // Nintendo and other pads through SDL3 (its own folder, so that it is read only when asked
+    // for: with it the DualSense's trigger effects and light bar are not sent).
+    if s.on("sdl_pads") && has_sdl(Some(layer)) {
+        set(&mut e, "CLANCY_SDL_PATH", bin.join("sdl").display().to_string());
     }
     if s.on("even_pacing") {
         set(&mut e, "CLANCY_EVEN_PACING", "1".into());
