@@ -232,9 +232,6 @@ mod tests {
         assert_eq!(Lang::from_windows(0x0419), Lang::Ru);
         assert_eq!(Lang::from_windows(0x0411), Lang::En);
         assert_eq!(unescape(r"a\nb\\c"), "a\nb\\c");
-b\c"), "a
-b\c".replace("\n", "
-"));
     }
 
     #[test]

@@ -16,7 +16,7 @@ use windows::core::{BOOL, PCWSTR};
 
 /// One monitor: its device name, its place on the desktop and its work area (without the
 /// taskbar), in the desktop's coordinates.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Monitor {
     pub device: String,
     pub area: RECT,
