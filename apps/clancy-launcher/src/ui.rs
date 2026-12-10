@@ -541,6 +541,12 @@ impl App {
         if what.chars().count() > 300 {
             what = what.chars().take(300).collect::<String>() + "...";
         }
+        // A GPU failure with Intel's frame generation on another maker's card: on those it is
+        // experimental, and on 1.6.x it was on in most of the failures players sent; FSR's is
+        // offered instead.
+        if crash.what.contains("host GPU failure") && self.s.get("frame_generation").starts_with("xess ") && !self.has_intel_mfg {
+            what = format!("{what}\n\n{}", self.t("m_crash_xess"));
+        }
         let when = paths::local_time(crash.when);
         let ask = fmt(self.t("m_crash_found"), &[&when, &what]);
         self.ask(ask, Kind::Warning, Then::Report(crash, when));
