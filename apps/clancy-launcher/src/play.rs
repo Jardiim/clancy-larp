@@ -208,7 +208,7 @@ fn ultra_values(on: bool, current: &str) -> Values {
 
 /// The version whose translated shaders differ from the one before (every shader is
 /// translated again at its first start): the launcher says so once before that start.
-pub const SHADERS: &str = "1.7.0";
+pub const SHADERS: &str = "1.7.3";
 
 /// Backups of the saves kept, the newest.
 const SAVE_BACKUPS: usize = 5;
