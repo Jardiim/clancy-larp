@@ -166,6 +166,18 @@ fn screen() -> (u32, u32, u32) {
     (mode.dmPelsWidth.max(1), mode.dmPelsHeight.max(1), if mode.dmDisplayFrequency > 1 { mode.dmDisplayFrequency } else { 60 })
 }
 
+/// The primary screen's size as an output size the game takes (`<w>x<h>`, even sides, from
+/// 1280x720 to 7680x4320: the layer's own bounds), or `None`: the launcher's "the monitor's own".
+pub fn monitor_resolution() -> Option<String> {
+    let (w, h, _) = screen();
+    fits_output(w, h).then(|| format!("{w}x{h}"))
+}
+
+/// Whether the layer takes `w` x `h` as an output size (`CLANCY_RESOLUTION`).
+pub fn fits_output(w: u32, h: u32) -> bool {
+    (1280..=7680).contains(&w) && (720..=4320).contains(&h) && w % 2 == 0 && h % 2 == 0
+}
+
 /// What `clancy.exe adapter` says: the card the layer runs on (`name\tMiB\t0xVVVV`).
 fn layer_adapter(layer: &Layer) -> Option<(String, f64)> {
     use std::os::windows::process::CommandExt;
@@ -225,6 +237,9 @@ pub fn recommendation(hw: &Hardware) -> Vec<(&'static str, String)> {
         .collect();
     let res = if RES_SIZES.contains(&screen.as_str()) {
         screen
+    } else if fits_output(hw.screen_w, hw.screen_h) {
+        // A screen of a size not in the list (2560x1600, 5120x2160...): its own size.
+        "monitor".to_owned()
     } else {
         let aspect = f64::from(hw.screen_w) / f64::from(hw.screen_h.max(1));
         let fit: Vec<_> = sizes.iter().filter(|s| s.1 <= hw.screen_w && s.2 <= hw.screen_h).collect();

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::paths::{GAME_EXE, Layer};
 use crate::settings::Settings;
+use crate::system::{self, RES_SIZES};
 
 pub fn has_fsr(layer: Option<&Layer>) -> bool {
     layer.is_some_and(|l| l.bin.join("fsr").join("amd_fidelityfx_loader_dx12.dll").is_file())
@@ -59,6 +60,22 @@ pub fn has_agility(layer: Option<&Layer>) -> bool {
 /// An ordered list of `key = value` choices.
 pub type Values = Vec<(&'static str, String)>;
 
+/// The output size a resolution choice stands for: `monitor` the screen's own (if the game
+/// takes it), `default` none, else the size itself.
+pub fn resolution_of(choice: &str) -> Option<String> {
+    match choice {
+        "default" | "" => None,
+        "monitor" => system::monitor_resolution(),
+        size => Some(size.to_owned()),
+    }
+}
+
+/// `CLANCY_RESOLUTION` for a size the game's own list does not have (the monitor's own,
+/// 2560x1600 or 5120x2160): the layer takes any even size in its bounds.
+pub fn resolution_variable(choice: &str) -> Option<String> {
+    resolution_of(choice).filter(|r| !RES_SIZES.contains(&r.as_str()))
+}
+
 fn mode_of(upscaler: &str, prefix: &str) -> Option<&'static str> {
     let mode = upscaler.strip_prefix(prefix)?;
     // Every mode the picker offers: the two ultra ones (1.6.4) fell to "off", the upscaler
@@ -106,7 +123,10 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     let mut file: Values = Vec::new();
     let mut menu: Values = Vec::new();
     file.push(("language", if s.get("language") == "auto" { "default".into() } else { s.get("language").into() }));
-    file.push(("resolution", s.get("resolution").into()));
+    // A size the game's list has goes to its file; another (the monitor's own) goes by variable
+    // only ([`resolution_variable`]), the file left at the game's own.
+    let res = resolution_of(s.get("resolution")).filter(|r| RES_SIZES.contains(&r.as_str()));
+    file.push(("resolution", res.unwrap_or_else(|| "default".into())));
     // The menu's own steps go to the file (F10 can change them); any other rate is a variable.
     let rate = frame_rate(s.get("frame_rate"));
     file.push(("frame_rate", if RATE_STEPS.contains(&rate) { rate.to_string() } else { "default".into() }));
@@ -296,6 +316,9 @@ pub fn environment(s: &Settings, layer: &Layer, files_written: bool, stamp: &str
     {
         set(&mut e, "CLANCY_XESS_FG", factor.into());
         set(&mut e, "CLANCY_XESS_PATH", bin.join("xess").display().to_string());
+    }
+    if let Some(size) = resolution_variable(s.get("resolution")) {
+        set(&mut e, "CLANCY_RESOLUTION", size);
     }
     if has_fsr(Some(layer)) {
         set(&mut e, "CLANCY_FSR_PATH", bin.join("fsr").display().to_string());
@@ -497,6 +520,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn a_size_off_the_games_list_goes_by_variable_only() {
+        assert_eq!(resolution_of("default"), None);
+        assert_eq!(resolution_variable("2560x1440"), None);
+        assert_eq!(resolution_variable("2560x1600").as_deref(), Some("2560x1600"));
+        assert!(system::fits_output(5120, 2160) && !system::fits_output(1024, 768) && !system::fits_output(2561, 1440));
     }
 
     #[test]

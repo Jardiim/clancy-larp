@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 267] = [
+static EN: [(&str, &str); 268] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -261,6 +261,7 @@ static EN: [(&str, &str); 267] = [
     ("v_res_bars", "black bars on this monitor"),
     ("v_res_default", "Game default"),
     ("v_res_full", "full screen"),
+    ("v_res_monitor", "The monitor's own ({0}), full screen"),
     ("v_sens_default", "default"),
     ("v_series_s", "Xbox Series S"),
     ("v_series_x", "Xbox Series X"),
@@ -277,7 +278,7 @@ static EN: [(&str, &str); 267] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 267] = [
+static PT: [(&str, &str); 268] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -531,6 +532,7 @@ static PT: [(&str, &str); 267] = [
     ("v_res_bars", "barras pretas neste monitor"),
     ("v_res_default", "Padrão do jogo"),
     ("v_res_full", "tela cheia"),
+    ("v_res_monitor", "A do monitor ({0}), tela cheia"),
     ("v_sens_default", "padrão"),
     ("v_series_s", "Xbox Series S"),
     ("v_series_x", "Xbox Series X"),

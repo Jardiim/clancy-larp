@@ -196,6 +196,13 @@ fn output_size_alias(text: &str) -> &str {
     }
 }
 
+/// An output size typed as `<width>x<height>`: from 1280x720 to 7680x4320, both sides even.
+fn any_output_size(text: &str) -> Option<(u32, u32)> {
+    let (w, h) = text.trim().split_once(['x', 'X'])?;
+    let (w, h): (u32, u32) = (w.trim().parse().ok()?, h.trim().parse().ok()?);
+    ((1280..=7680).contains(&w) && (720..=4320).contains(&h) && w % 2 == 0 && h % 2 == 0).then_some((w, h))
+}
+
 /// The choice of `s` whose text is `value` (any case) or whose number it
 /// is; `Some(None)` for `default`, `None` if it is neither.
 fn parse(s: &Setting, value: &str) -> Option<Pick> {
@@ -308,10 +315,16 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             "6" => Some(5.0),
             t => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(t)).map(|c| c.value),
         },
-        // One of the title's sizes, by its text (`2560x1440`) or shorthand (`1440p`).
+        // One of the title's sizes, by its text (`2560x1440`) or shorthand (`1440p`), or any
+        // other size within [`any_output_size`]'s bounds (a monitor's own: 2560x1600, 5120x2160):
+        // the ultrawide patches and the interface's scale are made from the size itself.
         Target::OutputSize { .. } => {
             let key = output_size_alias(&text);
-            s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(key)).map(|c| c.value)
+            s.choices
+                .iter()
+                .find(|c| c.text.eq_ignore_ascii_case(key))
+                .map(|c| c.value)
+                .or_else(|| any_output_size(key).map(|(w, h)| size(w, h)))
         }
         // The levels down, 0 to 2 (0 or 1 for a switch), or one of the
         // option's own values.
@@ -1253,6 +1266,18 @@ mod tests {
     use super::{
         Opt, Pick, State, applying, env, file, get, legacy_ui_size, menu, parse, put, state,
     };
+
+    #[test]
+    fn any_even_size_in_range_is_an_output_size() {
+        assert_eq!(super::any_output_size("2560x1600"), Some((2560, 1600)));
+        assert_eq!(super::any_output_size(" 5120 X 2160 "), Some((5120, 2160)));
+        assert_eq!(super::any_output_size("7680x4320"), Some((7680, 4320)));
+        assert_eq!(super::any_output_size("1279x720"), None);
+        assert_eq!(super::any_output_size("640x360"), None);
+        assert_eq!(super::any_output_size("8000x4320"), None);
+        assert_eq!(super::any_output_size("2561x1440"), None);
+        assert_eq!(super::any_output_size("auto"), None);
+    }
 
     #[test]
     fn native_size_as_series_s_is_quality() {

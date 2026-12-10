@@ -648,7 +648,12 @@ impl App {
                 if let Some(a) = screen {
                     sizes.sort_by_key(|s| (aspect(s) - a).abs() >= 0.05);
                 }
+                // The monitor's own size, whatever it is (2560x1600, 5120x2160), where the game
+                // takes it: always full screen.
+                let monitor = system::monitor_resolution()
+                    .map(|m| ("monitor".to_owned(), fmt(&t("v_res_monitor"), &[&m.replace('x', " × ")])));
                 std::iter::once(("default".to_owned(), t("v_res_default")))
+                    .chain(monitor)
                     .chain(sizes.into_iter().map(|s| {
                         let shape = match s {
                             "3840x2160" => " (4K)",
