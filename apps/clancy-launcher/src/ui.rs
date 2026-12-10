@@ -679,7 +679,7 @@ impl App {
                     let most: &[&str] = if self.has_intel_mfg { &["2", "3", "4"] } else { &["2"] };
                     // Off Intel cards it is experimental: half the device removals of AMD cards on
                     // 1.6.x had Intel's swap chain running (#100, #112, #116, #117, #137).
-                    let note = if self.has_intel_mfg { "" } else { " (experimental)" };
+                    let note = if self.has_intel_mfg { format!(" ({})", t("v_recommended")) } else { " (experimental)".to_owned() };
                     for &n in most {
                         v.push((format!("xess {n}x"), format!("Intel XeSS {n}×{note}")));
                     }
