@@ -221,6 +221,21 @@ fn parse(s: &Setting, value: &str) -> Option<Pick> {
         .map(Some)
 }
 
+/// The render scale asked for, as the console profile can take it: as Series S the title has
+/// no room for native size (1, DLAA at 1920x1080) and stops at boot (+0x2219650), so native
+/// is made quality (2/3), said once.
+fn series_s_scale(scale: f64, series_s: bool) -> f64 {
+    if series_s && scale > 0.99 {
+        static SAID: std::sync::Once = std::sync::Once::new();
+        SAID.call_once(|| {
+            tracing::warn!("upscaler: native size has no room as Series S (+0x2219650): quality (2/3) in its place");
+        });
+        2.0 / 3.0
+    } else {
+        scale
+    }
+}
+
 /// The environment's value for `s`, if a variable fixes it.
 fn env(s: &Setting) -> Option<(String, f64)> {
     let var = s.env?;
@@ -368,7 +383,10 @@ fn ours(target: Target, value: Option<f64>) {
             clancy_gpu::dlssfg::ask(value.unwrap_or(0.0) as u32);
         }
         Target::Upscaler => clancy_gpu::dlss::ask_upscaler(value.map(|v| v as u32)),
-        Target::UpscalerScale => clancy_gpu::dlss::ask_scale(value.unwrap_or(0.5)),
+        Target::UpscalerScale => clancy_gpu::dlss::ask_scale(series_s_scale(
+            value.unwrap_or(0.5),
+            crate::console::current() == crate::console::Console::SeriesS,
+        )),
         Target::Sharpening => clancy_gpu::sharpen::ask(value.unwrap_or(0.0)),
         Target::Exposure => clancy_gpu::planes::ask_exposure(value.unwrap_or(0.0)),
         Target::Borderless => clancy_gpu::ask_borderless(value.map(|v| v >= 0.5)),
@@ -1235,6 +1253,13 @@ mod tests {
     use super::{
         Opt, Pick, State, applying, env, file, get, legacy_ui_size, menu, parse, put, state,
     };
+
+    #[test]
+    fn native_size_as_series_s_is_quality() {
+        assert_eq!(super::series_s_scale(1.0, true), 2.0 / 3.0);
+        assert_eq!(super::series_s_scale(1.0, false), 1.0);
+        assert_eq!(super::series_s_scale(0.58, true), 0.58);
+    }
 
     #[test]
     fn output_size_parses_exact_and_shorthand_presets() {

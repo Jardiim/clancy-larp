@@ -662,6 +662,7 @@ impl App {
                 v.push(("1".to_owned(), format!("1 ({})", t("v_max"))));
                 v
             }
+            "fg_backend" => vec![("ngx".into(), t("v_fg_clancy")), ("streamline".into(), "NVIDIA Streamline".into())],
             "frame_generation" => {
                 let mut v = vec![
                     ("off".to_owned(), t("v_off_f")),
@@ -1538,6 +1539,12 @@ impl App {
         self.picker_card(ui, "fsr_version", "fsr_version", "fsr_version_note", uses_fsr);
         self.picker_card(ui, "sharpening", "sharpening", "sharpening_note", uses_fsr);
         self.picker_card(ui, "frame_generation", "framegen", "framegen_note", uses_fsr);
+        // DLSS frame generation's backend: Streamline only on an NVIDIA card with it fetched and
+        // DLSS's frames asked for; otherwise the picker is off and Clancy's own is used.
+        if self.has_nvidia {
+            let usable = play::streamline_usable(&self.s, self.root.layer.as_ref());
+            self.picker_card(ui, "fg_backend", "fg_backend", "fg_backend_note", usable);
+        }
         let up = self.s.get("upscaler");
         if !fsr {
             banner(ui, self.t("no_fsr"), true);
@@ -1561,7 +1568,9 @@ impl App {
         self.picker_card(ui, "mouse_sens", "sens", "", true);
         self.toggle_card(ui, "invert_y", "invert", "invert_note", true);
         head(ui, self.t("grp_pad"), false);
-        self.toggle_card(ui, "ds_triggers", "triggers", "triggers_note", true);
+        // Under SDL the DualSense's trigger effects and light bar are not sent: the switch is off there.
+        let sdl = self.s.on("sdl_pads");
+        self.toggle_card(ui, "ds_triggers", "triggers", if sdl { "triggers_sdl" } else { "triggers_note" }, !sdl);
         let was = self.s.on("sdl_pads");
         self.toggle_card(ui, "sdl_pads", "sdl", "sdl_note", true);
         // Turned on with SDL3 not here: fetched at once (as the status row's Get would).

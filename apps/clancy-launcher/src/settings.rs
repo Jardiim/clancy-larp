@@ -22,6 +22,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("fsr_version", "newest"),
     ("sharpening", "default"),
     ("frame_generation", "off"),
+    ("fg_backend", "ngx"),
     ("texture_detail", "full"),
     ("stream_budget", "default"),
     ("texture_upgrades", "default"),

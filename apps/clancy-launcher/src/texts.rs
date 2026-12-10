@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 257] = [
+static EN: [(&str, &str); 261] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -44,6 +44,8 @@ static EN: [(&str, &str); 257] = [
     ("exposure_note", "Brighter or darker picture; double-click: back to 0"),
     ("extra", "CLANCY_NAME=value; separated by ;  (docs\\environment-variables.md)"),
     ("extra_title", "Environment variables"),
+    ("fg_backend", "DLSS frame generation backend"),
+    ("fg_backend_note", "Clancy's own, or NVIDIA Streamline (Tools > Status fetches it), which paces DLSS's frames itself and is OptiScaler's way in. Needs DLSS frame generation; takes effect at the next start"),
     ("first_person", "First-person view at the start"),
     ("first_person_note", "F7 switches while playing"),
     ("found", "found"),
@@ -203,6 +205,7 @@ static EN: [(&str, &str); 257] = [
     ("texture_note", "Lower: for cards of 8-10 GB"),
     ("triggers", "DualSense adaptive triggers"),
     ("triggers_note", "Only with a DualSense (PlayStation 5) pad"),
+    ("triggers_sdl", "Off with Nintendo and other controllers (SDL3) on: through SDL the DualSense gets no trigger effects or light bar"),
     ("ultra", "Ultra quality"),
     ("ultra_note", "Experimental. Puts the game's own graphics options (shadows, lighting, reflections, water, trees, ray tracing and more) at their ultra level, above what the console uses. Costs frame rate and card memory, more on cards under 12 GB; not tested on every card. Turning it off puts back the game's own levels."),
     ("upd_banner", "v{0} is out: Tools > Updates"),
@@ -230,6 +233,7 @@ static EN: [(&str, &str); 257] = [
     ("v_dlss_quality", "DLSS Quality (67%)"),
     ("v_dlss_ultra_performance", "DLSS Ultra Performance (33%)"),
     ("v_dlss_ultra_quality", "DLSS Ultra Quality (77%)"),
+    ("v_fg_clancy", "Clancy's own (default)"),
     ("v_fsr_balanced", "FSR Balanced (58%)"),
     ("v_fsr_native", "FSR native (anti-aliasing only)"),
     ("v_fsr_performance", "FSR Performance (50%)"),
@@ -267,7 +271,7 @@ static EN: [(&str, &str); 257] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 257] = [
+static PT: [(&str, &str); 261] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -304,6 +308,8 @@ static PT: [(&str, &str); 257] = [
     ("exposure_note", "Imagem mais clara ou mais escura; clique duplo: volta a 0"),
     ("extra", "CLANCY_NOME=valor; separados por ;  (docs\\environment-variables.md)"),
     ("extra_title", "Variáveis de ambiente"),
+    ("fg_backend", "Backend da geração de quadros DLSS"),
+    ("fg_backend_note", "O do Clancy, ou o NVIDIA Streamline (Ferramentas > Status baixa), que faz o ritmo dos quadros do DLSS e é o caminho do OptiScaler. Precisa da geração de quadros DLSS; vale na próxima abertura"),
     ("first_person", "Primeira pessoa ao abrir"),
     ("first_person_note", "F7 alterna durante o jogo"),
     ("found", "encontrado"),
@@ -463,6 +469,7 @@ static PT: [(&str, &str); 257] = [
     ("texture_note", "Menor: para placas de 8-10 GB"),
     ("triggers", "Gatilhos adaptativos do DualSense"),
     ("triggers_note", "Só com um controle DualSense (PlayStation 5)"),
+    ("triggers_sdl", "Desligado com Controles Nintendo e outros (SDL3) ligado: pelo SDL o DualSense fica sem efeitos nos gatilhos e sem barra de luz"),
     ("ultra", "Qualidade ultra"),
     ("ultra_note", "Experimental. Coloca as opções gráficas do próprio jogo (sombras, iluminação, reflexos, água, árvores, ray tracing e outras) no nível ultra, acima do que o console usa. Custa FPS e memória da placa, mais em placas com menos de 12 GB; não foi testado em todas as placas. Desligar volta aos níveis do próprio jogo."),
     ("upd_banner", "Saiu a v{0}: Ferramentas > Atualizações"),
@@ -490,6 +497,7 @@ static PT: [(&str, &str); 257] = [
     ("v_dlss_quality", "DLSS Qualidade (67%)"),
     ("v_dlss_ultra_performance", "DLSS Ultra Desempenho (33%)"),
     ("v_dlss_ultra_quality", "DLSS Ultra Qualidade (77%)"),
+    ("v_fg_clancy", "O do Clancy (padrão)"),
     ("v_fsr_balanced", "FSR Equilibrado (58%)"),
     ("v_fsr_native", "FSR nativo (só antialiasing)"),
     ("v_fsr_performance", "FSR Desempenho (50%)"),

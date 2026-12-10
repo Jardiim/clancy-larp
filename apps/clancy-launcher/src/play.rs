@@ -14,6 +14,20 @@ pub fn has_dlss(layer: Option<&Layer>) -> bool {
     layer.is_some_and(|l| l.bin.join("dlss").join("nvngx_dlss.dll").is_file())
 }
 
+/// Whether the Streamline backend can be picked: its files here, and DLSS's frame generation
+/// asked for (Streamline makes DLSS's frames, no one else's).
+pub fn streamline_usable(s: &Settings, layer: Option<&Layer>) -> bool {
+    has_streamline(layer) && s.get("frame_generation").starts_with("dlss ")
+}
+
+/// A native-size upscaler choice as Series S made quality (+0x2219650: no room at boot).
+pub fn upscaler_for_console(upscaler: &str, series_s: bool) -> String {
+    match upscaler.strip_suffix(" native") {
+        Some(by) if series_s => format!("{by} quality"),
+        _ => upscaler.to_owned(),
+    }
+}
+
 /// NVIDIA Streamline in `bin\streamline` ([`crate::deps::Set::Streamline`]).
 pub fn has_streamline(layer: Option<&Layer>) -> bool {
     layer.is_some_and(|l| l.bin.join("streamline").join("sl.interposer.dll").is_file())
@@ -95,7 +109,7 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     let rate = frame_rate(s.get("frame_rate"));
     file.push(("frame_rate", if RATE_STEPS.contains(&rate) { rate.to_string() } else { "default".into() }));
     // A DLSS choice with no DLSS here (the DLL not fetched, or another card now): the same mode by FSR.
-    let mut up = s.get("upscaler").to_owned();
+    let mut up = upscaler_for_console(s.get("upscaler"), s.get("console") == "series-s");
     if let Some(mode) = mode_of(&up, "dlss ")
         && !has_dlss(layer)
     {
@@ -132,6 +146,8 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     menu.push(("controls", s.get("input").into()));
     menu.push(("ds_triggers", if s.on("ds_triggers") { "1" } else { "0" }.into()));
     menu.push(("perf_overlay", if s.on("perf_panel") { "1" } else { "0" }.into()));
+    // Streamline only where it can run: its files here and DLSS's frame generation asked for.
+    menu.push(("fg_backend", if streamline_usable(s, layer) && s.get("fg_backend") == "streamline" { "streamline" } else { "ngx" }.into()));
     (file, menu)
 }
 
@@ -506,6 +522,15 @@ mod tests {
         let left: Vec<_> = std::fs::read_dir(&backups).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         assert_eq!(left.len(), 5);
         assert!(!left.contains(&"saves-20261210".to_owned()) && left.contains(&"saves-20261216".to_owned()));
+    }
+
+    #[test]
+    fn native_upscaling_as_series_s_is_quality() {
+        assert_eq!(upscaler_for_console("fsr native", true), "fsr quality");
+        assert_eq!(upscaler_for_console("dlss native", true), "dlss quality");
+        assert_eq!(upscaler_for_console("fsr native", false), "fsr native");
+        assert_eq!(upscaler_for_console("dlss balanced", true), "dlss balanced");
+        assert_eq!(upscaler_for_console("game taa", true), "game taa");
     }
 
     #[test]
