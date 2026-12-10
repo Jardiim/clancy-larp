@@ -325,6 +325,7 @@ the world, two runs of each version in turn (A/B/B/A), 1.7.0 against 1.7.1:
 
 | Output | Average fps | Median frame | Slowest 1% of frames (P99) |
 |---|---|---|---|
+| 1280x720, drawn at 640x360 (FSR Performance) | 38.4 to 43.3 (+13 %) | 24.7 to 23.0 ms (-7 %) | 40.7 to 30.3 ms (-26 %) |
 | 1280x720 | 38.0 to 42.3 (+11 %) | 25.2 to 23.3 ms (-7 %) | 41.2 to 30.1 ms (-27 %) |
 | 2560x1440 | 29.1 to 29.5 (the card is the limit) | 34.2 to 33.8 ms | 43.4 to 36.4 ms (-16 %) |
 

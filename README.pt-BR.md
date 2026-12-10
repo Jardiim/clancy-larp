@@ -153,6 +153,7 @@ de cada versão alternadas (A/B/B/A), 1.7.0 contra 1.7.1:
 
 | Saída | FPS médio | Quadro mediano | 1% mais lento (P99) |
 |---|---|---|---|
+| 1280x720, desenhado em 640x360 (FSR Desempenho) | 38,4 para 43,3 (+13 %) | 24,7 para 23,0 ms (-7 %) | 40,7 para 30,3 ms (-26 %) |
 | 1280x720 | 38,0 para 42,3 (+11 %) | 25,2 para 23,3 ms (-7 %) | 41,2 para 30,1 ms (-27 %) |
 | 2560x1440 | 29,1 para 29,5 (o limite é a placa) | 34,2 para 33,8 ms | 43,4 para 36,4 ms (-16 %) |
 
