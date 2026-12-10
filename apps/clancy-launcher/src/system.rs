@@ -126,8 +126,24 @@ pub fn hardware(layer: Option<&Layer>) -> Hardware {
     Hardware { gpu, vram_gb, screen_w: w, screen_h: h, hz, ram_gb: ram as f64 / f64::from(1u32 << 30) }
 }
 
-/// The suggestion for `hw`: (resolution, upscaler, frame rate, texture detail).
-pub fn recommendation(hw: &Hardware) -> [(&'static str, String); 4] {
+/// The version of [`recommendation`]: a launcher that finds an older one in its settings
+/// (`reco_version`) offers the suggestion once again. 2 (1.6.4): the console, the streaming
+/// budget back to automatic, frame generation off and two levels down of texture detail on
+/// 6 GB cards, texture upgrades a frame on large cards.
+pub const RECO_VERSION: &str = "2";
+
+/// The suggestion for `hw`: resolution, upscaler, frame rate, texture detail, console,
+/// streaming budget, texture upgrades a frame and, on cards under 9 GB, frame generation.
+///
+/// From players' reports (1.5-1.6, and larp's): on 6 and 8 GB cards textures load late or
+/// blurry and the title stops at a starved streaming pool (+0x2279daa) unless its memory is
+/// spared: textures one (8 GB) or two (6 GB) levels down, frame generation off (its targets
+/// take the card's memory), and the title as Series S, whose own streaming budget (3977 MB)
+/// is the smaller (Series X: 6236 MB). The streaming budget itself is best automatic, sized
+/// by the card since 1.6.4 (`clancy_gpu` `pager`): a value pinned in the launcher stays the
+/// same on every card. On cards of 12 GB and more the budget is not what holds textures
+/// back: the title upgrades at most 5 a frame, and more fill a new scene sooner.
+pub fn recommendation(hw: &Hardware) -> Vec<(&'static str, String)> {
     let screen = format!("{}x{}", hw.screen_w, hw.screen_h);
     let sizes: Vec<(&str, u32, u32)> = RES_SIZES
         .iter()
@@ -184,8 +200,29 @@ pub fn recommendation(hw: &Hardware) -> [(&'static str, String); 4] {
     } else {
         "30"
     };
-    let texture = if v > 0.0 && v < 9.0 { "1 level down" } else { "full" };
-    [("resolution", res), ("upscaler", upscaler), ("frame_rate", rate.to_owned()), ("texture_detail", texture.to_owned())]
+    let small = v > 0.0 && v < 9.0;
+    let texture = if v > 0.0 && v < 7.0 {
+        "2 levels down"
+    } else if small {
+        "1 level down"
+    } else {
+        "full"
+    };
+    let console = if small { "series-s" } else { "series-x" };
+    let upgrades = if v >= 11.5 { "20" } else { "default" };
+    let mut out = vec![
+        ("resolution", res),
+        ("upscaler", upscaler),
+        ("frame_rate", rate.to_owned()),
+        ("texture_detail", texture.to_owned()),
+        ("console", console.to_owned()),
+        ("stream_budget", "default".to_owned()),
+        ("texture_upgrades", upgrades.to_owned()),
+    ];
+    if small {
+        out.push(("frame_generation", "off".to_owned()));
+    }
+    out
 }
 
 /// A number as .NET's `N0` gives it in `lang`: rounded, thousands by `,` (English) or `.`.
@@ -281,16 +318,19 @@ mod tests {
     #[test]
     fn the_suggestion_follows_the_card_and_the_screen() {
         let r = recommendation(&hw("AMD Radeon RX 7800 XT", 16.0, 2560, 1440, 165));
-        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["2560x1440", "fsr native", "60", "full"]);
+        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["2560x1440", "fsr native", "60", "full", "series-x", "default", "20"]);
         let r = recommendation(&hw("NVIDIA GeForce RTX 4060", 8.0, 1920, 1080, 60));
-        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1920x1080", "dlss quality", "60", "1 level down"]);
+        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1920x1080", "dlss quality", "60", "1 level down", "series-s", "default", "default", "off"]);
         // 1366x768 is in no list: the largest 16:9 that fits.
         let r = recommendation(&hw("Intel Arc", 6.0, 1366, 768, 50));
-        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1280x720", "fsr performance", "40", "1 level down"]);
+        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1280x720", "fsr performance", "40", "2 levels down", "series-s", "default", "default", "off"]);
         // 2560x1600 (16:10): no 16:10 size fits, the largest 16:9 does.
         let r = recommendation(&hw("AMD", 12.0, 2560, 1600, 60));
         assert_eq!(r[0].1, "2560x1440");
         assert_eq!(r[1].1, "fsr quality");
+        // 12 GB: Series X, the card's own texture detail, more texture upgrades, frame
+        // generation left as chosen.
+        assert_eq!(r.iter().map(|x| x.1.as_str()).skip(3).collect::<Vec<_>>(), ["full", "series-x", "default", "20"]);
     }
 
     #[test]

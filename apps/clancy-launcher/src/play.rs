@@ -107,6 +107,7 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     }
     file.push(("exposure", exposure(s.get("exposure"))));
     file.push(("texture_detail", s.get("texture_detail").into()));
+    file.push(("texture_upgrades_a_frame", s.get("texture_upgrades").into()));
     file.push(("first_person", s.get("first_person").into()));
     // The F10 menu keeps its own switch in the same file and applies it over CLANCY_MNK: the
     // launcher's choice goes there too.

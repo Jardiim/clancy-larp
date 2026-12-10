@@ -249,14 +249,36 @@ pub fn install(title: Title, in_flight: fn(usize, usize) -> bool, budget: Option
 /// and the layer's own heaps; a third leaves that memory its room while
 /// staying near the 2500 MB the setup guide recommends there.
 /// [`lower_budget`] still only ever lowers.
-fn auto_stream_budget(asked: u64, process_budget: u64, physical: u64) -> u64 {
+///
+/// Sized by the card (the default since 1.6.4; `CLANCY_STREAM_AUTO=third` keeps the third): a
+/// card under 7 GiB gets [`AUTO_SMALL_MB`], one under 10 GiB [`AUTO_MEDIUM_MB`]. The third gave
+/// some 1745 MB on 6 GB cards, under the title's own stop at a starved pool (0x80000003 at
+/// +0x2279daa, seen at 2000 MB and below), and some 2400 MB on 8 GB cards, where players'
+/// logs show the pool full and millions of hand-outs refused a minute (blurry textures that
+/// load late); the budgets players found to work were 2200-2500 on 6 GB and 2500-3000 on 8 GB.
+fn auto_stream_budget(asked: u64, process_budget: u64, physical: u64, sized: bool) -> u64 {
     if asked != 0 {
         return asked;
     }
     if physical == 0 || physical >= (10 << 30) {
         return 0;
     }
+    if sized {
+        let mb = if physical < (7 << 30) { AUTO_SMALL_MB } else { AUTO_MEDIUM_MB };
+        return mb << 20;
+    }
     (process_budget.min(physical) / 3) & !0xFFFF
+}
+
+/// The automatic pool budget of a card under 7 GiB (6 GB cards), in MB.
+const AUTO_SMALL_MB: u64 = 2300;
+/// The automatic pool budget of a card from 7 to 10 GiB (8 GB cards), in MB.
+const AUTO_MEDIUM_MB: u64 = 2800;
+
+/// Whether the automatic budget is sized by the card ([`auto_stream_budget`]): on unless
+/// `CLANCY_STREAM_AUTO=third`.
+fn auto_sized() -> bool {
+    !std::env::var("CLANCY_STREAM_AUTO").is_ok_and(|v| v.trim().eq_ignore_ascii_case("third"))
 }
 
 /// Where the title's pool budget came from: [`BUDGET_TITLES`] until
@@ -302,9 +324,15 @@ fn lower_budget() {
     let asked = ASKED.load(Relaxed) & !0xFFFF;
     let from = if asked != 0 { BUDGET_ASKED } else { BUDGET_AUTO };
     let source = if asked != 0 { "--stream-budget" } else { "auto for this card's memory" };
-    let physical = crate::host::host().map_or(0, |h| h.adapter_memory());
+    let mut physical = crate::host::host().map_or(0, |h| h.adapter_memory());
+    // A card budget the launch named (`--card-budget`) below the card's memory sizes it as a
+    // card of that much (how a smaller card is played on a larger one to measure it).
+    let named = crate::cardmem::asked();
+    if named != 0 && named < physical {
+        physical = named;
+    }
     let process = crate::cardmem::figures().map_or(0, |f| f.budget);
-    let asked = auto_stream_budget(asked, process, physical);
+    let asked = auto_stream_budget(asked, process, physical, auto_sized());
     if asked == 0 {
         return;
     }
@@ -1742,22 +1770,29 @@ mod tests {
     fn auto_stream_budget_only_lowers_small_cards_without_an_asked_budget() {
         const MIB: u64 = 1 << 20;
         // An asked-for budget always stands, whatever the card.
-        assert_eq!(auto_stream_budget(2000 * MIB, 8 << 30, 8 << 30), 2000 * MIB);
-        assert_eq!(auto_stream_budget(2000 * MIB, 16 << 30, 16 << 30), 2000 * MIB);
-        // No ask: a third of the smaller of process budget and the adapter's
-        // physical memory, gated on the physical size being under 10 GiB.
-        assert_eq!(auto_stream_budget(0, 8 << 30, 8 << 30), ((8 << 30) / 3) & !0xFFFF);
-        assert_eq!(auto_stream_budget(0, 6 << 30, 8 << 30), 2 << 30);
-        // A larger adapter whose process budget currently sits below the
-        // gate (pressure, or a low --card-budget) is not a small card.
-        assert_eq!(auto_stream_budget(0, 8 << 30, 16 << 30), 0);
-        assert_eq!(auto_stream_budget(0, 4 << 30, 16 << 30), 0);
-        // At and above the physical gate, and with either figure unknown,
-        // nothing is asked for.
-        assert_eq!(auto_stream_budget(0, 10 << 30, 10 << 30), 0);
-        assert_eq!(auto_stream_budget(0, 16 << 30, 16 << 30), 0);
-        assert_eq!(auto_stream_budget(0, 0, 0), 0);
-        assert_eq!(auto_stream_budget(0, 8 << 30, 0), 0);
+        for sized in [false, true] {
+            assert_eq!(auto_stream_budget(2000 * MIB, 8 << 30, 8 << 30, sized), 2000 * MIB);
+            assert_eq!(auto_stream_budget(2000 * MIB, 16 << 30, 16 << 30, sized), 2000 * MIB);
+            // A larger adapter whose process budget currently sits below the
+            // gate (pressure) is not a small card.
+            assert_eq!(auto_stream_budget(0, 8 << 30, 16 << 30, sized), 0);
+            assert_eq!(auto_stream_budget(0, 4 << 30, 16 << 30, sized), 0);
+            // At and above the physical gate, and with either figure unknown,
+            // nothing is asked for.
+            assert_eq!(auto_stream_budget(0, 10 << 30, 10 << 30, sized), 0);
+            assert_eq!(auto_stream_budget(0, 16 << 30, 16 << 30, sized), 0);
+            assert_eq!(auto_stream_budget(0, 0, 0, sized), 0);
+            assert_eq!(auto_stream_budget(0, 8 << 30, 0, sized), 0);
+        }
+        // The third (CLANCY_STREAM_AUTO=third): of the smaller of process
+        // budget and the adapter's physical memory.
+        assert_eq!(auto_stream_budget(0, 8 << 30, 8 << 30, false), ((8 << 30) / 3) & !0xFFFF);
+        assert_eq!(auto_stream_budget(0, 6 << 30, 8 << 30, false), 2 << 30);
+        // Sized: 2300 MB under 7 GiB (6 GB cards), 2800 MB under 10 GiB (8 GB), whatever the
+        // process budget; never under the title's stop at 2000 MB.
+        assert_eq!(auto_stream_budget(0, 5 << 30, 6 << 30, true), 2300 * MIB);
+        assert_eq!(auto_stream_budget(0, 7 << 30, 8 << 30, true), 2800 * MIB);
+        assert_eq!(auto_stream_budget(0, 4 << 30, 8 << 30, true), 2800 * MIB);
     }
 
     fn refused(budget: u64, budget_bytes: u64, room: u64, room_bytes: u64) -> Refused {

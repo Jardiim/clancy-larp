@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 233] = [
+static EN: [(&str, &str); 237] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -27,7 +27,7 @@ static EN: [(&str, &str); 233] = [
     ("browse", "Browse..."),
     ("browse_desc", "The folder with game_scarlett_master.exe (your own copy of the game)"),
     ("budget", "Streaming budget"),
-    ("budget_note", "Default: sized to your card. Lower values can make loading never end"),
+    ("budget_note", "Automatic: sized to your card (2300 MB on 6 GB, 2800 MB on 8 GB, the game's own from 10 GB). Below 2200 MB textures can stay blurry and loading never end; above the automatic on 6-8 GB the card runs out of memory"),
     ("cache_empty", "empty (the first start compiles)"),
     ("cache_mb", "{0} MB (later starts are quick)"),
     ("close_on_play", "Close this window when the game starts"),
@@ -103,6 +103,7 @@ static EN: [(&str, &str); 233] = [
     ("m_nv_heap_crash", "The game closed with the graphics card stopped (\"Device Lost\"), and the NVIDIA shader heap is still at 512 MB: a common cause of that crash on NVIDIA."),
     ("m_reco", "For this PC ({0}):\n\n{1}\n\nApply these? (A starting point by the card's memory and the screen; change anything afterwards.)"),
     ("m_reco_first", "Clancy can set its options for this PC ({0}):\n\n{1}\n\nApply them now? (The Game page keeps the suggestion: Recommended settings.)"),
+    ("m_reco_new", "The suggested settings changed in this version (streaming of textures by the card's memory, the console, frame generation on cards under 9 GB). For this PC ({0}):\n\n{1}\n\nApply these? (Nothing changes unless you say yes; the Game page keeps the suggestion.)"),
     ("m_reco_same", "Your settings already match the suggestion for this PC ({0})."),
     ("m_reset", "Put every option back to its default? The game folder and the language are kept."),
     ("m_running", "The game is already running. Start another?"),
@@ -193,6 +194,8 @@ static EN: [(&str, &str); 233] = [
     ("upd_failed", "Could not reach GitHub ({0})."),
     ("upd_latest", "This is the newest version."),
     ("upd_new", "v{0} is out: Update downloads it from GitHub, checks it and installs it over this folder (your saves, settings, cache and the DLLs stay)."),
+    ("upgrades", "Texture upgrades a frame"),
+    ("upgrades_note", "How many textures the game sharpens each frame. Default: the game's own (5). More fills a new scene with sharp textures sooner, for cards of 12 GB and more"),
     ("upscaler", "Anti-aliasing / upscaler"),
     ("upscaler_note", "Native: anti-aliasing only. %: the render size per side"),
     ("upscaling_note", "Upscaling renders below the output size: faster, a little softer."),
@@ -232,6 +235,7 @@ static EN: [(&str, &str); 233] = [
     ("v_series_s", "Xbox Series S"),
     ("v_series_x", "Xbox Series X"),
     ("v_sharp_default", "FSR default"),
+    ("v_upgrades_default", "Game's own (5)"),
     ("v_windowed", "Windowed"),
     ("v_xbox", "Xbox (the game's own)"),
     ("wait", "Pipeline wait per frame"),
@@ -243,7 +247,7 @@ static EN: [(&str, &str); 233] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 233] = [
+static PT: [(&str, &str); 237] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -263,7 +267,7 @@ static PT: [(&str, &str); 233] = [
     ("browse", "Procurar..."),
     ("browse_desc", "A pasta com o game_scarlett_master.exe (a sua cópia do jogo)"),
     ("budget", "Orçamento de streaming"),
-    ("budget_note", "Padrão: calculado para a sua placa. Valores menores podem deixar o carregamento infinito"),
+    ("budget_note", "Automático: calculado para a sua placa (2300 MB em 6 GB, 2800 MB em 8 GB, o do próprio jogo a partir de 10 GB). Abaixo de 2200 MB as texturas podem ficar borradas e o carregamento não terminar; acima do automático em 6-8 GB falta memória na placa"),
     ("cache_empty", "vazio (a primeira abertura compila)"),
     ("cache_mb", "{0} MB (as próximas aberturas são rápidas)"),
     ("close_on_play", "Fechar esta janela quando o jogo abrir"),
@@ -339,6 +343,7 @@ static PT: [(&str, &str); 233] = [
     ("m_nv_heap_crash", "O jogo fechou com a placa de vídeo parada (\"Device Lost\"), e o espaço de shaders da NVIDIA continua em 512 MB: uma causa comum desse crash na NVIDIA."),
     ("m_reco", "Para este PC ({0}):\n\n{1}\n\nAplicar? (Um ponto de partida pela memória da placa e pela tela; dá para mudar qualquer coisa depois.)"),
     ("m_reco_first", "O Clancy pode ajustar as opções para este PC ({0}):\n\n{1}\n\nAplicar agora? (A sugestão fica na página Jogo: Configurações recomendadas.)"),
+    ("m_reco_new", "As configurações sugeridas mudaram nesta versão (streaming de texturas pela memória da placa, o console, frame generation em placas com menos de 9 GB). Para este PC ({0}):\n\n{1}\n\nAplicar? (Nada muda se você não aceitar; a página Jogo guarda a sugestão.)"),
     ("m_reco_same", "As suas configurações já são as sugeridas para este PC ({0})."),
     ("m_reset", "Voltar todas as opções ao padrão? A pasta do jogo e o idioma são mantidos."),
     ("m_running", "O jogo já está aberto. Abrir outro?"),
@@ -429,6 +434,8 @@ static PT: [(&str, &str); 233] = [
     ("upd_failed", "Não foi possível acessar o GitHub ({0})."),
     ("upd_latest", "Esta é a versão mais nova."),
     ("upd_new", "Saiu a v{0}: Atualizar baixa do GitHub, confere e instala por cima desta pasta (os saves, as configurações, o cache e as DLLs ficam)."),
+    ("upgrades", "Texturas melhoradas por quadro"),
+    ("upgrades_note", "Quantas texturas o jogo deixa nítidas a cada quadro. Padrão: o do próprio jogo (5). Mais deixa uma cena nova nítida mais cedo, para placas de 12 GB ou mais"),
     ("upscaler", "Antialiasing / upscaler"),
     ("upscaler_note", "Nativo: só antialiasing. %: o tamanho do render por lado"),
     ("upscaling_note", "O upscaling renderiza abaixo da saída: mais rápido, um pouco mais suave."),
@@ -468,6 +475,7 @@ static PT: [(&str, &str); 233] = [
     ("v_series_s", "Xbox Series S"),
     ("v_series_x", "Xbox Series X"),
     ("v_sharp_default", "Padrão do FSR"),
+    ("v_upgrades_default", "Do jogo (5)"),
     ("v_windowed", "Em janela"),
     ("v_xbox", "Xbox (os do próprio jogo)"),
     ("wait", "Espera por pipeline por frame"),
