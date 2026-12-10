@@ -180,6 +180,7 @@ pub fn run(
                 // letters as the keyboard's layout prints them where Darner reads them by position
                 // (ported from the AMD fork's 7fe65fc5).
                 if let Some(keys) = clancy_hle::modules::gameinput::mnk::prompt_keys() {
+                    println!("prompts        key caps: Darner's keys (bindings.ini)");
                     clancy_game::prompts::use_bound_keys(keys);
                     clancy_game::prompts::use_printed_letters(
                         clancy_hle::modules::gameinput::mnk::printed_letters(),
@@ -187,6 +188,7 @@ pub fn run(
                 } else if clancy_hle::modules::gameinput::mnk::uses_menu_keys()
                     || clancy_hle::modules::gameinput::mouse::mnk_enabled()
                 {
+                    println!("prompts        key caps: the F10 menu's keys (controls.ini)");
                     clancy_game::prompts::use_bound_keys(
                         clancy_hle::modules::gameinput::mouse::bound_keys(),
                     );
