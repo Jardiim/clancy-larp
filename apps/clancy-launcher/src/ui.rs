@@ -1245,7 +1245,10 @@ impl App {
 
     fn page_game(&mut self, ui: &mut egui::Ui) {
         if let Check::New(r) = &self.check {
-            let title = fmt(self.t("home_upd"), &[&r.version_text()]);
+            let mut title = fmt(self.t("home_upd"), &[&r.version_text()]);
+            if r.is_test() {
+                title = format!("{title} ({})", self.t("upd_tests"));
+            }
             let b = fmt(self.t("b_update"), &[&r.version_text()]);
             let url = r.notes_url();
             let (mut go, mut notes) = (false, false);

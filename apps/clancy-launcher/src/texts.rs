@@ -393,7 +393,7 @@ static PT: [(&str, &str); 261] = [
     ("missing", "Falta algo: veja Jogo"),
     ("missing_tip", "Clique para ver a lista de Status na página Jogo"),
     ("mouse_camera", "Câmera 1:1 com o mouse"),
-    ("mouse_camera_note", "F6 solta o mouse; [ e ] mudam a sensibilidade. As teclas são as do menu F10 (Controles), e no veículo a câmera fica onde o mouse deixou por 1,5 s (F10 Controles: recentrar do veículo). Um bindings.ini do Darner, se existir, decide as teclas no lugar")
+    ("mouse_camera_note", "F6 solta o mouse; [ e ] mudam a sensibilidade. As teclas são as do menu F10 (Controles), e no veículo a câmera fica onde o mouse deixou por 1,5 s (F10 Controles: recentrar do veículo). Um bindings.ini do Darner, se existir, decide as teclas no lugar"),
     ("nav_tip", "Ctrl+{0}  (Ctrl+PgUp / Ctrl+PgDn: a anterior / a seguinte)"),
     ("no_fsr", "Sem as DLLs do FSR em bin\\fsr: usa o antialiasing do próprio jogo (veja Jogo)."),
     ("not_found", "não encontrado"),

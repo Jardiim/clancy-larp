@@ -135,7 +135,7 @@ mod tests {
     fn a_known_end_is_found_by_the_title_image_and_address() {
         let end = known_end(IMAGE, 0x2279daa).expect("the streaming deadlock check");
         assert!(end.cause.contains("streaming deadlock check"));
-        assert!(end.what_helps.contains("stream_budget"));
+        assert!(end.what_helps.contains("Streaming budget"));
         // Both addresses of one heading give the same entry.
         let boot = known_end(IMAGE, 0x1ce6e13).unwrap();
         assert!(std::ptr::eq(boot, known_end(IMAGE, 0x29defb1).unwrap()));

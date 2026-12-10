@@ -213,7 +213,12 @@ const DECODE_THREADS: usize = 4;
 fn decode_thread() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = !std::env::var("CLANCY_AUDIO_DECODE_THREAD").is_ok_and(|v| v.trim() == "0");
+        // Unit tests drive the decoder's commands in line unless they ask for the threads.
+        let on = match std::env::var("CLANCY_AUDIO_DECODE_THREAD").as_deref().map(str::trim) {
+            Ok("0") => false,
+            Ok("1") => true,
+            _ => !cfg!(test),
+        };
         if on {
             tracing::info!(
                 threads = DECODE_THREADS,

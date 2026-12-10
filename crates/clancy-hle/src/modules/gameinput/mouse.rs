@@ -3974,13 +3974,13 @@ mod tests {
     fn focus_rebound_over_the_classic_layout_presses_ls_and_rs() {
         let mut failed = Vec::new();
         for (name, vk, mb) in [
-            ("G", u8::from(b'G'), 0),
-            ("T", u8::from(b'T'), 0),
-            ("N", u8::from(b'N'), 0),
-            ("Q", u8::from(b'Q'), 0),
-            ("F", u8::from(b'F'), 0),
-            ("B", u8::from(b'B'), 0),
-            ("H", u8::from(b'H'), 0),
+            ("G", b'G', 0),
+            ("T", b'T', 0),
+            ("N", b'N', 0),
+            ("Q", b'Q', 0),
+            ("F", b'F', 0),
+            ("B", b'B', 0),
+            ("H", b'H', 0),
             ("CTRL", 0x11, 0),
             ("ALT", 0x12, 0),
             ("F1", 0x70, 0),
