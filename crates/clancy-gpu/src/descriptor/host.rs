@@ -1037,7 +1037,7 @@ pub(crate) mod drawstat {
 /// the first, and every 1024th after — exhaustion that persists stays
 /// visible in the log without a line per refused take.
 fn dynamic_refusal_due(failures: u64) -> bool {
-    failures == 1 || failures % 1024 == 0
+    failures == 1 || failures.is_multiple_of(1024)
 }
 
 impl HostHeap {
