@@ -35,6 +35,7 @@ card. Where the code came from is in [NOTICE](NOTICE).
 - [In the game](#in-the-game)
 - [Picture quality](#picture-quality)
 - [Memory](#memory)
+- [Frame time: what this version changes](#frame-time-what-this-version-changes)
 - [Measuring performance](#measuring-performance)
 - [How it works](#how-it-works)
 - [Building from source](#building-from-source)
@@ -309,6 +310,27 @@ Use over a drive stays under the budget Windows gives the process:
 For cards of 8-10 GB, *Texture detail* one or two levels down and a lower
 *Streaming budget* (Quality tab) take memory off. The charts are made from
 the layer's own metrics (`CLANCY_METRICS`, below).
+
+## Frame time: what this version changes
+
+Each change below has a `CLANCY_*` variable, so it can be turned off for a
+comparison. None of them changes the picture. Measured on an Intel Core
+i5-13600KF with an AMD Radeon RX 7800 XT and 32 GB, the first two minutes in
+the world, two runs of each version in turn (A/B/B/A), 1.7.0 against 1.7.1:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `CLANCY_BUFOBJ_MAPPED` | on (`0` off) | The copies of the game's buffers live in card memory the processor writes directly (Resizable BAR) when the game writes them, instead of going through the copy queue before each submission; without Resizable BAR the old way is kept |
+| `CLANCY_ZERO_LOOPS` | on (`0` off) | On processors without the console's `clzero` instruction (Intel), the game's memory-clearing loops run as ordinary code of the layer's, instead of one trapped exception each (about 30,000 a second) |
+
+| Output | Average fps | Median frame | Slowest 1% of frames (P99) |
+|---|---|---|---|
+| 1280x720 | 38.0 to 42.3 (+11 %) | 25.2 to 23.3 ms (-7 %) | 41.2 to 30.1 ms (-27 %) |
+| 2560x1440 | 29.1 to 29.5 (the card is the limit) | 34.2 to 33.8 ms | 43.4 to 36.4 ms (-16 %) |
+
+The gain is on the processor's side: where the card is the limit (2560x1440
+on that card) it shows as fewer slow frames rather than a higher average; at
+a lower resolution, or with a slower processor, as more frames a second.
 
 ## Measuring performance
 

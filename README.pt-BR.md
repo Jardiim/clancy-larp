@@ -139,6 +139,27 @@ a ajuda de linha de comando e fecha.
   ...); a sua aparece no topo da janela e no arquivo `VERSION`. (Quem tem a
   primeira, v1.0.0, extrai o zip novo por cima da pasta uma vez.)
 
+## Desempenho: o que esta versão muda
+
+Cada mudança abaixo tem uma variável `CLANCY_*`, para poder ser desligada numa
+comparação. Nenhuma muda a imagem. Medido num Intel Core i5-13600KF com AMD
+Radeon RX 7800 XT e 32 GB, nos dois primeiros minutos no mundo, duas execuções
+de cada versão alternadas (A/B/B/A), 1.7.0 contra 1.7.1:
+
+| Variável | Padrão | O que faz |
+|---|---|---|
+| `CLANCY_BUFOBJ_MAPPED` | ligado (`0` desliga) | As cópias dos buffers do jogo ficam na memória da placa que o processador escreve direto (Resizable BAR), na hora em que o jogo escreve, em vez de passar pela fila de cópia antes de cada envio; sem Resizable BAR fica o caminho antigo |
+| `CLANCY_ZERO_LOOPS` | ligado (`0` desliga) | Em processadores sem a instrução `clzero` do console (Intel), os laços do jogo que limpam memória rodam como código comum do Clancy, em vez de uma exceção interceptada por laço (cerca de 30 mil por segundo) |
+
+| Saída | FPS médio | Quadro mediano | 1% mais lento (P99) |
+|---|---|---|---|
+| 1280x720 | 38,0 para 42,3 (+11 %) | 25,2 para 23,3 ms (-7 %) | 41,2 para 30,1 ms (-27 %) |
+| 2560x1440 | 29,1 para 29,5 (o limite é a placa) | 34,2 para 33,8 ms | 43,4 para 36,4 ms (-16 %) |
+
+O ganho é do lado do processador: onde a placa é o limite (2560x1440 nessa
+placa) ele aparece como menos quadros lentos, não como FPS médio maior; numa
+resolução menor, ou com um processador mais lento, aparece como mais FPS.
+
 ## Deu problema?
 
 | O que acontece | O que fazer |
