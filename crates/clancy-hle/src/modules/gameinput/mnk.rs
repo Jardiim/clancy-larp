@@ -471,7 +471,15 @@ static BINDINGS: LazyLock<Bindings> = LazyLock::new(|| {
 /// is off. The right stick is the mouse, so a look way without a key has none.
 /// Ported from Darner (`mnk::prompt_keys`).
 pub fn prompt_keys() -> Option<Vec<(PadControl, Vec<u8>)>> {
-    enabled().then(|| bound_controls(&BINDINGS))
+    // Darner's keys only where they are the ones read (a `bindings.ini`): else the keys are the
+    // F10 menu's (`uses_menu_keys`), and its key caps are `super::mouse::bound_keys`.
+    (enabled() && darner_keys()).then(|| bound_controls(&BINDINGS))
+}
+
+/// Whether mouse and keyboard is on with the F10 menu's keys (`controls.ini`), no `bindings.ini`:
+/// the key caps then come from that menu's layout, as the keys do (`pad`).
+pub fn uses_menu_keys() -> bool {
+    enabled() && !darner_keys()
 }
 
 /// [`prompt_keys`] for one set of bindings.

@@ -175,8 +175,8 @@ pub fn run(
             };
             
             if style == clancy_game::prompts::Style::KeyCaps {
-                // The keys of the input in use: Darner's (`bindings.ini`, or its default table)
-                // where mouse and keyboard is on, else the stand-in pad's (`controls.ini`); the
+                // The keys of the input in use: Darner's (`bindings.ini`) where that file is there
+                // and read, else the F10 menu's (`controls.ini`), as the keys pressed are since 1.7; the
                 // letters as the keyboard's layout prints them where Darner reads them by position
                 // (ported from the AMD fork's 7fe65fc5).
                 if let Some(keys) = clancy_hle::modules::gameinput::mnk::prompt_keys() {
@@ -184,7 +184,9 @@ pub fn run(
                     clancy_game::prompts::use_printed_letters(
                         clancy_hle::modules::gameinput::mnk::printed_letters(),
                     );
-                } else if clancy_hle::modules::gameinput::mouse::mnk_enabled() {
+                } else if clancy_hle::modules::gameinput::mnk::uses_menu_keys()
+                    || clancy_hle::modules::gameinput::mouse::mnk_enabled()
+                {
                     clancy_game::prompts::use_bound_keys(
                         clancy_hle::modules::gameinput::mouse::bound_keys(),
                     );
