@@ -17,6 +17,72 @@ pub struct Hardware {
     pub screen_h: u32,
     pub hz: u32,
     pub ram_gb: f64,
+    /// The card's driver as the registry has it: its version and its date (year, month, day).
+    pub driver: Option<Driver>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Driver {
+    pub version: String,
+    pub date: (u32, u32, u32),
+    /// The maker's driver page.
+    pub page: &'static str,
+}
+
+/// A driver older than this many days is called out of date: the game is recent, and its
+/// players' crash reports with old drivers (device removals, black textures) go away with a
+/// current one.
+pub const DRIVER_OLD_DAYS: i64 = 180;
+
+/// `DriverDate` as the registry writes it (`M-D-YYYY`).
+fn driver_date(text: &str) -> Option<(u32, u32, u32)> {
+    let mut parts = text.trim().split('-').map(|p| p.parse::<u32>().ok());
+    let (m, d, y) = (parts.next()??, parts.next()??, parts.next()??);
+    ((1..=12).contains(&m) && (1..=31).contains(&d) && y >= 2000).then_some((y, m, d))
+}
+
+/// Days since 1970-01-01 of a civil date (proleptic Gregorian).
+fn days_of(y: u32, m: u32, d: u32) -> i64 {
+    let (y, m, d) = (i64::from(y) - i64::from(m <= 2), i64::from(m), i64::from(d));
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+}
+
+impl Driver {
+    /// The driver's age in days today.
+    pub fn age_days(&self) -> i64 {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64 / 86_400);
+        now - days_of(self.date.0, self.date.1, self.date.2)
+    }
+
+    /// The date as month/year.
+    pub fn month_year(&self) -> String {
+        format!("{:02}/{}", self.date.1, self.date.0)
+    }
+}
+
+/// The driver of the display adapter named `gpu` (else of the one with the most memory).
+fn driver_of(gpu: &str) -> Option<Driver> {
+    let want = gpu.to_ascii_uppercase();
+    let keys: Vec<String> = (0..32).map(|i| format!(r"{DISPLAY_CLASS}\{i:04}")).filter(|k| reg_text(k, "DriverDesc").is_some()).collect();
+    let mem = |k: &String| reg_u64(k, "HardwareInformation.qwMemorySize").or_else(|| reg_u64(k, "HardwareInformation.MemorySize")).unwrap_or(0);
+    let key = keys
+        .iter()
+        .find(|k| reg_text(k, "DriverDesc").is_some_and(|n| !want.is_empty() && n.to_ascii_uppercase() == want))
+        .or_else(|| keys.iter().max_by_key(|k| mem(k)))?;
+    let name = format!("{} {}", reg_text(key, "DriverDesc").unwrap_or_default(), reg_text(key, "ProviderName").unwrap_or_default()).to_ascii_uppercase();
+    let page = if name.contains("NVIDIA") {
+        "https://www.nvidia.com/Download/index.aspx"
+    } else if name.contains("AMD") || name.contains("RADEON") || name.contains("ADVANCED MICRO") {
+        "https://www.amd.com/en/support/download/drivers.html"
+    } else if name.contains("INTEL") {
+        "https://www.intel.com/content/www/us/en/download/785597/intel-arc-iris-xe-graphics-windows.html"
+    } else {
+        return None;
+    };
+    Some(Driver { version: reg_text(key, "DriverVersion").unwrap_or_default(), date: driver_date(&reg_text(key, "DriverDate")?)?, page })
 }
 
 /// A registry value's text, or `None`.
@@ -123,11 +189,28 @@ pub fn hardware(layer: Option<&Layer>) -> Hardware {
     }
     let (w, h, hz) = screen();
     let (ram, _) = memory();
-    Hardware { gpu, vram_gb, screen_w: w, screen_h: h, hz, ram_gb: ram as f64 / f64::from(1u32 << 30) }
+    let driver = driver_of(&gpu);
+    Hardware { gpu, vram_gb, screen_w: w, screen_h: h, hz, ram_gb: ram as f64 / f64::from(1u32 << 30), driver }
 }
 
-/// The suggestion for `hw`: (resolution, upscaler, frame rate, texture detail).
-pub fn recommendation(hw: &Hardware) -> [(&'static str, String); 4] {
+/// The version of [`recommendation`]: a launcher that finds an older one in its settings
+/// (`reco_version`) offers the suggestion once again. 2 (1.6.4): the console, the streaming
+/// budget back to automatic, frame generation off and two levels down of texture detail on
+/// 6 GB cards, texture upgrades a frame on large cards.
+pub const RECO_VERSION: &str = "2";
+
+/// The suggestion for `hw`: resolution, upscaler, frame rate, texture detail, console,
+/// streaming budget, texture upgrades a frame and, on cards under 9 GB, frame generation.
+///
+/// From players' reports (1.5-1.6, and larp's): on 6 and 8 GB cards textures load late or
+/// blurry and the title stops at a starved streaming pool (+0x2279daa) unless its memory is
+/// spared: textures one (8 GB) or two (6 GB) levels down, frame generation off (its targets
+/// take the card's memory), and the title as Series S, whose own streaming budget (3977 MB)
+/// is the smaller (Series X: 6236 MB). The streaming budget itself is best automatic, sized
+/// by the card since 1.6.4 (`clancy_gpu` `pager`): a value pinned in the launcher stays the
+/// same on every card. On cards of 12 GB and more the budget is not what holds textures
+/// back: the title upgrades at most 5 a frame, and more fill a new scene sooner.
+pub fn recommendation(hw: &Hardware) -> Vec<(&'static str, String)> {
     let screen = format!("{}x{}", hw.screen_w, hw.screen_h);
     let sizes: Vec<(&str, u32, u32)> = RES_SIZES
         .iter()
@@ -184,8 +267,29 @@ pub fn recommendation(hw: &Hardware) -> [(&'static str, String); 4] {
     } else {
         "30"
     };
-    let texture = if v > 0.0 && v < 9.0 { "1 level down" } else { "full" };
-    [("resolution", res), ("upscaler", upscaler), ("frame_rate", rate.to_owned()), ("texture_detail", texture.to_owned())]
+    let small = v > 0.0 && v < 9.0;
+    let texture = if v > 0.0 && v < 7.0 {
+        "2 levels down"
+    } else if small {
+        "1 level down"
+    } else {
+        "full"
+    };
+    let console = if small { "series-s" } else { "series-x" };
+    let upgrades = if v >= 11.5 { "20" } else { "default" };
+    let mut out = vec![
+        ("resolution", res),
+        ("upscaler", upscaler),
+        ("frame_rate", rate.to_owned()),
+        ("texture_detail", texture.to_owned()),
+        ("console", console.to_owned()),
+        ("stream_budget", "default".to_owned()),
+        ("texture_upgrades", upgrades.to_owned()),
+    ];
+    if small {
+        out.push(("frame_generation", "off".to_owned()));
+    }
+    out
 }
 
 /// A number as .NET's `N0` gives it in `lang`: rounded, thousands by `,` (English) or `.`.
@@ -275,22 +379,36 @@ mod tests {
     use super::*;
 
     fn hw(gpu: &str, vram: f64, w: u32, h: u32, hz: u32) -> Hardware {
-        Hardware { gpu: gpu.into(), vram_gb: vram, screen_w: w, screen_h: h, hz, ram_gb: 32.0 }
+        Hardware { gpu: gpu.into(), vram_gb: vram, screen_w: w, screen_h: h, hz, ram_gb: 32.0, driver: None }
+    }
+
+    #[test]
+    fn driver_dates_and_ages() {
+        assert_eq!(driver_date("11-26-2025"), Some((2025, 11, 26)));
+        assert_eq!(driver_date("2-3-2026 "), Some((2026, 2, 3)));
+        assert_eq!(driver_date("13-1-2026"), None);
+        assert_eq!(driver_date("x"), None);
+        assert_eq!(days_of(1970, 1, 1), 0);
+        assert_eq!(days_of(2000, 3, 1), 11_017);
+        assert_eq!(days_of(2026, 12, 10) - days_of(2026, 6, 13), 180);
     }
 
     #[test]
     fn the_suggestion_follows_the_card_and_the_screen() {
         let r = recommendation(&hw("AMD Radeon RX 7800 XT", 16.0, 2560, 1440, 165));
-        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["2560x1440", "fsr native", "60", "full"]);
+        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["2560x1440", "fsr native", "60", "full", "series-x", "default", "20"]);
         let r = recommendation(&hw("NVIDIA GeForce RTX 4060", 8.0, 1920, 1080, 60));
-        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1920x1080", "dlss quality", "60", "1 level down"]);
+        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1920x1080", "dlss quality", "60", "1 level down", "series-s", "default", "default", "off"]);
         // 1366x768 is in no list: the largest 16:9 that fits.
         let r = recommendation(&hw("Intel Arc", 6.0, 1366, 768, 50));
-        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1280x720", "fsr performance", "40", "1 level down"]);
+        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1280x720", "fsr performance", "40", "2 levels down", "series-s", "default", "default", "off"]);
         // 2560x1600 (16:10): no 16:10 size fits, the largest 16:9 does.
         let r = recommendation(&hw("AMD", 12.0, 2560, 1600, 60));
         assert_eq!(r[0].1, "2560x1440");
         assert_eq!(r[1].1, "fsr quality");
+        // 12 GB: Series X, the card's own texture detail, more texture upgrades, frame
+        // generation left as chosen.
+        assert_eq!(r.iter().map(|x| x.1.as_str()).skip(3).collect::<Vec<_>>(), ["full", "series-x", "default", "20"]);
     }
 
     #[test]

@@ -102,6 +102,11 @@ pub fn ask(budget: Option<u64>) {
     }
 }
 
+/// The budget the launch named ([`ask`]), in bytes; 0 for none.
+pub(crate) fn asked() -> u64 {
+    ASKED.load(Relaxed)
+}
+
 /// The card's memory as the layer goes by it, in bytes.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Figures {

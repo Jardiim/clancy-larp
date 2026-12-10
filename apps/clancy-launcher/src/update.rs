@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::paths::{LAUNCHER_EXE, RELEASE_API, RELEASE_DOWNLOAD, RELEASE_LATEST, Root};
+use crate::paths::{LAUNCHER_EXE, RELEASE_API, RELEASE_DOWNLOAD, RELEASE_LATEST, REPO_URL, Root};
 use crate::services::robocopy;
 
 /// A release's version as numbers (`v1.5.6` or `1.5.6`).
@@ -28,6 +28,10 @@ impl Release {
     }
     pub fn name(&self) -> String {
         format!("Clancy-{}.zip", self.version_text())
+    }
+    /// The release's page on GitHub, with its notes.
+    pub fn notes_url(&self) -> String {
+        format!("{REPO_URL}/releases/tag/{}", self.tag)
     }
     pub fn zip_url(&self) -> String {
         format!("{RELEASE_DOWNLOAD}/{}/{}", self.tag, self.name())

@@ -81,7 +81,9 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     let mut menu: Values = Vec::new();
     file.push(("language", if s.get("language") == "auto" { "default".into() } else { s.get("language").into() }));
     file.push(("resolution", s.get("resolution").into()));
-    file.push(("frame_rate", s.get("frame_rate").into()));
+    // The menu's own steps go to the file (F10 can change them); any other rate is a variable.
+    let rate = frame_rate(s.get("frame_rate"));
+    file.push(("frame_rate", if RATE_STEPS.contains(&rate) { rate.to_string() } else { "default".into() }));
     // A DLSS choice with no DLSS here (the DLL not fetched, or another card now): the same mode by FSR.
     let mut up = s.get("upscaler").to_owned();
     if let Some(mode) = mode_of(&up, "dlss ")
@@ -107,6 +109,7 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     }
     file.push(("exposure", exposure(s.get("exposure"))));
     file.push(("texture_detail", s.get("texture_detail").into()));
+    file.push(("texture_upgrades_a_frame", s.get("texture_upgrades").into()));
     file.push(("first_person", s.get("first_person").into()));
     // The F10 menu keeps its own switch in the same file and applies it over CLANCY_MNK: the
     // launcher's choice goes there too.
@@ -120,6 +123,47 @@ pub fn menu_choices(s: &Settings, layer: Option<&Layer>) -> (Values, Values) {
     menu.push(("ds_triggers", if s.on("ds_triggers") { "1" } else { "0" }.into()));
     menu.push(("perf_overlay", if s.on("perf_panel") { "1" } else { "0" }.into()));
     (file, menu)
+}
+
+/// The title's quality options that have an `ultra` level (settings.ini's [untested] page), as
+/// the launcher's experimental ultra quality sets them.
+const ULTRA_KEYS: &[&str] = &[
+    "directional_shadow_quality", "global_illumination_quality", "lighting_quality", "local_shadow_quality",
+    "mirror_quality", "particle_quality", "reflection_quality", "subsurface_scatter_quality", "tessellation",
+    "volumetrics_quality", "water_quality", "alpha_transmission", "bvh_quality", "decal_quality",
+    "deepsurface_quality", "fur_display_quality", "hair_gpu_memory_budget", "hair_simulation_quality",
+    "texture_streaming_quality", "people_texture_limit", "people_props_texture_limit", "pom_quality",
+    "rt_directional_shadows", "rt_local_shadows", "shadow_alpha_shadow_quality", "shadow_grass_shadows",
+    "shadow_soft_shadows", "tree_quality", "imposter_quality", "vehicle_texture_limit",
+    "volumetrics_lighting_quality", "water_lighting_quality", "water_simulation_quality",
+    "water_surface_wave_sim_quality", "water_tessellation_quality", "weapon_texture_limit", "timecycle_quality",
+];
+
+/// The ultra quality switch as settings.ini lines: on, every option of [`ULTRA_KEYS`] at `ultra`;
+/// off, back to `default` (the title's own) only those that `current` (the file now) has at
+/// `ultra`, so that an option set by hand in F10 to another level stays as it is.
+fn ultra_values(on: bool, current: &str) -> Values {
+    let at_ultra = |k: &str| {
+        current.lines().rev().find_map(|l| {
+            let (key, value) = l.split_once('=')?;
+            key.trim().eq_ignore_ascii_case(k).then(|| value.trim().eq_ignore_ascii_case("ultra"))
+        }) == Some(true)
+    };
+    ULTRA_KEYS
+        .iter()
+        .filter(|k| on || at_ultra(k))
+        .map(|&k| (k, if on { "ultra" } else { "default" }.to_owned()))
+        .collect()
+}
+
+/// The frame-rate caps the title's menu (F10) and `settings.ini` take.
+const RATE_STEPS: [u32; 5] = [30, 40, 60, 120, 240];
+/// The frame-rate caps the launcher offers: any whole number between.
+pub const RATE_RANGE: std::ops::RangeInclusive<u32> = 15..=240;
+
+/// The frame-rate cap a settings value asks for, within [`RATE_RANGE`]; 60 for anything else.
+pub fn frame_rate(value: &str) -> u32 {
+    value.trim().parse::<u32>().ok().filter(|r| RATE_RANGE.contains(r)).unwrap_or(60)
 }
 
 /// `values` set in the ini file at `path`, every other line kept: the last line of a key
@@ -214,6 +258,8 @@ pub fn environment(s: &Settings, layer: &Layer, files_written: bool, stamp: &str
                     "quality" => "0.667",
                     "balanced" => "0.58",
                     "performance" => "0.5",
+                    "ultra quality" => "0.77",
+                    "ultra performance" => "0.333",
                     _ => continue,
                 };
                 set(&mut e, "CLANCY_UPSCALER_SCALE", scale.into());
@@ -241,6 +287,14 @@ pub fn environment(s: &Settings, layer: &Layer, files_written: bool, stamp: &str
     // The weather fix (experimental, off by default): asked for here, else F10 and settings.ini decide.
     if s.on("weather_fix") {
         set(&mut e, "CLANCY_WEATHER_FIX", "1".into());
+    }
+    // A cap between the menu's steps (45, 50, 75...): the variable takes any whole number.
+    let rate = frame_rate(s.get("frame_rate"));
+    if !RATE_STEPS.contains(&rate) {
+        set(&mut e, "CLANCY_FRAME_RATE", rate.to_string());
+    }
+    if s.on("even_pacing") {
+        set(&mut e, "CLANCY_EVEN_PACING", "1".into());
     }
     if s.on("metrics") {
         set(&mut e, "CLANCY_METRICS", layer.home.join("logs").join(format!("metrics-{stamp}.csv")).display().to_string());
@@ -301,7 +355,10 @@ pub fn start(s: &Settings, layer: &Layer) -> anyhow::Result<()> {
     if let Some(id) = &id {
         let (file, menu) = menu_choices(s, Some(layer));
         let data = layer.home.join("data").join(id);
-        set_ini_values(&data.join("settings.ini"), &file)?;
+        let ini = data.join("settings.ini");
+        let mut file = file;
+        file.extend(ultra_values(s.on("quality_ultra"), &std::fs::read_to_string(&ini).unwrap_or_default()));
+        set_ini_values(&ini, &file)?;
         set_ini_values(&data.join("menu_style.ini"), &menu)?;
     }
     let env = environment(s, layer, id.is_some(), &crate::paths::stamp_now());
@@ -356,6 +413,31 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn ultra_quality_sets_every_option_and_takes_back_only_its_own() {
+        let on = ultra_values(true, "");
+        assert_eq!(on.len(), ULTRA_KEYS.len());
+        assert!(on.iter().all(|(_, v)| v == "ultra"));
+        let now = "[untested]\r\ntree_quality = ultra\r\nwater_quality = high\r\nmirror_quality = default\r\n";
+        assert_eq!(ultra_values(false, now), vec![("tree_quality", "default".to_owned())]);
+        assert!(ultra_values(false, "").is_empty());
+    }
+
+    #[test]
+    fn a_frame_rate_between_the_menu_steps_is_a_variable() {
+        assert_eq!(frame_rate("45"), 45);
+        assert_eq!(frame_rate(" 60 "), 60);
+        assert_eq!(frame_rate("15"), 15);
+        assert_eq!(frame_rate("14"), 60);
+        assert_eq!(frame_rate("241"), 60);
+        assert_eq!(frame_rate("x"), 60);
+        let mut s = Settings::default();
+        s.set("frame_rate", "45");
+        assert!(menu_choices(&s, None).0.contains(&("frame_rate", "default".to_owned())));
+        s.set("frame_rate", "40");
+        assert!(menu_choices(&s, None).0.contains(&("frame_rate", "40".to_owned())));
     }
 
     #[test]

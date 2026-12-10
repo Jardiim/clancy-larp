@@ -552,7 +552,10 @@ impl App {
 
     /// The suggestion against the choices now; applied if the player says so. `first`: the
     /// folder's first open (asked once, and only when something would change).
-    fn recommend(&mut self, first: bool) {
+    /// Offers the suggestion for this PC: `first` at the first start and when the suggestion
+    /// changed since the one this launcher's settings saw (`again`), asked from the Game page
+    /// otherwise. Only the first and the asked one say when nothing would change.
+    fn recommend(&mut self, first: bool, again: bool) {
         let Some(hw) = self.hw.clone() else { return };
         let mut lines = Vec::new();
         let mut changes = Vec::new();
@@ -563,6 +566,10 @@ impl App {
                     "resolution" => self.t("resolution"),
                     "upscaler" => self.t("upscaler"),
                     "frame_rate" => self.t("rate"),
+                    "console" => self.t("console"),
+                    "stream_budget" => self.t("budget"),
+                    "frame_generation" => self.t("framegen"),
+                    "texture_upgrades" => self.t("upgrades"),
                     _ => self.t("texture"),
                 };
                 lines.push(format!("{name}: {}  ->  {}", self.label_of(key, &now), self.label_of(key, &want)));
@@ -574,12 +581,18 @@ impl App {
         }
         let pc = format!("{}, {:.0} GB", hw.gpu, hw.vram_gb);
         if changes.is_empty() {
-            if !first {
+            if !first && !again {
                 self.say(fmt(self.t("m_reco_same"), &[&pc]), Kind::Info);
             }
             return;
         }
-        let key = if first { "m_reco_first" } else { "m_reco" };
+        let key = if again {
+            "m_reco_new"
+        } else if first {
+            "m_reco_first"
+        } else {
+            "m_reco"
+        };
         self.ask(fmt(self.t(key), &[&pc, &lines.join("\n")]), Kind::Question, Then::Reco(changes));
     }
 
@@ -626,13 +639,13 @@ impl App {
             "upscaler" => {
                 let mut v = Vec::new();
                 if self.has_nvidia {
-                    for m in ["native", "quality", "balanced", "performance"] {
-                        let key = format!("v_dlss_{m}");
+                    for m in ["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"] {
+                        let key = format!("v_dlss_{}", m.replace(' ', "_"));
                         v.push((format!("dlss {m}"), self.t(&key).to_owned()));
                     }
                 }
-                for m in ["native", "quality", "balanced", "performance"] {
-                    let key = format!("v_fsr_{m}");
+                for m in ["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"] {
+                    let key = format!("v_fsr_{}", m.replace(' ', "_"));
                     v.push((format!("fsr {m}"), self.t(&key).to_owned()));
                 }
                 v.push(("game taa".into(), t("v_game_taa")));
@@ -671,7 +684,12 @@ impl App {
                 v
             }
             "texture_detail" => vec![("full".into(), t("v_full")), ("1 level down".into(), t("v_1down")), ("2 levels down".into(), t("v_2down"))],
-            "stream_budget" => vec![("default".into(), t("v_default")), ("3000".into(), "3000 MB".into()), ("2500".into(), "2500 MB".into()), ("2000".into(), "2000 MB".into())],
+            "stream_budget" => std::iter::once(("default".to_owned(), t("v_default")))
+                .chain(["3977", "3500", "3000", "2800", "2500", "2200"].iter().map(|v| ((*v).to_owned(), format!("{v} MB"))))
+                .collect(),
+            "texture_upgrades" => std::iter::once(("default".to_owned(), t("v_upgrades_default")))
+                .chain(["10", "20", "40"].iter().map(|v| ((*v).to_owned(), (*v).to_owned())))
+                .collect(),
             "input" => vec![("auto".into(), t("v_auto")), ("mnk".into(), t("v_mnk")), ("pad".into(), t("v_pad"))],
             "mouse_sens" => ["0.5", "0.75", "1.0", "1.25", "1.5", "2.0"]
                 .iter()
@@ -818,7 +836,12 @@ impl App {
             self.hw_rx = None;
             if self.reco_pending_first {
                 self.reco_pending_first = false;
-                self.recommend(true);
+                self.s.set("reco_version", system::RECO_VERSION);
+                self.recommend(true, false);
+            } else if self.s.get("reco_version") != system::RECO_VERSION {
+                // A launcher updated past a change of the suggestion: offered once again.
+                self.s.set("reco_version", system::RECO_VERSION);
+                self.recommend(false, true);
             }
         }
         if let Check::Checking(rx) = &self.check
@@ -1215,12 +1238,36 @@ impl App {
         if let Check::New(r) = &self.check {
             let title = fmt(self.t("home_upd"), &[&r.version_text()]);
             let b = fmt(self.t("b_update"), &[&r.version_text()]);
-            let mut go = false;
+            let url = r.notes_url();
+            let (mut go, mut notes) = (false, false);
             card(ui, &title, self.t("home_upd_note"), self.task.is_none(), |ui| {
                 go = button(ui, &b, false, 120.0, 32.0).clicked();
+                notes = button(ui, self.t("b_notes"), false, 120.0, 32.0).clicked();
             });
+            if notes {
+                paths::open(&url);
+            }
             if go {
                 self.on_update();
+            }
+        }
+        // A driver of the card older than half a year: said, with the maker's page, until the
+        // player dismisses it for that driver (a laptop maker's driver may be all there is).
+        if let Some(d) = self.hw.as_ref().and_then(|h| h.driver.clone())
+            && d.age_days() > system::DRIVER_OLD_DAYS
+            && self.s.get("driver_dismissed") != d.version
+        {
+            let note = fmt(self.t("drv_old_note"), &[&d.month_year(), &d.version]);
+            let (mut open, mut dismiss) = (false, false);
+            card(ui, self.t("drv_old"), &note, true, |ui| {
+                open = button(ui, self.t("b_driver"), false, 120.0, 32.0).clicked();
+                dismiss = button(ui, self.t("b_driver_dismiss"), false, 120.0, 32.0).clicked();
+            });
+            if open {
+                paths::open(d.page);
+            }
+            if dismiss {
+                self.s.set("driver_dismissed", d.version.as_str());
             }
         }
         head(ui, self.t("grp_game"), true);
@@ -1265,7 +1312,7 @@ impl App {
             ui.add_enabled_ui(has_hw, |ui| reco = button(ui, self.t("b_reco"), false, 120.0, 32.0).clicked());
         });
         if reco {
-            self.recommend(false);
+            self.recommend(false, false);
         }
         self.picker_card(ui, "console", "console", "console_note", true);
         self.picker_card(ui, "language", "game_language", "game_language_note", true);
@@ -1314,6 +1361,11 @@ impl App {
             rows.push(("st_xess", Dot::Good, found.clone(), l.map(|l| l.bin.join("xess").display().to_string()).unwrap_or_default(), None));
         } else {
             rows.push(("st_xess", Dot::Warn, self.t("xess_missing").to_owned(), String::new(), Some(deps::Set::Xess)));
+        }
+        if let Some(d) = self.hw.as_ref().and_then(|h| h.driver.clone()) {
+            let old = d.age_days() > system::DRIVER_OLD_DAYS;
+            let text = fmt(self.t(if old { "drv_state_old" } else { "drv_state" }), &[&d.month_year(), &d.version]);
+            rows.push(("st_driver", if old { Dot::Warn } else { Dot::Good }, text, d.page.to_owned(), None));
         }
         let dir = self.s.get("game_dir").trim().to_owned();
         let game = match self.game_state() {
@@ -1391,7 +1443,25 @@ impl App {
         self.picker_card(ui, "resolution", "resolution", "resolution_note", true);
         self.toggle_card(ui, "screen_size", "screen", "screen_note", true);
         head(ui, self.t("grp_frame"), false);
-        self.picker_card(ui, "frame_rate", "rate", "rate_note", true);
+        // The cap: any whole number of frames a second, typed, dragged or stepped one by one.
+        let mut rate = play::frame_rate(self.s.get("frame_rate"));
+        card(ui, self.t("rate"), self.t("rate_note"), true, |ui| {
+            if button(ui, "+", false, 32.0, 32.0).clicked() {
+                rate += 1;
+            }
+            ui.add_sized(vec2(90.0, 32.0), egui::DragValue::new(&mut rate).range(play::RATE_RANGE).speed(0.25).suffix(" FPS"));
+            if button(ui, "\u{2212}", false, 32.0, 32.0).clicked() {
+                rate -= 1;
+            }
+            for (v, label) in [(60, "60"), (30, "30")] {
+                if button(ui, label, rate == v, 44.0, 32.0).clicked() {
+                    rate = v;
+                }
+            }
+        });
+        let rate = rate.clamp(*play::RATE_RANGE.start(), *play::RATE_RANGE.end());
+        self.s.set("frame_rate", rate.to_string());
+        self.toggle_card(ui, "even_pacing", "pacing", "pacing_note", true);
         self.toggle_card(ui, "hdr", "hdr", "hdr_note", true);
         let mut tenths = (self.s.get("exposure").parse::<f64>().unwrap_or(0.0) * 10.0).round() as i32;
         let lang = self.lang;
@@ -1452,6 +1522,9 @@ impl App {
         head(ui, self.t("grp_memory"), false);
         self.picker_card(ui, "texture_detail", "texture", "texture_note", true);
         self.picker_card(ui, "stream_budget", "budget", "budget_note", true);
+        self.picker_card(ui, "texture_upgrades", "upgrades", "upgrades_note", true);
+        head(ui, self.t("grp_ultra"), false);
+        self.toggle_card(ui, "quality_ultra", "ultra", "ultra_note", true);
     }
 
     fn page_controls(&mut self, ui: &mut egui::Ui) {
@@ -1550,6 +1623,11 @@ impl App {
                     act = "update";
                 }
             });
+            if let Check::New(r) = &self.check
+                && button(ui, self.t("b_notes"), false, bw, 32.0).clicked()
+            {
+                paths::open(&r.notes_url());
+            }
         });
         if let Some(task) = &self.task
             && let Work::Update(_) = task.work
