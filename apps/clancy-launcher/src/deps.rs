@@ -50,6 +50,19 @@ const SDL_URL: &str = "https://github.com/libsdl-org/SDL/releases/download/relea
 const SDL_SHA: &str = "274A51D063F1E66DC4A529AF80E52E5F9DE382BE3F045B84F0560D76B277F417";
 const SDL_DLL_SHA: &str = "6CFFCF8ABEA2D0368AC7685E1E9BDF02A4F8D02BC33F623801F5898DE70C9AA1";
 
+/// NVIDIA Streamline 2.14.16 (its SDK's production DLLs, signed by NVIDIA): the frame
+/// generation backend `clancy.exe` takes from `bin\streamline` (`clancy_gpu::slfg`), and what
+/// OptiScaler answers for DLSS frame generation through. Only these five of the 276 MB SDK.
+const SL_URL: &str = "https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip";
+const SL_SHA: &str = "32041E51DB0CAB709A271B72A352281B690C2ABBD669A827809401A5DD23956B";
+const SL_FILES: [(&str, &str); 5] = [
+    ("sl.interposer.dll", "B1D7395AEBD7B9722841D64DCF7433680020B6A8E421F851C16D5BA0C2182EDF"),
+    ("sl.common.dll", "38EEA3B4209AFC455636EA372B5933D65FCC13BECEC6C84D101DCFC4D8648F75"),
+    ("sl.dlss_g.dll", "3ED9538DF724993BEA8A050195A6A78B9C8C8A566D5B05ADE477AAB3C390E90F"),
+    ("sl.reflex.dll", "443577E869352436FF7EC8F4D9C90418D3E95368436CE219261E0F4F07A38122"),
+    ("sl.pcl.dll", "5698C38E722318681F215C9FE68E45B9BEDD51378ACC699D8EEE26E961E57770"),
+];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Set {
     Agility,
@@ -57,6 +70,7 @@ pub enum Set {
     Dlss,
     Xess,
     Sdl,
+    Streamline,
 }
 
 fn has_sha(path: &Path, sha: &str) -> bool {
@@ -155,6 +169,38 @@ pub fn install(bin: &Path, set: Set, progress: &Progress) -> Result<Vec<String>>
                 let _ = std::fs::remove_dir_all(&x);
                 let _ = std::fs::remove_file(&pkg);
                 done.push(format!("XeSS: installed in {} (signed by Intel, SHA-256 checked)", dir.display()));
+            }
+        }
+        Set::Streamline => {
+            let dir = bin.join("streamline");
+            std::fs::create_dir_all(&dir)?;
+            if SL_FILES.iter().all(|(n, sha)| has_sha(&dir.join(n), sha)) {
+                done.push(format!("Streamline: already in {}", dir.display()));
+            } else {
+                let pkg = temp.join("streamline-sdk-v2.14.16.zip");
+                save_checked(SL_URL, &pkg, SL_SHA, &say)?;
+                let x = temp.join("streamline");
+                let _ = std::fs::remove_dir_all(&x);
+                let mut members: Vec<String> = SL_FILES.iter().map(|(n, _)| format!("bin/x64/{n}")).collect();
+                members.push("license.txt".to_owned());
+                clancy_net::unzip(&pkg, &x, &members)?;
+                for (n, sha) in SL_FILES {
+                    let from = x.join("bin").join("x64").join(n);
+                    if !from.is_file() {
+                        bail!("{n} is not in the package");
+                    }
+                    let to = dir.join(n);
+                    std::fs::copy(&from, &to)?;
+                    if !has_sha(&to, sha) || !signed_by(&to, "NVIDIA Corporation") {
+                        let _ = std::fs::remove_file(&to);
+                        bail!("{n} failed its SHA-256 or signature check");
+                    }
+                }
+                // NVIDIA's terms go with its files.
+                let _ = std::fs::copy(x.join("license.txt"), dir.join("license.txt"));
+                let _ = std::fs::remove_dir_all(&x);
+                let _ = std::fs::remove_file(&pkg);
+                done.push(format!("Streamline 2.14.16: installed in {} (signed by NVIDIA, SHA-256 checked)", dir.display()));
             }
         }
         Set::Sdl => {

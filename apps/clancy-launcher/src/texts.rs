@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 255] = [
+static EN: [(&str, &str); 257] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -176,7 +176,9 @@ static EN: [(&str, &str); 255] = [
     ("st_game", "Game folder"),
     ("st_layer", "Layer (clancy.exe)"),
     ("st_sdl", "SDL3 (other controllers)"),
+    ("st_streamline", "NVIDIA Streamline"),
     ("st_xess", "Intel XeSS frame generation, optional"),
+    ("streamline_missing", "optional (DLSS frame generation backend; OptiScaler)"),
     ("subtitle", "Xbox Series compatibility layer for Windows (Direct3D 12)"),
     ("t_cache", "Shader cache"),
     ("t_cache_note", "Clear it only after an update that breaks it"),
@@ -265,7 +267,7 @@ static EN: [(&str, &str); 255] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 255] = [
+static PT: [(&str, &str); 257] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -434,7 +436,9 @@ static PT: [(&str, &str); 255] = [
     ("st_game", "Pasta do jogo"),
     ("st_layer", "Camada (clancy.exe)"),
     ("st_sdl", "SDL3 (outros controles)"),
+    ("st_streamline", "NVIDIA Streamline"),
     ("st_xess", "Geração de quadros Intel XeSS, opcional"),
+    ("streamline_missing", "opcional (backend de geração de quadros DLSS; OptiScaler)"),
     ("subtitle", "Camada de compatibilidade Xbox Series para Windows (Direct3D 12)"),
     ("t_cache", "Cache de shaders"),
     ("t_cache_note", "Limpe só depois de uma atualização que o quebre"),

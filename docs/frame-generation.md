@@ -31,7 +31,7 @@ Close the game first. Everything goes into `Clancy\bin\` (the folder of `clancy.
 
 1. **OptiScaler 0.9.5 or newer** — <https://github.com/optiscaler/OptiScaler/releases> (GPL-3.0). Copy the archive's contents into `Clancy\bin\` (its DLLs, `OptiScaler.ini`, the `D3D12_Optiscaler\` and `Licenses\` folders), then rename `OptiScaler.dll` to **`dxgi.dll`**. The files this setup uses are `dxgi.dll`, `OptiScaler.ini`, and Intel's `libxess_fg.dll` and `libxell.dll`. You do not need its setup script.
 2. **MFG Unlocker 1.7.3 or newer** — <https://github.com/dashdogy/MFG-Unlocker/releases>. Copy `MFGUnlocker.dll`, renamed to **`winmm.dll`**. It is unsigned; security software may ask about it.
-3. **NVIDIA Streamline 2.14 or newer** — <https://github.com/NVIDIA-RTX/Streamline/releases>. Into **`Clancy\bin\streamline\`**: `sl.interposer.dll`, `sl.common.dll`, `sl.dlss_g.dll`, `sl.reflex.dll`, `sl.pcl.dll` (NVIDIA's signed production DLLs; clancy checks the signature). If that folder already holds them, keep them.
+3. **NVIDIA Streamline 2.14 or newer** (from 1.7 the launcher fetches 2.14.16 for you: *Tools > Status > NVIDIA Streamline > Get it*, signature and SHA-256 checked; or by hand:) — <https://github.com/NVIDIA-RTX/Streamline/releases>. Into **`Clancy\bin\streamline\`**: `sl.interposer.dll`, `sl.common.dll`, `sl.dlss_g.dll`, `sl.reflex.dll`, `sl.pcl.dll` (NVIDIA's signed production DLLs; clancy checks the signature). If that folder already holds them, keep them.
 
 The pack also puts a newer `nvngx_dlss.dll` (DLSS 310.9.16, from <https://github.com/NVIDIA/DLSS>) beside `clancy.exe`. clancy's own DLSS model is the one in `bin\dlss\`; whether OptiScaler needs a copy beside it has not been tested here, so copy it too if DLSS does not come up.
 

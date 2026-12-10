@@ -1370,6 +1370,14 @@ impl App {
         } else {
             rows.push(("st_xess", Dot::Warn, self.t("xess_missing").to_owned(), String::new(), Some(deps::Set::Xess)));
         }
+        // Streamline: NVIDIA cards only (DLSS frame generation's other backend, OptiScaler's way in).
+        if self.has_nvidia {
+            if play::has_streamline(l) {
+                rows.push(("st_streamline", Dot::Good, found.clone(), l.map(|l| l.bin.join("streamline").display().to_string()).unwrap_or_default(), None));
+            } else {
+                rows.push(("st_streamline", Dot::Warn, self.t("streamline_missing").to_owned(), String::new(), Some(deps::Set::Streamline)));
+            }
+        }
         if self.s.on("sdl_pads") {
             if play::has_sdl(l) {
                 rows.push(("st_sdl", Dot::Good, found.clone(), l.map(|l| l.bin.join("sdl").display().to_string()).unwrap_or_default(), None));
@@ -1427,6 +1435,7 @@ impl App {
                                 deps::Set::Dlss => paths::DLSS_PAGE,
                                 deps::Set::Xess => paths::XESS_PAGE,
                                 deps::Set::Sdl => paths::SDL_PAGE,
+                                deps::Set::Streamline => paths::STREAMLINE_PAGE,
                             };
                             let r = ui.add_enabled_ui(!busy && self.root.layer.is_some(), |ui| button(ui, self.t("get_it"), false, 60.0, 26.0)).inner;
                             if r.on_hover_text(format!("{}\n{url}", self.t("get_it_tip"))).clicked() {

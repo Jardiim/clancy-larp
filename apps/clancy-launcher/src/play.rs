@@ -14,6 +14,11 @@ pub fn has_dlss(layer: Option<&Layer>) -> bool {
     layer.is_some_and(|l| l.bin.join("dlss").join("nvngx_dlss.dll").is_file())
 }
 
+/// NVIDIA Streamline in `bin\streamline` ([`crate::deps::Set::Streamline`]).
+pub fn has_streamline(layer: Option<&Layer>) -> bool {
+    layer.is_some_and(|l| l.bin.join("streamline").join("sl.interposer.dll").is_file())
+}
+
 /// SDL3 for other pads, in `bin\sdl` ([`crate::deps::Set::Sdl`]).
 pub fn has_sdl(layer: Option<&Layer>) -> bool {
     layer.is_some_and(|l| l.bin.join("sdl").join("SDL3.dll").is_file())
