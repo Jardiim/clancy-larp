@@ -7,7 +7,7 @@ pub enum Lang {
     Pt,
 }
 
-static EN: [(&str, &str); 250] = [
+static EN: [(&str, &str); 253] = [
     ("agility_missing", "missing (required)"),
     ("all_pipes", "Make every known pipeline at the start"),
     ("all_pipes_note", "Fewer hitches; a slower start and more memory"),
@@ -118,6 +118,7 @@ static EN: [(&str, &str); 250] = [
     ("m_saves_copied", "The saves were copied. Start the game as usual and load your progress."),
     ("m_saves_failed", "The saves could not be copied ({0}). You can copy the data folder from the other Clancy folder by hand."),
     ("m_saves_found", "This Clancy folder has no game saves yet, and another Clancy folder beside it has some:\n\n{0}\n({1} save files, the newest from {2})\n\nCopy its saves and game settings here? The other folder is left as it is."),
+    ("m_shaders", "This version translates every shader again. The first start takes 10 to 30 minutes on the Compiling pipelines bar; the game has not stopped. Later starts are quick again."),
     ("m_update", "Update Clancy from v{0} to v{1}?\n\nThe zip (about {2} MB) comes from this project's GitHub Releases and is checked against its published SHA-256 before anything is replaced. Your saves, settings, shader cache and the DirectX/FSR DLLs stay."),
     ("m_update_bad", "The update was not installed: {0}"),
     ("m_update_done", "Clancy is now v{0}. The launcher opens again."),
@@ -155,6 +156,8 @@ static EN: [(&str, &str); 250] = [
     ("reco_wait", "Reading this PC..."),
     ("resolution", "Render resolution"),
     ("resolution_note", "Default: the game's own"),
+    ("save_backup", "Back up saves before playing"),
+    ("save_backup_note", "Copies your saves into the backups folder before each start and keeps the last five (a few MB). Tools > Saves opens the data folder; backups are beside it"),
     ("screen", "Picture at the size of the screen"),
     ("screen_note", "Sharper below 4K"),
     ("sdl", "Nintendo and other controllers"),
@@ -260,7 +263,7 @@ static EN: [(&str, &str); 250] = [
     ("xess_missing", "not there: Get it (73 MB) for the Intel XeSS frame generation choices"),
 ];
 
-static PT: [(&str, &str); 250] = [
+static PT: [(&str, &str); 253] = [
     ("agility_missing", "faltando (obrigatório)"),
     ("all_pipes", "Criar todos os pipelines conhecidos na abertura"),
     ("all_pipes_note", "Menos engasgos; abre mais devagar e usa mais memória"),
@@ -371,6 +374,7 @@ static PT: [(&str, &str); 250] = [
     ("m_saves_copied", "Os saves foram copiados. Abra o jogo normalmente e carregue o seu progresso."),
     ("m_saves_failed", "Não foi possível copiar os saves ({0}). Você pode copiar a pasta data da outra pasta do Clancy manualmente."),
     ("m_saves_found", "Esta pasta do Clancy ainda não tem saves do jogo, e outra pasta do Clancy ao lado dela tem:\n\n{0}\n({1} arquivos de save, o mais novo de {2})\n\nCopiar os saves e as configurações do jogo para cá? A outra pasta fica como está."),
+    ("m_shaders", "Esta versão traduz todos os shaders de novo. A primeira abertura leva de 10 a 30 minutos na barra de Compilando pipelines; o jogo não travou. As aberturas seguintes voltam a ser rápidas."),
     ("m_update", "Atualizar o Clancy da v{0} para a v{1}?\n\nO zip (uns {2} MB) vem das Releases deste projeto no GitHub e é conferido pelo SHA-256 publicado antes de qualquer arquivo ser trocado. Os seus saves, configurações, cache de shaders e as DLLs do DirectX/FSR ficam."),
     ("m_update_bad", "A atualização não foi instalada: {0}"),
     ("m_update_done", "O Clancy agora está na v{0}. O launcher vai abrir de novo."),
@@ -408,6 +412,8 @@ static PT: [(&str, &str); 250] = [
     ("reco_wait", "Lendo este PC..."),
     ("resolution", "Resolução de render"),
     ("resolution_note", "Padrão: a do próprio jogo"),
+    ("save_backup", "Backup dos saves antes de jogar"),
+    ("save_backup_note", "Copia os seus saves para a pasta backups antes de cada abertura e guarda os cinco últimos (poucos MB). Ferramentas > Saves abre a pasta de dados; os backups ficam ao lado"),
     ("screen", "Imagem no tamanho da tela"),
     ("screen_note", "Mais nítida abaixo de 4K"),
     ("sdl", "Controles Nintendo e outros"),

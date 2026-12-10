@@ -1,7 +1,7 @@
 //! PLAY: the choices as the game's own files take them (`settings.ini`, `menu_style.ini` in the
 //! title's data folder), the environment `clancy.exe` is started with, and the start.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::paths::{GAME_EXE, Layer};
 use crate::settings::Settings;
@@ -159,6 +159,51 @@ fn ultra_values(on: bool, current: &str) -> Values {
         .filter(|k| on || at_ultra(k))
         .map(|&k| (k, if on { "ultra" } else { "default" }.to_owned()))
         .collect()
+}
+
+/// The version whose translated shaders differ from the one before (every shader is
+/// translated again at its first start): the launcher says so once before that start.
+pub const SHADERS: &str = "1.7.0";
+
+/// Backups of the saves kept, the newest.
+const SAVE_BACKUPS: usize = 5;
+
+/// The title's saves (`data\<title>\saves` and `storage`) copied into
+/// `backups\saves-<stamp>` before a start; the oldest beyond [`SAVE_BACKUPS`] removed.
+/// Nothing when there are no saves yet. The saves are small (a few MB).
+pub fn backup_saves(data: &Path, backups: &Path, stamp: &str) -> std::io::Result<Option<PathBuf>> {
+    let parts: Vec<&str> = ["saves", "storage"].into_iter().filter(|p| data.join(p).is_dir()).collect();
+    if parts.is_empty() {
+        return Ok(None);
+    }
+    let to = backups.join(format!("saves-{stamp}"));
+    for p in &parts {
+        copy_tree(&data.join(p), &to.join(p))?;
+    }
+    let mut kept: Vec<PathBuf> = std::fs::read_dir(backups)?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("saves-")))
+        .collect();
+    kept.sort();
+    while kept.len() > SAVE_BACKUPS {
+        let _ = std::fs::remove_dir_all(kept.remove(0));
+    }
+    Ok(Some(to))
+}
+
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let path = e.path();
+        if path.is_dir() {
+            copy_tree(&path, &to.join(e.file_name()))?;
+        } else {
+            std::fs::copy(&path, to.join(e.file_name()))?;
+        }
+    }
+    Ok(())
 }
 
 /// The frame-rate caps the title's menu (F10) and `settings.ini` take.
@@ -365,6 +410,12 @@ pub fn start(s: &Settings, layer: &Layer) -> anyhow::Result<()> {
     if let Some(id) = &id {
         let (file, menu) = menu_choices(s, Some(layer));
         let data = layer.home.join("data").join(id);
+        // The saves as they are before this start (a save cut short, a script gone wrong).
+        if s.on("save_backup")
+            && let Err(e) = backup_saves(&data, &layer.home.join("backups"), &crate::paths::stamp_now())
+        {
+            eprintln!("saves not backed up: {e}");
+        }
         let ini = data.join("settings.ini");
         let mut file = file;
         file.extend(ultra_values(s.on("quality_ultra"), &std::fs::read_to_string(&ini).unwrap_or_default()));
@@ -433,6 +484,23 @@ mod tests {
         let now = "[untested]\r\ntree_quality = ultra\r\nwater_quality = high\r\nmirror_quality = default\r\n";
         assert_eq!(ultra_values(false, now), vec![("tree_quality", "default".to_owned())]);
         assert!(ultra_values(false, "").is_empty());
+    }
+
+    #[test]
+    fn saves_are_backed_up_and_only_the_newest_five_kept() {
+        let d = scratch("backup");
+        let data = d.join("data");
+        std::fs::create_dir_all(data.join("saves").join("a")).unwrap();
+        std::fs::write(data.join("saves").join("a").join("x.bin"), b"save").unwrap();
+        let backups = d.join("backups");
+        assert_eq!(backup_saves(&d.join("none"), &backups, "0").unwrap(), None);
+        for i in 0..7 {
+            let to = backup_saves(&data, &backups, &format!("2026121{i}")).unwrap().unwrap();
+            assert_eq!(std::fs::read(to.join("saves").join("a").join("x.bin")).unwrap(), b"save");
+        }
+        let left: Vec<_> = std::fs::read_dir(&backups).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(left.len(), 5);
+        assert!(!left.contains(&"saves-20261210".to_owned()) && left.contains(&"saves-20261216".to_owned()));
     }
 
     #[test]

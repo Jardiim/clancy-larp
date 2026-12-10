@@ -43,6 +43,8 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("extra", ""),
     ("reco_version", ""),
     ("driver_dismissed", ""),
+    ("shaders_seen", ""),
+    ("save_backup", "on"),
     ("close_on_play", "on"),
     ("last_tab", "game"),
     ("nv_heap", "ask"),

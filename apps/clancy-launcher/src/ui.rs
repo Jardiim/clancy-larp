@@ -749,6 +749,12 @@ impl App {
         if from <= 4 && self.nv_heap(&layer) {
             return;
         }
+        // The first start of a version that translates every shader again: said once.
+        if from <= 5 && self.s.get("shaders_seen") != play::SHADERS {
+            self.s.set("shaders_seen", play::SHADERS);
+            self.say_then(self.t("m_shaders"), Kind::Info, Then::Play(6));
+            return;
+        }
         let _ = self.s.save(&self.root.ini());
         self.saved = self.s.clone();
         match play::start(&self.s, &layer) {
@@ -1588,6 +1594,7 @@ impl App {
         let bw = keys.iter().map(|k| ui.fonts_mut(|f| f.layout_no_wrap(self.t(k).to_owned(), body(), c::TEXT).size().x) + 36.0).fold(120.0, f32::max);
         let layer = self.root.layer.clone();
         head(ui, self.t("grp_files"), true);
+        self.toggle_card(ui, "save_backup", "save_backup", "save_backup_note", true);
         let mut act = "";
         card(ui, self.t("t_logs"), self.t("t_logs_note"), true, |ui| {
             if button(ui, self.t("b_open"), false, bw, 32.0).clicked() {
