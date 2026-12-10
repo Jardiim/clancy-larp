@@ -196,8 +196,12 @@ pub fn hardware(layer: Option<&Layer>) -> Hardware {
 /// The version of [`recommendation`]: a launcher that finds an older one in its settings
 /// (`reco_version`) offers the suggestion once again. 2 (1.6.4): the console, the streaming
 /// budget back to automatic, frame generation off and two levels down of texture detail on
-/// 6 GB cards, texture upgrades a frame on large cards.
-pub const RECO_VERSION: &str = "2";
+/// 6 GB cards, texture upgrades a frame on large cards. 3 (1.7.1): native upscaling (DLAA,
+/// FSR's anti-aliasing alone) suggested only up to 1080p: it had been on every card of 12 GB
+/// and more up to 1440p, where the card bound the frame (2560x1440 on an RX 7800 XT: 30 fps,
+/// the card 98 % busy), so players took the layer for slow; a part of the output below 1440p
+/// no smaller than ultra quality's, to stay sharp.
+pub const RECO_VERSION: &str = "3";
 
 /// The suggestion for `hw`: resolution, upscaler, frame rate, texture detail, console,
 /// streaming budget, texture upgrades a frame and, on cards under 9 GB, frame generation.
@@ -234,26 +238,20 @@ pub fn recommendation(hw: &Hardware) -> Vec<(&'static str, String)> {
     };
     let h: u32 = res.split_once('x').and_then(|(_, h)| h.parse().ok()).unwrap_or(1080);
     let v = hw.vram_gb;
-    let mut upscaler = if v >= 15.0 {
-        if h <= 1440 { "fsr native" } else { "fsr quality" }
-    } else if v >= 11.0 {
-        if h <= 1080 {
-            "fsr native"
-        } else if h <= 1440 {
-            "fsr quality"
-        } else {
-            "fsr balanced"
-        }
-    } else if v >= 7.0 {
-        if h <= 1080 {
-            "fsr quality"
-        } else if h <= 1440 {
-            "fsr balanced"
-        } else {
-            "fsr performance"
-        }
-    } else {
-        "fsr performance"
+    // Native size (DLAA, FSR's anti-aliasing alone) only up to 1080p, where it is cheap and a
+    // part of it would be blurred (quality at 1080p draws 720 lines, at 720p 480); from 1440p
+    // up a part, the larger the output the smaller, never under about 720 lines drawn.
+    let mut upscaler = match (h, v) {
+        (..=720, v) if v >= 7.0 => "fsr native",
+        (..=720, _) => "fsr ultra quality",
+        (..=1080, v) if v >= 11.0 => "fsr native",
+        (..=1080, v) if v >= 7.0 => "fsr ultra quality",
+        (..=1080, _) => "fsr quality",
+        (..=1440, v) if v >= 11.0 => "fsr quality",
+        (..=1440, v) if v >= 7.0 => "fsr balanced",
+        (..=1440, _) => "fsr performance",
+        (_, v) if v >= 11.0 => "fsr balanced",
+        _ => "fsr performance",
     }
     .to_owned();
     let g = hw.gpu.to_ascii_uppercase();
@@ -416,12 +414,18 @@ mod tests {
     #[test]
     fn the_suggestion_follows_the_card_and_the_screen() {
         let r = recommendation(&hw("AMD Radeon RX 7800 XT", 16.0, 2560, 1440, 165));
-        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["2560x1440", "fsr native", "60", "full", "series-x", "default", "20"]);
+        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["2560x1440", "fsr quality", "60", "full", "series-x", "default", "20"]);
         let r = recommendation(&hw("NVIDIA GeForce RTX 4060", 8.0, 1920, 1080, 60));
-        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1920x1080", "dlss quality", "60", "1 level down", "series-s", "default", "default", "off"]);
+        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1920x1080", "dlss ultra quality", "60", "1 level down", "series-s", "default", "default", "off"]);
+        // Native only up to 1080p: DLAA at 1080p on 12 GB, DLSS quality at 1440p, balanced at 4K.
+        let up = |g: &str, v: f64, w: u32, h: u32| recommendation(&hw(g, v, w, h, 60))[1].1.clone();
+        assert_eq!(up("NVIDIA GeForce RTX 3060", 12.0, 1920, 1080), "dlss native");
+        assert_eq!(up("NVIDIA GeForce RTX 4070 SUPER", 12.0, 2560, 1440), "dlss quality");
+        assert_eq!(up("NVIDIA GeForce RTX 4090", 24.0, 3840, 2160), "dlss balanced");
+        assert_eq!(up("AMD Radeon RX 6600", 8.0, 1280, 720), "fsr native");
         // 1366x768 is in no list: the largest 16:9 that fits.
         let r = recommendation(&hw("Intel Arc", 6.0, 1366, 768, 50));
-        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1280x720", "fsr performance", "40", "2 levels down", "series-s", "default", "default", "off"]);
+        assert_eq!(r.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["1280x720", "fsr ultra quality", "40", "2 levels down", "series-s", "default", "default", "off"]);
         // 2560x1600 (16:10): no 16:10 size fits, the largest 16:9 does.
         let r = recommendation(&hw("AMD", 12.0, 2560, 1600, 60));
         assert_eq!(r[0].1, "2560x1440");
