@@ -125,29 +125,6 @@ fn repoint_load(site: &Site, to: usize) -> Vec<u8> {
     c
 }
 
-/// The bars a 16:9 full-screen picture (the loading art among them) is given on another
-/// shape: `+0x28c0520` (reached from `+0x17c1b25`) works out, from the UI root's aspect `a`,
-/// `x = (a - 16/9) / 2a` on a wider screen or `y = (1/a - 9/16) / (2/a)` on a taller one,
-/// clamped at 0 (`vmaxps` at `+0x28c0831`), as the bars' share. `CLANCY_UW_LOADING`:
-/// `crop` swaps the two (`jbe` to `ja` at `+0x28c07e3`) and keeps the negative share, so the
-/// picture is enlarged to cover the screen and cut at its edges; `stretch` keeps no bars (the
-/// picture stretched to the edges). Unset: the stock bars.
-const LOADING_SIDE: Site = Site {
-    at: 0x028C_07DB,
-    what: "full-screen 16:9 picture: wider or taller side",
-    bytes: &[0xc5, 0xf8, 0x2e, 0x05, 0xdd, 0x99, 0x89, 0x03, 0x76, 0x19],
-};
-const LOADING_CLAMP: Site = Site {
-    at: 0x028C_0831,
-    what: "full-screen 16:9 picture: bars clamped at 0",
-    bytes: &[0xc5, 0xf8, 0x5f, 0xf9],
-};
-const LOADING_SAME: Site = Site {
-    at: 0x028C_07D5,
-    what: "full-screen 16:9 picture: no bars where the aspect is 16:9",
-    bytes: &[0xc5, 0xf9, 0x2e, 0xd9, 0x73, 0x5a],
-};
-
 /// Pause-map cursor alignment sites (reticle, hover picking, waypoint clicks).
 const MAP_CURSOR_SET_PROP: usize = 0x0232_47B0;
 const MAP_CURSOR_RSI_HELPER_OFF: usize = 0x0b;
@@ -349,21 +326,6 @@ pub fn apply(base: usize, series_s: bool, (w, h): (u32, u32)) {
         run(&MAP_SIZE_HEIGHT, repoint_load(&MAP_SIZE_HEIGHT, OUTPUT_HEIGHT_KEPT));
         run(&MAP_SIZE_WIDTH, repoint_load(&MAP_SIZE_WIDTH, OUTPUT_WIDTH_KEPT));
         run(&MAP_SIZE_CHECK, vec![0xff, 0x50, 0x18]);
-    }
-
-    match std::env::var("CLANCY_UW_LOADING").as_deref().map(str::trim) {
-        Ok("crop") => {
-            let mut side = LOADING_SIDE.bytes.to_vec();
-            side[8] = 0x77; // ja: the other side's formula, a negative share
-            run(&LOADING_SIDE, side);
-            run(&LOADING_CLAMP, vec![0xc5, 0xf8, 0x28, 0xf8]); // vmovaps xmm7, xmm0: kept negative
-        }
-        Ok("stretch") => {
-            let mut same = LOADING_SAME.bytes.to_vec();
-            same[4] = 0xeb; // jmp: no bars on any shape
-            run(&LOADING_SAME, same);
-        }
-        _ => {}
     }
 
     if !series_s
